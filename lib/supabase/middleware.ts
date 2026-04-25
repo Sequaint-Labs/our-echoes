@@ -1,0 +1,119 @@
+import { hasPlatformManagementRole } from '@/lib/authz/memberships'
+import { createServerClient } from '@supabase/ssr'
+import { NextResponse, type NextRequest } from 'next/server'
+import { getSupabaseCookieOptions } from './config'
+
+function isSchemaMissingError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false
+  const message = "message" in error && typeof error.message === "string" ? error.message : ""
+  const code = "code" in error && typeof error.code === "string" ? error.code : ""
+  return (
+    code === "PGRST205"
+    || message.includes("column")
+    || message.includes("relation")
+    || message.includes("schema cache")
+    || message.includes("does not exist")
+  )
+}
+
+export async function updateSession(
+  request: NextRequest,
+  requestHeaders?: Headers,
+) {
+  const forwardedHeaders = requestHeaders ?? request.headers
+
+  let supabaseResponse = NextResponse.next({
+    request: {
+      headers: forwardedHeaders,
+    },
+  })
+
+  // Only run auth lookups on routes that actually require auth.
+  // This avoids unnecessary Supabase fetches for public pages/assets.
+  const protectedPaths = ['/contribute', '/my-contributions']
+  const isProtectedPath = protectedPaths.some(path =>
+    request.nextUrl.pathname.startsWith(path)
+  )
+  const isAdminPath = request.nextUrl.pathname.startsWith('/admin')
+
+  if (!isProtectedPath && !isAdminPath) {
+    return supabaseResponse
+  }
+
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookieOptions: getSupabaseCookieOptions(request.nextUrl.protocol === 'https:'),
+      cookies: {
+        getAll() {
+          return request.cookies.getAll()
+        },
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) =>
+            request.cookies.set(name, value),
+          )
+          supabaseResponse = NextResponse.next({
+            request: {
+              headers: forwardedHeaders,
+            },
+          })
+          cookiesToSet.forEach(({ name, value, options }) =>
+            supabaseResponse.cookies.set(name, value, options),
+          )
+        },
+      },
+    },
+  )
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (isProtectedPath && !user) {
+    const url = request.nextUrl.clone()
+    url.pathname = '/auth/login'
+    url.searchParams.set('redirect', request.nextUrl.pathname)
+    return NextResponse.redirect(url)
+  }
+
+  // Suspended accounts cannot access protected/member or admin paths.
+  if (user && (isProtectedPath || isAdminPath)) {
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("is_suspended")
+      .eq("id", user.id)
+      .maybeSingle()
+
+    if (!profileError && profile?.is_suspended) {
+      const url = request.nextUrl.clone()
+      url.pathname = '/'
+      url.searchParams.set("suspended", "1")
+      return NextResponse.redirect(url)
+    }
+
+    if (profileError && !isSchemaMissingError(profileError)) {
+      console.error("Failed to check suspension state:", profileError)
+    }
+  }
+
+  // Platform admin routes use canonical platform memberships, with
+  // a backwards-compatible fallback while older schemas are still deployed.
+  if (isAdminPath) {
+    if (!user) {
+      const url = request.nextUrl.clone()
+      url.pathname = '/auth/login'
+      url.searchParams.set('redirect', request.nextUrl.pathname)
+      return NextResponse.redirect(url)
+    }
+
+    const canAccessAdmin = await hasPlatformManagementRole(supabase, user.id)
+    if (!canAccessAdmin) {
+      const url = request.nextUrl.clone()
+      url.pathname = '/'
+      return NextResponse.redirect(url)
+    }
+  }
+
+  return supabaseResponse
+}

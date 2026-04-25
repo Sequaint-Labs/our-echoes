@@ -1,0 +1,107 @@
+import type { SupabaseClient } from "@supabase/supabase-js"
+import { canManageMemorial, canManagePlatform, type MemorialRole, type PlatformRole } from "./roles"
+
+type AnySupabaseClient = SupabaseClient<any, "public", any>
+
+function relationMissing(error: unknown, relationName: string): boolean {
+  if (!error || typeof error !== "object") return false
+  const message = "message" in error && typeof error.message === "string" ? error.message : ""
+  const code = "code" in error && typeof error.code === "string" ? error.code : ""
+  return (
+    code === "PGRST205"
+    || message.includes(relationName)
+    || message.includes("schema cache")
+    || message.includes("does not exist")
+  )
+}
+
+function normalizePlatformRole(value: string): PlatformRole | null {
+  if (value === "platform_owner" || value === "platform_admin") return value
+  return null
+}
+
+function normalizeMemorialRole(value: string): MemorialRole | null {
+  if (value === "memorial_owner" || value === "memorial_admin" || value === "contributor") {
+    return value
+  }
+  return null
+}
+
+export async function getPlatformRolesForUser(
+  supabase: AnySupabaseClient,
+  userId: string,
+): Promise<PlatformRole[]> {
+  const { data, error } = await supabase
+    .from("platform_memberships")
+    .select("role")
+    .eq("user_id", userId)
+
+  if (error) {
+    if (!relationMissing(error, "platform_memberships")) {
+      throw error
+    }
+
+    // Fallback for pre-phase3 databases.
+    const { data: profileFallback } = await supabase
+      .from("profiles")
+      .select("is_admin")
+      .eq("id", userId)
+      .maybeSingle()
+
+    return profileFallback?.is_admin ? ["platform_admin"] : []
+  }
+
+  return (data ?? [])
+    .map((row) => normalizePlatformRole(String(row.role)))
+    .filter((role): role is PlatformRole => role !== null)
+}
+
+export async function getSiteRolesForUser(
+  supabase: AnySupabaseClient,
+  userId: string,
+  siteId: string,
+): Promise<MemorialRole[]> {
+  const { data, error } = await supabase
+    .from("site_memberships")
+    .select("role")
+    .eq("user_id", userId)
+    .eq("site_id", siteId)
+
+  if (error) {
+    if (!relationMissing(error, "site_memberships")) {
+      throw error
+    }
+
+    // Fallback for pre-phase3 databases.
+    const { data: profileFallback } = await supabase
+      .from("profiles")
+      .select("is_admin, is_family")
+      .eq("id", userId)
+      .maybeSingle()
+
+    if (profileFallback?.is_admin) return ["memorial_admin"]
+    if (profileFallback?.is_family) return ["contributor"]
+    return []
+  }
+
+  return (data ?? [])
+    .map((row) => normalizeMemorialRole(String(row.role)))
+    .filter((role): role is MemorialRole => role !== null)
+}
+
+export async function hasPlatformManagementRole(
+  supabase: AnySupabaseClient,
+  userId: string,
+): Promise<boolean> {
+  const platformRoles = await getPlatformRolesForUser(supabase, userId)
+  return canManagePlatform(platformRoles)
+}
+
+export async function hasMemorialManagementRole(
+  supabase: AnySupabaseClient,
+  userId: string,
+  siteId: string,
+): Promise<boolean> {
+  const memorialRoles = await getSiteRolesForUser(supabase, userId, siteId)
+  return canManageMemorial(memorialRoles)
+}
