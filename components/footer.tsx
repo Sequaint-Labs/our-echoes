@@ -30,6 +30,9 @@ export async function Footer() {
               <Link href="/terms-of-service" className="hover:text-primary">
                 Terms of Service
               </Link>
+              <Link href="/support" className="hover:text-primary">
+                Support OurEchoes.org
+              </Link>
               <CookiePreferencesLink />
             </div>
             <p className="text-xs font-semibold text-muted-foreground/80">

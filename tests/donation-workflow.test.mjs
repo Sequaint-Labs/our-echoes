@@ -20,8 +20,8 @@ test("normalizeDonationAmountCents accepts bounded integer amounts", () => {
 test("normalizeCurrency keeps valid codes and defaults invalid input", () => {
   assert.equal(normalizeCurrency("USD"), "usd")
   assert.equal(normalizeCurrency("zar"), "zar")
-  assert.equal(normalizeCurrency("us"), "usd")
-  assert.equal(normalizeCurrency(""), "usd")
+  assert.equal(normalizeCurrency("us"), "eur")
+  assert.equal(normalizeCurrency(""), "eur")
 })
 
 test("normalizeOptionalText trims and truncates", () => {

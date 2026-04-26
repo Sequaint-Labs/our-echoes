@@ -176,9 +176,9 @@ Related decisions: [ADR-0007](../adr/0007-theme-runtime-and-origin-story-governa
   - footer support prompt,
   - dedicated `/support` page.
 - Support prompt governance now includes placement mode control (`off`, `footer_only`, `footer_and_page`) so Platform Owner/Platform Admin can tune surface intensity without code changes.
-- Donation UX remains scaffold-only in this phase: messaging and placements are implemented without introducing payment architecture.
+- Donation UX is now live (one-time EUR donations to OurEchoes.org via Stripe Checkout): the `/support` page hosts a real donation form (preset amounts + custom amount + optional donor name/email/message), the footer carries a discreet "Support OurEchoes.org" link, and `/support/thanks` reads the Checkout Session straight from Stripe. Webhook (`/api/stripe/webhooks`) is idempotent through `donation_webhook_events`, handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`, and `payment_intent.payment_failed`, and emits a PII-free `donation_succeeded` activity log entry.
 
-Related decision: [ADR-0008](../adr/0008-layout-version-migration-and-support-scaffolding.md)
+Related decisions: [ADR-0008](../adr/0008-layout-version-migration-and-support-scaffolding.md), [ADR-0020](../adr/0020-stripe-donation-flow.md)
 
 ### Moderation and Media Reporting Baseline (Phase 9/10 Non-Stripe)
 

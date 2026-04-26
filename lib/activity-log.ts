@@ -106,6 +106,7 @@ export type ActivityAction =
   | "memorial_owner_transferred"
   | "memorial_basics_updated"
   | "memorial_slug_changed"
+  | "donation_succeeded"
 
 export interface ActivityLogParams {
   userId?: string | null

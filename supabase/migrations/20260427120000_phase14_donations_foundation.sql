@@ -1,5 +1,15 @@
--- Donation Stripe foundation: intents, webhook events, and receipt records
--- Adds strict site-scoped reporting surfaces with service-role write posture.
+-- Phase 14: donation Stripe foundation (one-time EUR donations to OurEchoes.org).
+--
+-- Promotes scripts/018_donation_stripe_foundation.sql to a versioned Supabase
+-- migration. Idempotent: safe to re-apply.
+--
+-- Scope decisions (see ADR-0020):
+--   * One-time donations only, EUR only, platform-scoped (every donation
+--     supports OurEchoes.org). `site_id` is retained on each row and pinned to
+--     the platform fallback site so the schema can grow into per-memorial
+--     routing later without a column change.
+--   * SELECT is restricted to platform_owner / platform_admin only.
+--     Service-role inserts/updates handle webhook bookkeeping.
 
 BEGIN;
 
@@ -11,7 +21,7 @@ CREATE TABLE IF NOT EXISTS public.donation_intents (
   stripe_checkout_session_id TEXT UNIQUE,
   stripe_payment_intent_id TEXT UNIQUE,
   amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
-  currency TEXT NOT NULL DEFAULT 'usd' CHECK (currency ~ '^[a-z]{3}$'),
+  currency TEXT NOT NULL DEFAULT 'eur' CHECK (currency ~ '^[a-z]{3}$'),
   donor_name TEXT,
   donor_email TEXT,
   donor_message TEXT,
@@ -53,7 +63,7 @@ CREATE TABLE IF NOT EXISTS public.donation_receipts (
   stripe_charge_id TEXT UNIQUE,
   stripe_payment_intent_id TEXT,
   amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
-  currency TEXT NOT NULL DEFAULT 'usd' CHECK (currency ~ '^[a-z]{3}$'),
+  currency TEXT NOT NULL DEFAULT 'eur' CHECK (currency ~ '^[a-z]{3}$'),
   donor_email TEXT,
   receipt_url TEXT,
   status TEXT NOT NULL DEFAULT 'ready' CHECK (status IN ('ready', 'sent', 'failed')),
@@ -98,7 +108,8 @@ DROP POLICY IF EXISTS p8_donation_receipts_select ON public.donation_receipts;
 DROP POLICY IF EXISTS p8_donation_receipts_insert ON public.donation_receipts;
 DROP POLICY IF EXISTS p8_donation_receipts_update ON public.donation_receipts;
 
-CREATE POLICY p8_donation_intents_select
+-- Platform-only SELECT (donations are platform-wide for OurEchoes.org).
+CREATE POLICY p14_donation_intents_select
 ON public.donation_intents
 FOR SELECT
 USING (
@@ -106,14 +117,9 @@ USING (
     auth.uid(),
     ARRAY['platform_owner', 'platform_admin']::public.platform_role[]
   )
-  OR public.has_site_role(
-    auth.uid(),
-    site_id,
-    ARRAY['memorial_owner', 'memorial_admin']::public.memorial_role[]
-  )
 );
 
-CREATE POLICY p8_donation_intents_insert
+CREATE POLICY p14_donation_intents_insert
 ON public.donation_intents
 FOR INSERT
 WITH CHECK (
@@ -124,7 +130,7 @@ WITH CHECK (
   )
 );
 
-CREATE POLICY p8_donation_intents_update
+CREATE POLICY p14_donation_intents_update
 ON public.donation_intents
 FOR UPDATE
 USING (
@@ -142,7 +148,7 @@ WITH CHECK (
   )
 );
 
-CREATE POLICY p8_donation_webhook_events_select
+CREATE POLICY p14_donation_webhook_events_select
 ON public.donation_webhook_events
 FOR SELECT
 USING (
@@ -150,34 +156,20 @@ USING (
     auth.uid(),
     ARRAY['platform_owner', 'platform_admin']::public.platform_role[]
   )
-  OR (
-    site_id IS NOT NULL
-    AND public.has_site_role(
-      auth.uid(),
-      site_id,
-      ARRAY['memorial_owner', 'memorial_admin']::public.memorial_role[]
-    )
-  )
 );
 
-CREATE POLICY p8_donation_webhook_events_insert
+CREATE POLICY p14_donation_webhook_events_insert
 ON public.donation_webhook_events
 FOR INSERT
-WITH CHECK (
-  auth.role() = 'service_role'
-);
+WITH CHECK (auth.role() = 'service_role');
 
-CREATE POLICY p8_donation_webhook_events_update
+CREATE POLICY p14_donation_webhook_events_update
 ON public.donation_webhook_events
 FOR UPDATE
-USING (
-  auth.role() = 'service_role'
-)
-WITH CHECK (
-  auth.role() = 'service_role'
-);
+USING (auth.role() = 'service_role')
+WITH CHECK (auth.role() = 'service_role');
 
-CREATE POLICY p8_donation_receipts_select
+CREATE POLICY p14_donation_receipts_select
 ON public.donation_receipts
 FOR SELECT
 USING (
@@ -185,28 +177,17 @@ USING (
     auth.uid(),
     ARRAY['platform_owner', 'platform_admin']::public.platform_role[]
   )
-  OR public.has_site_role(
-    auth.uid(),
-    site_id,
-    ARRAY['memorial_owner', 'memorial_admin']::public.memorial_role[]
-  )
 );
 
-CREATE POLICY p8_donation_receipts_insert
+CREATE POLICY p14_donation_receipts_insert
 ON public.donation_receipts
 FOR INSERT
-WITH CHECK (
-  auth.role() = 'service_role'
-);
+WITH CHECK (auth.role() = 'service_role');
 
-CREATE POLICY p8_donation_receipts_update
+CREATE POLICY p14_donation_receipts_update
 ON public.donation_receipts
 FOR UPDATE
-USING (
-  auth.role() = 'service_role'
-)
-WITH CHECK (
-  auth.role() = 'service_role'
-);
+USING (auth.role() = 'service_role')
+WITH CHECK (auth.role() = 'service_role');
 
 COMMIT;
