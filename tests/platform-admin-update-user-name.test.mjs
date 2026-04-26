@@ -100,10 +100,73 @@ test("updatePlatformUserName: happy path updates profile and logs", async () => 
   assert.equal(result.fullName, "New Name")
   assert.equal(admin.__upserts.length, 1)
   assert.equal(admin.__upserts[0].full_name, "New Name")
+  // profiles.email is NOT NULL; PostgREST upsert is INSERT...ON CONFLICT, so
+  // the payload must always carry email (from the existing profile or auth
+  // user) or PG raises a not-null violation that the silent-error path used
+  // to swallow.
+  assert.equal(admin.__upserts[0].email, "u2@example.com")
   assert.equal(logged.length, 1)
   assert.equal(logged[0].action, "platform_user_name_updated")
   assert.equal(logged[0].details.oldName, "Old Name")
   assert.equal(logged[0].details.newName, "New Name")
+})
+
+test("updatePlatformUserName: real upsert errors (e.g. NOT NULL) are surfaced, not swallowed", async () => {
+  // Simulate the original production failure: PG returns a not-null violation
+  // whose message mentions `relation "profiles"`. Earlier the helper
+  // matched on the relation name and silently treated this as "table
+  // missing", returning ok: true while the write actually failed.
+  const profiles = new Map([
+    ["u2", { id: "u2", full_name: "Old Name", email: "u2@example.com" }],
+  ])
+  const authUsers = new Map([["u2", { id: "u2", email: "u2@example.com" }]])
+  const admin = {
+    auth: {
+      admin: {
+        async getUserById(id) {
+          const u = authUsers.get(id)
+          return u ? { data: { user: u }, error: null } : { data: { user: null }, error: { message: "x" } }
+        },
+      },
+    },
+    from() {
+      return {
+        select() {
+          return {
+            eq() {
+              return {
+                async maybeSingle() {
+                  return { data: profiles.get("u2"), error: null }
+                },
+              }
+            },
+          }
+        },
+        upsert() {
+          return {
+            then(resolve) {
+              resolve({
+                error: {
+                  code: "23502",
+                  message:
+                    'null value in column "email" of relation "profiles" violates not-null constraint',
+                },
+              })
+            },
+          }
+        },
+      }
+    },
+  }
+  const result = await updatePlatformUserNameWithDeps(
+    {
+      authClient: makeAuthClient({ userId: "u1", roles: ["platform_admin"] }),
+      adminClientFactory: () => admin,
+    },
+    { targetUserId: "u2", fullName: "New Name" },
+  )
+  assert.equal(result.ok, false, "must NOT silently succeed when DB rejects the write")
+  assert.match(result.error, /not-null constraint/i)
 })
 
 test("updatePlatformUserName: inserts profile row if missing", async () => {

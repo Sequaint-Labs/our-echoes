@@ -1,13 +1,13 @@
 import { CookiePreferencesLink } from "@/components/analytics/cookie-preferences-link"
 import { DignitySupportPrompt } from "@/components/support/dignity-support-prompt"
 import { GoldFlourish } from "@/components/gold-flourish"
-import { getOriginStoryContent } from "@/lib/origin-story/content"
+import { getOriginStorySettings } from "@/lib/platform-settings/origin-story"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
 import Link from "next/link"
 
 export async function Footer() {
   const siteContext = await resolveCurrentSite()
-  const originStory = await getOriginStoryContent(siteContext.site?.id ?? null)
+  const originStory = await getOriginStorySettings()
 
   return (
     <footer className="mt-auto">

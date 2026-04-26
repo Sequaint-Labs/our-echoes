@@ -50,16 +50,17 @@ export function generateTempPassword() {
   return randomBytes(12).toString("base64").replace(/[+/=]/g, "x").slice(0, 16)
 }
 
-function relationMissing(error, name) {
+function relationMissing(error, _name) {
+  // Only treat true "this relation is missing from the schema cache" cases as
+  // missing. Earlier we matched on message.includes(name) / "does not exist",
+  // which would silently swallow real errors like NOT NULL constraint
+  // violations whose messages mention the relation name (e.g.
+  // `null value in column "email" of relation "profiles" violates ...`).
+  // That hid the actual root cause of the "edit name doesn't stick" bug.
   if (!error || typeof error !== "object") return false
   const message = typeof error.message === "string" ? error.message : ""
   const code = typeof error.code === "string" ? error.code : ""
-  return (
-    code === "PGRST205"
-    || message.includes(name)
-    || message.includes("schema cache")
-    || message.includes("does not exist")
-  )
+  return code === "PGRST205" || message.includes("schema cache")
 }
 
 function normalizeRole(value) {
@@ -422,10 +423,30 @@ export async function updateSiteMemberNameWithDeps(deps, input) {
   }
   const previousName =
     typeof existingProfile?.full_name === "string" ? existingProfile.full_name : null
+  const existingEmail =
+    typeof existingProfile?.email === "string" ? existingProfile.email : null
+
+  // Resolve an email for the upsert payload. profiles.email is NOT NULL, and
+  // PostgREST upsert is `INSERT ... ON CONFLICT DO UPDATE`, so the INSERT
+  // half is validated even when the conflict branch is taken. Without an
+  // email the write fails with a not-null violation that previously got
+  // swallowed by an over-eager relationMissing() check.
+  let emailForPayload = existingEmail
+  if (!emailForPayload && typeof admin.auth?.admin?.getUserById === "function") {
+    const authRes = await admin.auth.admin.getUserById(targetUserId)
+    if (!authRes.error && typeof authRes.data?.user?.email === "string") {
+      emailForPayload = authRes.data.user.email
+    }
+  }
+
+  const upsertPayload = { id: targetUserId, full_name: nextName }
+  if (emailForPayload) {
+    upsertPayload.email = emailForPayload
+  }
 
   const { error: writeErr } = await admin
     .from("profiles")
-    .upsert({ id: targetUserId, full_name: nextName }, { onConflict: "id" })
+    .upsert(upsertPayload, { onConflict: "id" })
   if (writeErr && !relationMissing(writeErr, "profiles")) {
     return { ok: false, error: memberLifecycleErrorMessage("supabase_error", writeErr.message) }
   }

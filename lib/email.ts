@@ -1,6 +1,7 @@
 import { Resend } from "resend"
 import { createClient } from "@supabase/supabase-js"
 import type { SupabaseClient } from "@supabase/supabase-js"
+import { buildEmailLogRow, truncateString as truncateForLog } from "./email-log.mjs"
 
 const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || "OurEchoes <admin@ourechoes.org>"
 const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || "OurEchoes"
@@ -38,33 +39,7 @@ const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number, label: str
 }
 
 const truncateString = (value: string, max = 400) =>
-  value.length > max ? `${value.slice(0, max)}...` : value
-
-const sanitizeMetadata = (
-  metadata: Record<string, unknown> | undefined
-): Record<string, unknown> | null => {
-  if (!metadata) return null
-  const entries = Object.entries(metadata)
-  if (entries.length === 0) return null
-
-  const sanitized = entries.slice(0, 40).reduce<Record<string, unknown>>((acc, [key, value]) => {
-    if (typeof value === "string") {
-      acc[key] = truncateString(value)
-      return acc
-    }
-    if (value instanceof Error) {
-      acc[key] = {
-        name: value.name,
-        message: truncateString(value.message),
-      }
-      return acc
-    }
-    acc[key] = value
-    return acc
-  }, {})
-
-  return sanitized
-}
+  truncateForLog(value, max) as string
 
 const logToConsole = (
   level: "log" | "warn" | "error",
@@ -82,6 +57,7 @@ interface EmailParams {
   relatedContentType?: string
   relatedContentId?: string
   recipientUserId?: string
+  siteId?: string | null
   metadata?: Record<string, unknown>
 }
 
@@ -94,6 +70,7 @@ async function logEmail(params: {
   relatedContentType?: string
   relatedContentId?: string
   recipientUserId?: string
+  siteId?: string | null
   metadata?: Record<string, unknown>
 }) {
   const supabase = getServiceClient()
@@ -105,31 +82,29 @@ async function logEmail(params: {
     return
   }
 
+  const row = buildEmailLogRow(params)
+
   try {
-    await withTimeout(
-      Promise.resolve(
-        supabase.from("email_logs").insert({
-          recipient_email: params.to,
-          recipient_user_id: params.recipientUserId || null,
-          email_type: params.emailType,
-          subject: params.subject,
-          status: params.status,
-          error_message: params.errorMessage || null,
-          metadata: sanitizeMetadata({
-            relatedContentType: params.relatedContentType ?? null,
-            relatedContentId: params.relatedContentId ?? null,
-            ...params.metadata,
-          }),
-        }),
-      ),
+    const { error } = await withTimeout(
+      Promise.resolve(supabase.from("email_logs").insert(row)),
       EMAIL_LOG_TIMEOUT_MS,
       "email log insert"
     )
+    if (error) {
+      logToConsole("error", "log_insert_failed", {
+        emailType: params.emailType,
+        status: params.status,
+        recipientUserId: params.recipientUserId ?? null,
+        siteId: params.siteId ?? null,
+        error: error.message || String(error),
+      })
+    }
   } catch (err) {
     logToConsole("error", "log_insert_failed", {
       emailType: params.emailType,
       status: params.status,
       recipientUserId: params.recipientUserId ?? null,
+      siteId: params.siteId ?? null,
       error: err instanceof Error ? err.message : String(err),
     })
   }
@@ -143,6 +118,7 @@ export async function sendEmail({
   relatedContentType,
   relatedContentId,
   recipientUserId,
+  siteId,
   metadata,
 }: EmailParams) {
   const resend = getResendClient()
@@ -163,6 +139,7 @@ export async function sendEmail({
       relatedContentType,
       relatedContentId,
       recipientUserId,
+      siteId,
       metadata: {
         provider: "resend",
         mode: "mock",
@@ -199,6 +176,7 @@ export async function sendEmail({
         relatedContentType,
         relatedContentId,
         recipientUserId,
+        siteId,
         metadata: {
           provider: "resend",
           durationMs,
@@ -217,6 +195,7 @@ export async function sendEmail({
       relatedContentType,
       relatedContentId,
       recipientUserId,
+      siteId,
       metadata: {
         provider: "resend",
         durationMs,
@@ -244,6 +223,7 @@ export async function sendEmail({
       relatedContentType,
       relatedContentId,
       recipientUserId,
+      siteId,
       metadata: {
         provider: "resend",
         durationMs,

@@ -7,17 +7,15 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { saveOriginStorySettingsAction } from "@/app/admin/actions/origin-story"
-import { INITIAL_ORIGIN_STORY_SETTINGS_STATE } from "@/app/admin/actions/origin-story-state"
-import type { OriginStoryContent } from "@/lib/origin-story/content"
+import { saveOriginStorySettingsAction } from "@/app/platform-admin/origin-story/actions"
+import { INITIAL_ORIGIN_STORY_SETTINGS_STATE } from "@/app/platform-admin/origin-story/actions-state"
+import type { OriginStoryContent } from "@/lib/platform-settings/origin-story"
 
 type OriginStoryEditorProps = {
-  siteId: string
-  siteSlug: string
   initialContent: OriginStoryContent
 }
 
-export function OriginStoryEditor({ siteId, siteSlug, initialContent }: OriginStoryEditorProps) {
+export function OriginStoryEditor({ initialContent }: OriginStoryEditorProps) {
   const [state, action, isPending] = useActionState(
     saveOriginStorySettingsAction,
     INITIAL_ORIGIN_STORY_SETTINGS_STATE,
@@ -28,14 +26,13 @@ export function OriginStoryEditor({ siteId, siteSlug, initialContent }: OriginSt
       <CardHeader>
         <CardTitle>Origin Story Governance</CardTitle>
         <CardDescription>
-          Platform-managed mission copy and per-surface visibility controls (off/light/full).
+          Platform-managed mission copy and per-surface visibility controls (off/light/full). This
+          copy is global to the canonical OurEchoes.org homepage; tenant memorial homepages do not
+          render the origin-story module.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form action={action} className="space-y-4">
-          <input type="hidden" name="siteId" value={siteId} />
-          <input type="hidden" name="siteSlug" value={siteSlug} />
-
           <div className="grid gap-4 md:grid-cols-3">
             <div className="space-y-2">
               <Label htmlFor="homeVisibility">Homepage visibility</Label>

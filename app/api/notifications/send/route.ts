@@ -173,6 +173,7 @@ async function handleStatusChange(
     relatedContentType: contentType,
     relatedContentId: contentId,
     recipientUserId: content.user_id,
+    siteId: (content as { site_id?: string | null }).site_id ?? null,
   })
 
   return NextResponse.json({ success: result.success })
@@ -249,6 +250,7 @@ async function handleNewComment(
     relatedContentType: contentType,
     relatedContentId: contentId,
     recipientUserId: content.user_id,
+    siteId: (content as { site_id?: string | null }).site_id ?? null,
   })
 
   return NextResponse.json({ success: result.success })
@@ -346,6 +348,7 @@ async function handleNewHeart(
     relatedContentType: contentType,
     relatedContentId: contentId,
     recipientUserId: contentOwner.id,
+    siteId: (content as { site_id?: string | null }).site_id ?? null,
   })
 
   return NextResponse.json({ success: result.success })

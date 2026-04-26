@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { getOriginStoryContent } from "@/lib/origin-story/content"
+import { getOriginStorySettings } from "@/lib/platform-settings/origin-story"
 import { shouldRenderOriginSurface } from "@/lib/origin-story/visibility.mjs"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
 
@@ -10,7 +10,7 @@ type SupportPageProps = {
 
 export default async function SupportPage({ searchParams }: SupportPageProps) {
   const siteContext = await resolveCurrentSite(searchParams)
-  const originStory = await getOriginStoryContent(siteContext.site?.id ?? null)
+  const originStory = await getOriginStorySettings()
   const siteQuery = siteContext.site ? `?site=${encodeURIComponent(siteContext.site.slug)}` : ""
 
   return (

@@ -4,16 +4,19 @@ import { useMemo, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { format } from "date-fns"
 import {
+  Building2,
   Copy,
   KeyRound,
   MoreHorizontal,
   Pencil,
+  Plus,
   Search,
   Shield,
   ShieldAlert,
   ShieldCheck,
   ShieldOff,
   Trash2,
+  UserCog,
   UserPlus,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -50,6 +53,13 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import {
@@ -62,13 +72,26 @@ import {
   suspendPlatformAdmin,
   updatePlatformUserName,
   type DeleteUserCounts,
+} from "../users/actions"
+import {
+  addUserToSiteAsPlatformAdmin,
+  changeUserSiteRoleAsPlatformAdmin,
+  removeUserFromSiteAsPlatformAdmin,
 } from "./actions"
 
 export type SiteMembership = {
+  siteId: string
   slug: string
   name: string
   role: MemorialRole
   roleLabel: CanonicalRoleLabel
+}
+
+export type SitePickerOption = {
+  id: string
+  slug: string
+  displayName: string
+  suspended: boolean
 }
 
 export type AdminUserRow = {
@@ -148,15 +171,39 @@ const initialDialogState: DialogState = {
   lastSetPassword: null,
 }
 
-export function UsersAdminClient({
+type SiteAdminsState = {
+  open: boolean
+  user: AdminUserRow | null
+  pickerSiteId: string
+  pickerRole: MemorialRole
+  errorMessage: string | null
+}
+
+const initialSiteAdminsState: SiteAdminsState = {
+  open: false,
+  user: null,
+  pickerSiteId: "",
+  pickerRole: "memorial_admin",
+  errorMessage: null,
+}
+
+const ROLE_OPTIONS: { value: MemorialRole; label: string }[] = [
+  { value: "memorial_owner", label: "Memorial Owner" },
+  { value: "memorial_admin", label: "Memorial Admin" },
+  { value: "contributor", label: "Contributor" },
+]
+
+export function AdminsManagementClient({
   users,
   currentUserId,
   viewerPlatformRoles,
+  sitePickerOptions,
   loadError,
 }: {
   users: AdminUserRow[]
   currentUserId: string
   viewerPlatformRoles: PlatformRole[]
+  sitePickerOptions: SitePickerOption[]
   loadError: string | null
 }) {
   const [search, setSearch] = useState("")
@@ -169,9 +216,29 @@ export function UsersAdminClient({
   const [confirmState, setConfirmState] = useState<ConfirmState>(null)
   const [deleteState, setDeleteState] = useState<DeleteState>(initialDeleteState)
   const [editNameState, setEditNameState] = useState<EditNameState>(initialEditNameState)
+  const [siteAdmins, setSiteAdmins] = useState<SiteAdminsState>(initialSiteAdminsState)
   const [isPending, startTransition] = useTransition()
   const router = useRouter()
 
+  const viewerIsOwner = viewerPlatformRoles.includes("platform_owner")
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return users
+    return users.filter((u) => {
+      const haystack = [
+        u.email,
+        u.fullName ?? "",
+        ...u.platformRoleLabels,
+        ...u.siteMemberships.flatMap((m) => [m.name, m.slug, m.roleLabel]),
+      ]
+        .join(" ")
+        .toLowerCase()
+      return haystack.includes(q)
+    })
+  }, [users, search])
+
+  // ----- Edit name -----
   const openEditName = (user: AdminUserRow) => {
     setEditNameState({
       open: true,
@@ -205,6 +272,7 @@ export function UsersAdminClient({
     })
   }
 
+  // ----- Delete user -----
   const openDeleteUser = (user: AdminUserRow) => {
     setDeleteState({
       ...initialDeleteState,
@@ -251,24 +319,7 @@ export function UsersAdminClient({
     })
   }
 
-  const viewerIsOwner = viewerPlatformRoles.includes("platform_owner")
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    if (!q) return users
-    return users.filter((u) => {
-      const haystack = [
-        u.email,
-        u.fullName ?? "",
-        ...u.platformRoleLabels,
-        ...u.siteMemberships.flatMap((m) => [m.name, m.slug, m.roleLabel]),
-      ]
-        .join(" ")
-        .toLowerCase()
-      return haystack.includes(q)
-    })
-  }, [users, search])
-
+  // ----- Set password -----
   const openSetPassword = (user: AdminUserRow) => {
     setDialog({
       open: true,
@@ -278,7 +329,6 @@ export function UsersAdminClient({
       lastSetPassword: null,
     })
   }
-
   const closeDialog = () => setDialog(initialDialogState)
 
   const submitSetPassword = () => {
@@ -318,6 +368,7 @@ export function UsersAdminClient({
     }
   }
 
+  // ----- Add platform admin -----
   const submitAdd = () => {
     const email = addDialog.email.trim().toLowerCase()
     if (!email) {
@@ -339,11 +390,11 @@ export function UsersAdminClient({
       router.refresh()
     })
   }
-
   const closeAddDialog = () => {
     setAddDialog({ open: false, email: "", createdTempPassword: null })
   }
 
+  // ----- Platform-admin lifecycle confirms -----
   const runConfirm = () => {
     if (!confirmState) return
     const { kind, user } = confirmState
@@ -367,15 +418,107 @@ export function UsersAdminClient({
     })
   }
 
+  // ----- Manage site memberships -----
+  const openSiteAdmins = (user: AdminUserRow) => {
+    // Default the picker to the first site that the target is NOT yet a member of.
+    const memberSiteIds = new Set(user.siteMemberships.map((m) => m.siteId))
+    const candidate = sitePickerOptions.find((s) => !memberSiteIds.has(s.id))
+    setSiteAdmins({
+      open: true,
+      user,
+      pickerSiteId: candidate?.id ?? "",
+      pickerRole: "memorial_admin",
+      errorMessage: null,
+    })
+  }
+
+  const closeSiteAdmins = () => setSiteAdmins(initialSiteAdminsState)
+
+  const submitChangeRole = (siteId: string, nextRole: MemorialRole, currentRole: MemorialRole) => {
+    if (!siteAdmins.user) return
+    if (nextRole === currentRole) return
+    const target = siteAdmins.user
+    startTransition(async () => {
+      const result = await changeUserSiteRoleAsPlatformAdmin({
+        siteId,
+        targetUserId: target.id,
+        role: nextRole,
+      })
+      if (!result.ok) {
+        toast.error(result.error)
+        return
+      }
+      toast.success("Role updated.")
+      router.refresh()
+    })
+  }
+
+  const submitRemoveSite = (siteId: string) => {
+    if (!siteAdmins.user) return
+    const target = siteAdmins.user
+    startTransition(async () => {
+      const result = await removeUserFromSiteAsPlatformAdmin({ siteId, targetUserId: target.id })
+      if (!result.ok) {
+        toast.error(result.error)
+        return
+      }
+      toast.success("Removed from memorial.")
+      router.refresh()
+    })
+  }
+
+  const submitAddSite = () => {
+    if (!siteAdmins.user) return
+    if (!siteAdmins.pickerSiteId) {
+      setSiteAdmins((s) => ({ ...s, errorMessage: "Pick a memorial site." }))
+      return
+    }
+    const target = siteAdmins.user
+    const siteId = siteAdmins.pickerSiteId
+    const role = siteAdmins.pickerRole
+    startTransition(async () => {
+      const result = await addUserToSiteAsPlatformAdmin({
+        siteId,
+        targetUserId: target.id,
+        role,
+      })
+      if (!result.ok) {
+        setSiteAdmins((s) => ({ ...s, errorMessage: result.error }))
+        return
+      }
+      toast.success(
+        result.alreadyMember
+          ? "User already had this role."
+          : result.previousRole
+            ? "Role updated."
+            : "Added to memorial.",
+      )
+      setSiteAdmins((s) => ({ ...s, errorMessage: null }))
+      router.refresh()
+    })
+  }
+
+  // The dialog reads live data from the latest `users` snapshot so that
+  // after `router.refresh()` the table inside the dialog reflects the
+  // mutation without us having to maintain a parallel state copy.
+  const liveSiteAdminsUser = siteAdmins.user
+    ? users.find((u) => u.id === siteAdmins.user!.id) ?? siteAdmins.user
+    : null
+  const liveMemberSiteIds = new Set(
+    (liveSiteAdminsUser?.siteMemberships ?? []).map((m) => m.siteId),
+  )
+  const pickerSites = sitePickerOptions.filter((s) => !liveMemberSiteIds.has(s.id))
+
   return (
     <TooltipProvider delayDuration={150}>
       <Card>
         <CardHeader>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <CardTitle>All users</CardTitle>
+              <CardTitle>All admins</CardTitle>
               <p className="mt-1 text-xs text-muted-foreground">
                 Viewing as <span className="font-medium">{viewerIsOwner ? "Platform Owner" : "Platform Admin"}</span>.
+                Manage platform-level access and per-memorial-site roles in one place.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -401,7 +544,7 @@ export function UsersAdminClient({
         <CardContent>
           {loadError ? (
             <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-              Could not load users: {loadError}
+              Could not load admins: {loadError}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -420,7 +563,7 @@ export function UsersAdminClient({
                   {filtered.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={6} className="text-center text-muted-foreground">
-                        No users found.
+                        No admins found.
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -471,7 +614,7 @@ export function UsersAdminClient({
                             ) : (
                               <div className="flex flex-wrap gap-1">
                                 {u.siteMemberships.map((m) => (
-                                  <Badge key={`${u.id}-${m.slug}-${m.role}`} variant="secondary">
+                                  <Badge key={`${u.id}-${m.siteId}`} variant="secondary">
                                     {m.name}
                                     <span className="ml-1 text-muted-foreground">· {m.roleLabel}</span>
                                   </Badge>
@@ -489,7 +632,7 @@ export function UsersAdminClient({
                                   <MoreHorizontal className="h-4 w-4" />
                                 </Button>
                               </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end" className="w-56">
+                              <DropdownMenuContent align="end" className="w-60">
                                 <DropdownMenuItem
                                   onSelect={(e) => {
                                     e.preventDefault()
@@ -498,6 +641,11 @@ export function UsersAdminClient({
                                 >
                                   <Pencil className="mr-2 h-4 w-4" />
                                   Edit name
+                                </DropdownMenuItem>
+
+                                <DropdownMenuItem onSelect={() => openSiteAdmins(u)}>
+                                  <Building2 className="mr-2 h-4 w-4" />
+                                  Manage site memberships
                                 </DropdownMenuItem>
 
                                 <DropdownMenuSeparator />
@@ -593,6 +741,170 @@ export function UsersAdminClient({
           )}
         </CardContent>
       </Card>
+
+      {/* Manage site memberships dialog */}
+      <Dialog
+        open={siteAdmins.open}
+        onOpenChange={(open) => {
+          if (!open) closeSiteAdmins()
+        }}
+      >
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <UserCog className="h-4 w-4" />
+              Manage site memberships
+            </DialogTitle>
+            <DialogDescription>
+              {liveSiteAdminsUser ? (
+                <>
+                  Add, change role, or remove memorial-site memberships for{" "}
+                  <span className="font-mono">{liveSiteAdminsUser.email}</span>.
+                </>
+              ) : null}
+            </DialogDescription>
+          </DialogHeader>
+
+          {liveSiteAdminsUser ? (
+            <div className="space-y-4">
+              <div className="rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Memorial</TableHead>
+                      <TableHead className="w-[200px]">Role</TableHead>
+                      <TableHead className="w-[100px] text-right">Remove</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {liveSiteAdminsUser.siteMemberships.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={3} className="text-center text-muted-foreground">
+                          No site memberships yet. Add one below.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      liveSiteAdminsUser.siteMemberships.map((m) => (
+                        <TableRow key={m.siteId}>
+                          <TableCell>
+                            <div className="font-medium">{m.name}</div>
+                            <div className="text-xs text-muted-foreground font-mono">{m.slug}</div>
+                          </TableCell>
+                          <TableCell>
+                            <Select
+                              value={m.role}
+                              onValueChange={(value) =>
+                                submitChangeRole(m.siteId, value as MemorialRole, m.role)
+                              }
+                              disabled={isPending}
+                            >
+                              <SelectTrigger className="h-8">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {ROLE_OPTIONS.map((opt) => (
+                                  <SelectItem key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              disabled={isPending}
+                              onClick={() => submitRemoveSite(m.siteId)}
+                              aria-label={`Remove from ${m.name}`}
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+
+              <div className="rounded-md border bg-muted/40 p-3">
+                <p className="mb-2 text-sm font-medium">Add a memorial site membership</p>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                  <div className="flex-1">
+                    <Label className="text-xs">Memorial</Label>
+                    <Select
+                      value={siteAdmins.pickerSiteId}
+                      onValueChange={(value) =>
+                        setSiteAdmins((s) => ({ ...s, pickerSiteId: value, errorMessage: null }))
+                      }
+                      disabled={isPending || pickerSites.length === 0}
+                    >
+                      <SelectTrigger>
+                        <SelectValue
+                          placeholder={
+                            pickerSites.length === 0
+                              ? "No additional memorials available"
+                              : "Pick a memorial..."
+                          }
+                        />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {pickerSites.map((s) => (
+                          <SelectItem key={s.id} value={s.id}>
+                            {s.displayName}
+                            {s.suspended ? " (suspended)" : ""}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="w-full sm:w-[180px]">
+                    <Label className="text-xs">Role</Label>
+                    <Select
+                      value={siteAdmins.pickerRole}
+                      onValueChange={(value) =>
+                        setSiteAdmins((s) => ({ ...s, pickerRole: value as MemorialRole }))
+                      }
+                      disabled={isPending}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {ROLE_OPTIONS.map((opt) => (
+                          <SelectItem key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={submitAddSite}
+                    disabled={isPending || !siteAdmins.pickerSiteId}
+                  >
+                    <Plus className="mr-1 h-4 w-4" />
+                    Add
+                  </Button>
+                </div>
+                {siteAdmins.errorMessage ? (
+                  <p className="mt-2 text-xs text-destructive">{siteAdmins.errorMessage}</p>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost">
+                Done
+              </Button>
+            </DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Edit name dialog */}
       <Dialog

@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { Card, CardContent } from "@/components/ui/card"
-import type { OriginStoryContent } from "@/lib/origin-story/content"
+import type { OriginStoryContent } from "@/lib/platform-settings/origin-story"
 import { shouldRenderOriginSurface } from "@/lib/origin-story/visibility.mjs"
 
 type DignitySupportPromptProps = {
@@ -21,13 +21,9 @@ export function DignitySupportPrompt({ content, siteSlug }: DignitySupportPrompt
     <Card className="border-gold/25 bg-background/60">
       <CardContent className="space-y-2 p-4 text-center text-sm text-muted-foreground">
         <p>
-          OurEchoes.org helps families create free, respectful memorial spaces. OurEchoes.org is supported by voluntary contributions only. Support prompts stay optional and never interrupt memorial moments.
+          Our mission is to keep memorials free, simple, and respectful for every family. OurEchoes.org is supported by voluntary contributions only. We don&apos;t run adverts and don&apos;t sell your data.
         </p>
-        {content.donationVisibility === "full" ? (
-          <p>{content.homeExcerpt}</p>
-        ) : (
-          <p>{content.lightReference}</p>
-        )}
+        {content.donationVisibility === "full" ? <p>{content.homeExcerpt}</p> : null}
         <div className="flex flex-wrap items-center justify-center gap-3">
           <Link href={supportHref} className="font-medium text-primary underline underline-offset-4">
             View support options

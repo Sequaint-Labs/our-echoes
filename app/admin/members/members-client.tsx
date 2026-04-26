@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
+import { useRouter } from "next/navigation"
 import { Copy, KeyRound, Mail, MoreHorizontal, Pencil, Trash2, UserPlus } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
@@ -72,6 +73,7 @@ const ROLE_LABEL: Record<SiteMemberRole, string> = {
 }
 
 export function MembersClient({ siteId, siteName, members, canManage }: MembersClientProps) {
+  const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [inviteOpen, setInviteOpen] = useState(false)
   const [inviteEmail, setInviteEmail] = useState("")
@@ -110,6 +112,7 @@ export function MembersClient({ siteId, siteName, members, canManage }: MembersC
         setTempPassword(result.createdTempPassword)
         setTempPasswordEmail(email)
       }
+      router.refresh()
     })
   }
 
@@ -126,6 +129,7 @@ export function MembersClient({ siteId, siteName, members, canManage }: MembersC
         return
       }
       toast.success(`Role updated to ${ROLE_LABEL[role]}.`)
+      router.refresh()
     })
   }
 
@@ -140,6 +144,7 @@ export function MembersClient({ siteId, siteName, members, canManage }: MembersC
       }
       toast.success("Member removed.")
       setRemoveTarget(null)
+      router.refresh()
     })
   }
 
@@ -164,6 +169,7 @@ export function MembersClient({ siteId, siteName, members, canManage }: MembersC
       }
       toast.success("Name updated.")
       setEditNameTarget(null)
+      router.refresh()
     })
   }
 

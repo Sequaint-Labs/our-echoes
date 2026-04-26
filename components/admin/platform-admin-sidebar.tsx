@@ -31,7 +31,12 @@ type NavItem = {
 const navigation: NavItem[] = [
   { name: "Dashboard", href: "/platform-admin", icon: LayoutDashboard },
   { name: "All memorials", href: "/platform-admin/sites", icon: Building2 },
-  { name: "Memorial Admins", href: "/platform-admin/users", icon: UserCog },
+  {
+    name: "Manage Admins",
+    href: "/platform-admin/admins",
+    icon: UserCog,
+    matchPaths: ["/platform-admin/admins", "/platform-admin/users"],
+  },
   {
     name: "Account moderation",
     href: "/platform-admin/moderation/accounts",

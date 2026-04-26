@@ -523,7 +523,10 @@ export default function LogsPage() {
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
                 <CardTitle>Sent Emails</CardTitle>
-                <CardDescription>All notification emails sent from the system</CardDescription>
+                <CardDescription>
+                  Transactional emails sent through OurEchoes (Resend). Auth emails (magic links,
+                  password resets, signup confirmations) are delivered by Supabase and do not appear here.
+                </CardDescription>
               </div>
               <Select value={emailFilter} onValueChange={(v) => { setEmailFilter(v); setEmailPage(0); }}>
                 <SelectTrigger className="w-[140px]">

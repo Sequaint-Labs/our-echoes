@@ -1,7 +1,6 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { ORIGIN_STORY_DEFAULTS, toOriginStorySettingRows } from "@/lib/origin-story/content"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { DEFAULT_TIMELINE_TYPES } from "@/lib/timeline-event-types/site-scoped-fetch.mjs"
@@ -187,11 +186,9 @@ export async function createMemorialSiteAction(
       { site_id: siteId, key: "memorial_death_date", value: deathDateInput || "", description: "Death date text shown for the remembered person" },
       { site_id: siteId, key: "about_summary", value: aboutInput || defaultAboutSummary, description: "About section summary copy for this memorial site" },
     ]
-    const originSettingsRows = toOriginStorySettingRows(siteId, ORIGIN_STORY_DEFAULTS)
-
     const { error: settingsError } = await admin
       .from("site_settings")
-      .upsert([...siteSettingsRows, ...originSettingsRows], { onConflict: "site_id,key" })
+      .upsert(siteSettingsRows, { onConflict: "site_id,key" })
 
     if (settingsError) throw settingsError
 

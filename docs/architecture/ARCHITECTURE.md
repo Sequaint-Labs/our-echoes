@@ -146,10 +146,10 @@ Related decision: [ADR-0012](../adr/0012-analytics-and-consent-mode.md)
   - homepage module with visibility controls (`off/light/full`),
   - dedicated `/our-story` route for full narrative,
   - lightweight onboarding reference in `/create`.
-- Origin-story copy is now CMS/settings-backed via `site_settings` keys and editable through platform-governed admin controls.
+- Origin-story copy is a single platform-global record stored in `public.platform_settings` (key/value with `updated_by` attribution; RLS allows public reads but restricts writes to active Platform Owner / Platform Admin). It is rendered ONLY on the canonical (apex/www) homepage — tenant memorial homepages no longer render the origin-story module.
 - Role boundaries are explicit: Platform Owner/Platform Admin can govern origin-story copy and visibility; memorial-scoped management can assign/pin themes only for their site.
 
-Related decision: [ADR-0007](../adr/0007-theme-runtime-and-origin-story-governance-mvp.md)
+Related decisions: [ADR-0007](../adr/0007-theme-runtime-and-origin-story-governance-mvp.md), [ADR-0017](../adr/0017-origin-story-is-platform-global.md)
 
 ### Layout Version Migration and Dignity-First Support Scaffolding (Phase 5/6/7 MVP)
 
@@ -198,9 +198,11 @@ Related decision: [ADR-0009](../adr/0009-non-stripe-moderation-and-media-reporti
 
 ### Platform User Management and Password Reset
 
-- Platform-scope `/platform-admin/users` is the canonical surface for Platform Owner / Platform Admin user administration.
-  - Server-component listing reads `auth.admin.listUsers` joined with `profiles`, `platform_memberships`, and `site_memberships` via the service-role client; the service-role client is never exposed to the browser.
-  - Each row exposes a dropdown menu with: Set password, Make platform admin / Suspend / Reinstate / Remove platform admin (contextually shown).
+- Platform-scope `/platform-admin/admins` ("Manage Admins") is the canonical surface for Platform Owner / Platform Admin user administration. The legacy `/platform-admin/users` route now serves a redirect to `/platform-admin/admins`. (See [ADR-0018](../adr/0018-unified-manage-admins-screen.md).)
+  - Single screen unifies platform-role lifecycle (Add / Suspend / Reinstate / Remove platform admin) and per-memorial-site membership management (Add / Change role / Remove on any memorial site, bypassing the per-memorial Memorial Owner/Admin authorization that scopes `/admin/members`).
+  - Server-component listing reads `auth.admin.listUsers` joined with `profiles`, `platform_memberships`, and `site_memberships` via the service-role client; the service-role client is never exposed to the browser. The same page also loads the active `sites` catalog (with `memorialDisplayName` resolution) so the "Manage site memberships" dialog has a picker without an extra round-trip.
+  - Cross-site mutations are issued through thin Server Actions in `app/platform-admin/admins/actions.ts` that wrap the existing pure-ESM helpers in `app/platform-admin/sites/site-membership-lifecycle.mjs` (`addSiteMemberWithDeps`, `changeSiteMemberRoleWithDeps`, `removeSiteMemberWithDeps`). Those helpers already authorize Platform Owner / Platform Admin (active, not suspended) and emit activity events with `details.initiatedBy = "platform"` so platform-driven and per-memorial changes stay distinguishable in `activity_logs`.
+  - Each row exposes a dropdown menu with: Edit name, Manage site memberships, Set password, Make platform admin / Suspend / Reinstate / Remove platform admin (contextually shown), Delete user.
 - `setUserPassword` enforces server-side authorization with `hasPlatformManagementRole` (no trust in client-supplied roles), validates 8–72 character passwords, calls `auth.admin.updateUserById`, and emits a `platform_admin_password_set` activity event with actor + target user ids only — plaintext passwords are never logged or persisted.
 - Platform admin lifecycle (`addPlatformAdmin`, `suspendPlatformAdmin`, `reinstatePlatformAdmin`, `removePlatformAdmin`):
   - `platform_memberships.suspended_at` (Phase 11 migration) marks a row inactive; `hasPlatformManagementRole` and related authz helpers ignore suspended rows.
@@ -261,7 +263,7 @@ Related decision: [ADR-0009](../adr/0009-non-stripe-moderation-and-media-reporti
 
 ## User Deletion and Per-Site Membership Management (Phase 13)
 
-- Platform-admin **Delete user** at `/platform-admin/users` is a two-step flow (warning with cascaded /
+- Platform-admin **Delete user** at `/platform-admin/admins` is a two-step flow (warning with cascaded /
   preserved row counts → typed-email confirmation). Pure ESM core lives in
   `app/platform-admin/users/delete-user.mjs` and is wired through `actions.ts`. Authorization matrix:
   caller must be active Platform Owner / Platform Admin, may not self-delete, may not delete the

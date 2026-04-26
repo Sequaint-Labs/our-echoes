@@ -40,6 +40,8 @@ Keep ADRs short, practical, and linked to the architecture source of truth.
 | 0014 | User deletion cascade policy and content preservation | Accepted | 2026-04-26 | [ADR](0014-user-deletion-cascade-and-content-preservation.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
 | 0015 | Memorial subdomain rename from Memorial Basics editor | Accepted | 2026-04-26 | [ADR](0015-memorial-subdomain-rename.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
 | 0016 | Cross-subdomain auth cookie scope | Accepted | 2026-04-26 | [ADR](0016-cross-subdomain-auth-cookie-scope.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
+| 0017 | Origin Story is a platform-global record | Accepted | 2026-04-26 | [ADR](0017-origin-story-is-platform-global.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
+| 0018 | Unified "Manage Admins" screen | Accepted | 2026-04-26 | [ADR](0018-unified-manage-admins-screen.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
 
 
 ## Lightweight Rules

@@ -5,8 +5,6 @@ import { Button } from "@/components/ui/button"
 import { GoldFlourish } from "@/components/gold-flourish"
 import { HydrangeaDecoration } from "@/components/hydrangea-decoration"
 import { AnimatedMemoryGrid } from "@/components/home/animated-memory-grid"
-import { OriginStoryModule } from "@/components/origin-story/origin-story-module"
-import { getOriginStoryContent } from "@/lib/origin-story/content"
 import { Camera, MessageSquare, Clock, Heart, Users, UserRound, ExternalLink } from "lucide-react"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
 import { formatMemorialDateRange, getMemorialBasics } from "@/lib/site-settings/memorial-basics"
@@ -198,20 +196,19 @@ type HomePageProps = {
 export default async function HomePage({ searchParams }: HomePageProps) {
   const siteContext = await resolveCurrentSite(searchParams)
   if (!siteContext.site) {
-    const originStory = await getOriginStoryContent(null)
     return (
-      <div className="relative">
+      <div className="relative flex min-h-[calc(100vh-24rem)] items-center justify-center">
         <HydrangeaDecoration />
-        <section className="relative overflow-hidden py-14 md:py-16">
+        <section className="relative w-full overflow-hidden py-6 md:py-8">
           <div className="container mx-auto px-4">
             <div className="mx-auto max-w-4xl text-center">
               <h1 className="text-3xl font-semibold text-primary md:text-5xl">
                 Create a memorial site in minutes
               </h1>
-              <p className="mx-auto mt-4 max-w-2xl text-muted-foreground">
+              <p className="mx-auto mt-3 max-w-2xl text-muted-foreground">
                 Start from the platform template, personalize it for your loved one, and share memories with family and friends.
               </p>
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
                 <Button asChild size="lg" className="bg-primary hover:bg-primary/90">
                   <Link href="/create">
                     <Heart className="mr-2 h-5 w-5" />
@@ -230,11 +227,6 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                 </Button>
               </div>
             </div>
-          </div>
-        </section>
-        <section className="py-8 md:py-10">
-          <div className="container mx-auto max-w-4xl px-4">
-            <OriginStoryModule content={originStory} siteSlug={null} />
           </div>
         </section>
       </div>

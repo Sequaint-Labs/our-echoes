@@ -43,12 +43,16 @@ export function GoogleTagManagerScripts() {
 
   return (
     <>
-      <Script id="gtm-consent-default" strategy="beforeInteractive">
-        {consentDefault}
-      </Script>
-      <Script id="gtm-loader" strategy="afterInteractive">
-        {gtmLoader}
-      </Script>
+      <Script
+        id="gtm-consent-default"
+        strategy="beforeInteractive"
+        dangerouslySetInnerHTML={{ __html: consentDefault }}
+      />
+      <Script
+        id="gtm-loader"
+        strategy="afterInteractive"
+        dangerouslySetInnerHTML={{ __html: gtmLoader }}
+      />
     </>
   )
 }

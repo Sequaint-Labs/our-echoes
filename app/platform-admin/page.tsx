@@ -103,10 +103,10 @@ export default async function PlatformAdminDashboard() {
         </CardHeader>
         <CardContent className="grid gap-2 md:grid-cols-2">
           <Button asChild variant="outline" className="w-full justify-between">
-            <Link href="/platform-admin/users">
+            <Link href="/platform-admin/admins">
               <span className="flex items-center gap-2">
                 <UserCog className="h-4 w-4" />
-                Memorial Admins
+                Manage Admins
               </span>
               <ArrowRight className="h-4 w-4" />
             </Link>

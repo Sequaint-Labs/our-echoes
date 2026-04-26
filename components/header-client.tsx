@@ -164,8 +164,8 @@ export function HeaderClient({
     <header className="sticky top-0 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 relative">
       <div className="container mx-auto px-4">
         <div className="relative flex h-16 w-full items-center justify-between">
-          {/* Site title - shown on all pages except home */}
-          {isHomePage ? (
+          {/* Site title - shown on all pages except tenant memorial home */}
+          {isHomePage && hasSiteContext ? (
             <div />
           ) : (
             <Link href={withSiteQuery("/")} className="text-lg font-semibold text-primary hover:text-primary/80 transition-colors">

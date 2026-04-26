@@ -28,16 +28,17 @@ export function updateUserNameErrorMessage(code, detail) {
   return ERROR_MESSAGES[code] ?? "Failed to update user name."
 }
 
-function relationMissing(error, name) {
+function relationMissing(error, _name) {
+  // Only treat true "this relation is missing from the schema cache" cases as
+  // missing. Earlier we matched on message.includes(name) / "does not exist",
+  // which would silently swallow real errors like NOT NULL constraint
+  // violations whose messages mention the relation name (e.g.
+  // `null value in column "email" of relation "profiles" violates ...`).
+  // That hid the actual root cause of the "edit name doesn't stick" bug.
   if (!error || typeof error !== "object") return false
   const message = typeof error.message === "string" ? error.message : ""
   const code = typeof error.code === "string" ? error.code : ""
-  return (
-    code === "PGRST205"
-    || message.includes(name)
-    || message.includes("schema cache")
-    || message.includes("does not exist")
-  )
+  return code === "PGRST205" || message.includes("schema cache")
 }
 
 async function getCallerActivePlatformRoles(supabase, userId) {
@@ -137,9 +138,18 @@ export async function updatePlatformUserNameWithDeps(deps, input) {
     return { ok: true, targetUserId, fullName: trimmed, unchanged: true }
   }
 
+  // Always include email in the upsert payload. profiles.email is NOT NULL,
+  // and PostgREST translates upsert into `INSERT ... ON CONFLICT DO UPDATE`,
+  // so PG validates NOT NULL on the proposed INSERT row even when the
+  // conflict path will actually be taken. Pass the existing email (or fall
+  // back to the auth user's email for a brand-new profile row) so the insert
+  // half of the upsert satisfies the constraint.
+  const existingEmail =
+    typeof existingProfile?.email === "string" ? existingProfile.email : null
   const upsertPayload = { id: targetUserId, full_name: trimmed }
-  if (!existingProfile && targetEmail) {
-    upsertPayload.email = targetEmail
+  const emailForPayload = existingEmail ?? targetEmail
+  if (emailForPayload) {
+    upsertPayload.email = emailForPayload
   }
 
   const { error: writeErr } = await admin

@@ -83,6 +83,7 @@ export type ActivityAction =
   | "platform_admin_reinstated"
   | "platform_admin_removed"
   | "platform_user_name_updated"
+  | "platform_origin_story_updated"
   | "site_suspended"
   | "site_reinstated"
   | "site_soft_deleted"

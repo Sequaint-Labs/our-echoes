@@ -351,6 +351,15 @@ test("updateName: trims, writes, logs, and returns name", async () => {
   assert.equal(r.ok, true)
   assert.equal(r.fullName, "New Name")
   assert.equal(w.profiles[0].full_name, "New Name")
+  // profiles.email is NOT NULL; PostgREST upsert is INSERT...ON CONFLICT, so
+  // the upsert payload must always carry email or PG raises a not-null
+  // violation. Asserting that the resulting profile row keeps its email.
+  assert.equal(w.profiles[0].email, "u9@x.test")
+  const upsertCall = w.calls.find(
+    (c) => c.op === "profile-upsert" && c.row?.full_name === "New Name",
+  )
+  assert.ok(upsertCall, "should record a profile-upsert with the new name")
+  assert.equal(upsertCall.row.email, "u9@x.test", "upsert payload includes email")
   assert.equal(logs[0].action, "memorial_member_name_updated")
   assert.equal(logs[0].details.previousName, "Old Name")
   assert.equal(logs[0].details.nextName, "New Name")

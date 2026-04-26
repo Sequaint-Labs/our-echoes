@@ -427,7 +427,7 @@ function LoginForm() {
         </div>
         <CardTitle className="text-2xl text-primary">Welcome</CardTitle>
         <CardDescription>
-          Sign in to continue to your memorial setup
+          Sign in to continue
         </CardDescription>
         <LeafDivider className="py-2" />
       </CardHeader>

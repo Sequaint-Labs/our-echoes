@@ -14,6 +14,14 @@ import {
 import { deleteUserWithDeps, previewUserDeletionWithDeps } from "./delete-user.mjs"
 import { updatePlatformUserNameWithDeps } from "./update-user-name.mjs"
 
+// `/platform-admin/users` was unified into `/platform-admin/admins`. Server
+// actions still live here to avoid moving every test, but they revalidate
+// both paths so either page sees fresh data.
+function revalidateBoth() {
+  revalidatePath("/platform-admin/users")
+  revalidatePath("/platform-admin/admins")
+}
+
 export type SetUserPasswordResult =
   | { ok: true }
   | { ok: false; error: string }
@@ -63,7 +71,7 @@ export async function addPlatformAdmin(input: AddPlatformAdminInput): Promise<Li
     { authClient: supabase, ...buildDeps() },
     input,
   )) as LifecycleResult
-  if (result.ok) revalidatePath("/platform-admin/users")
+  if (result.ok) revalidateBoth()
   return result
 }
 
@@ -73,7 +81,7 @@ export async function suspendPlatformAdmin(targetUserId: string): Promise<Lifecy
     { authClient: supabase, ...buildDeps() },
     { targetUserId },
   )) as LifecycleResult
-  if (result.ok) revalidatePath("/platform-admin/users")
+  if (result.ok) revalidateBoth()
   return result
 }
 
@@ -83,7 +91,7 @@ export async function reinstatePlatformAdmin(targetUserId: string): Promise<Life
     { authClient: supabase, ...buildDeps() },
     { targetUserId },
   )) as LifecycleResult
-  if (result.ok) revalidatePath("/platform-admin/users")
+  if (result.ok) revalidateBoth()
   return result
 }
 
@@ -131,7 +139,7 @@ export async function deleteUser(input: {
     { authClient: supabase, ...buildDeps() },
     input,
   )) as DeleteUserResult
-  if (result.ok) revalidatePath("/platform-admin/users")
+  if (result.ok) revalidateBoth()
   return result
 }
 
@@ -152,7 +160,7 @@ export async function updatePlatformUserName(
     { authClient: supabase, ...buildDeps() },
     input,
   )) as UpdatePlatformUserNameResult
-  if (result.ok) revalidatePath("/platform-admin/users")
+  if (result.ok) revalidateBoth()
   return result
 }
 
@@ -162,6 +170,6 @@ export async function removePlatformAdmin(targetUserId: string): Promise<Lifecyc
     { authClient: supabase, ...buildDeps() },
     { targetUserId },
   )) as LifecycleResult
-  if (result.ok) revalidatePath("/platform-admin/users")
+  if (result.ok) revalidateBoth()
   return result
 }
