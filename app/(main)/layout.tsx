@@ -3,6 +3,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { HeaderWrapper } from "@/components/header-wrapper"
 import { Footer } from "@/components/footer"
+import { DraftModeBanner } from "@/components/draft-mode-banner"
 import { createClient } from "@/lib/supabase/server"
 import { getTenantRequestContextFromHeaders } from "@/lib/tenancy/request-context"
 import {
@@ -11,8 +12,8 @@ import {
 } from "@/lib/tenancy/site-resolver"
 import { getPlatformRolesForUser, getSiteRolesForUser } from "@/lib/authz/memberships"
 
-// Render this on every request because suspended/deleted state is
-// host-driven and changes outside of normal cache invalidation.
+// Render this on every request because suspended/deleted/unpublished state
+// is host-driven and changes outside of normal cache invalidation.
 export const dynamic = "force-dynamic"
 
 async function resolveTenantSite() {
@@ -51,6 +52,27 @@ export default async function MainLayout({
           notFound()
         }
 
+        if (availability === "unpublished") {
+          // Keep brand chrome visible so the host stays valid; do NOT leak
+          // the deceased's name beyond what the brand label already shows.
+          return (
+            <div className="flex min-h-screen flex-col">
+              <HeaderWrapper />
+              <main className="flex flex-1 items-center justify-center p-6">
+                <div className="max-w-md text-center space-y-3">
+                  <h1 className="text-2xl font-semibold text-primary">
+                    This memorial is being prepared
+                  </h1>
+                  <p className="text-sm text-muted-foreground">
+                    Please check back later.
+                  </p>
+                </div>
+              </main>
+              <Footer />
+            </div>
+          )
+        }
+
         return (
           <div className="flex min-h-screen flex-col">
             <main className="flex flex-1 items-center justify-center p-6">
@@ -72,6 +94,19 @@ export default async function MainLayout({
           </div>
         )
       }
+    }
+
+    // Admin-allowed render path. Show a draft banner above the chrome when
+    // the site is in unpublished state so admins know visitors can't see it.
+    if (availability === "unpublished") {
+      return (
+        <div className="flex flex-col min-h-screen">
+          <DraftModeBanner siteSlug={site.slug} />
+          <HeaderWrapper />
+          <main className="flex-1">{children}</main>
+          <Footer />
+        </div>
+      )
     }
   }
 

@@ -20,10 +20,17 @@ export type SiteRecord = {
   suspension_reason: string | null
   deleted_at: string | null
   scheduled_purge_at: string | null
+  published_at: string | null
 }
 
+// Lifecycle precedence (highest first): deleted > suspended > unpublished > active.
+// "available" maps to "active" — the site is fully visible to the public.
+// "unpublished" means the site is in draft mode: only Memorial Admins and
+// Platform Admins/Owners can see it. Visitors get a "memorial is being
+// prepared" placeholder.
 export type SiteAvailability =
   | "available"
+  | "unpublished"
   | "suspended"
   | "deleted"
   | "inactive"
@@ -44,6 +51,7 @@ export function getSiteAvailability(site: SiteRecord | null | undefined): SiteAv
   if (site.deleted_at) return "deleted"
   if (site.suspended_at) return "suspended"
   if (site.is_active === false) return "inactive"
+  if (!site.published_at) return "unpublished"
   return "available"
 }
 
@@ -105,11 +113,37 @@ export async function getSiteBySlug(slug: string | null): Promise<SiteRecord | n
   } catch {
     return null
   }
-  const { data, error } = await admin
+  const fullColumns =
+    "id, slug, name, is_active, suspended_at, suspension_reason, deleted_at, scheduled_purge_at, published_at"
+  let { data, error } = await admin
     .from("sites")
-    .select("id, slug, name, is_active, suspended_at, suspension_reason, deleted_at, scheduled_purge_at")
+    .select(fullColumns)
     .eq("slug", slug)
     .maybeSingle()
+
+  // Backwards-compatible fallback: pre-Phase-15 databases don't yet have
+  // `published_at`. Retry without that column and treat the row as
+  // published so existing memorials remain visible until the migration
+  // is applied.
+  if (error && isMissingRelationError(error) && /published_at/.test(String(error.message ?? ""))) {
+    const retry = await admin
+      .from("sites")
+      .select(
+        "id, slug, name, is_active, suspended_at, suspension_reason, deleted_at, scheduled_purge_at",
+      )
+      .eq("slug", slug)
+      .maybeSingle()
+    const retryRow = retry.data as (Record<string, unknown> & { created_at?: string | null }) | null
+    data = retryRow
+      ? ({
+          ...retryRow,
+          published_at:
+            (typeof retryRow.created_at === "string" ? retryRow.created_at : null)
+            ?? new Date(0).toISOString(),
+        } as typeof data)
+      : null
+    error = retry.error
+  }
 
   if (error) {
     if (isMissingRelationError(error)) {

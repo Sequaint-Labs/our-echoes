@@ -245,8 +245,14 @@ Related decision: [ADR-0009](../adr/0009-non-stripe-moderation-and-media-reporti
     site-scoped table row. Storage objects in `memorial-media` are removed by the application using
     the service-role admin client before the row is deleted (paths derived from `media.file_url` and
     `media.thumbnail_url`).
+- Phase 15 (ADR-0021) adds `published_at TIMESTAMPTZ NULL` to `public.sites`. NULL means draft /
+  unpublished (admin-only); non-null means published. Lifecycle precedence is
+  `deleted > suspended > unpublished > active`. Memorial Admins (and Platform Admins / Owners)
+  toggle the state from a "Publish status" card on `/admin/site-setup`; visitors of an
+  unpublished tenant host see a polite "memorial is being prepared" placeholder while admins see
+  the full site plus a "Draft mode" banner with a "Publish now" CTA.
 - Visibility is enforced at the database boundary by the `public.site_is_publicly_available(uuid)`
-  RLS helper (`is_active && !suspended_at && !deleted_at`). Visitor SELECT policies on `sites`,
+  RLS helper (`is_active && !suspended_at && !deleted_at && published_at IS NOT NULL`). Visitor SELECT policies on `sites`,
   `media`, `messages`, `comments`, `timeline_events`, `timeline_event_types`, `site_settings`, and
   `hearts` gate on this helper. Visitor INSERTs to `site_analytics` are blocked when
   the site is unavailable. Members and Platform Admins keep access via role-based branches.
@@ -270,7 +276,8 @@ Related decision: [ADR-0009](../adr/0009-non-stripe-moderation-and-media-reporti
   as a 1-hour signed URL. There is a 5 GiB sanity cap.
 - Audit trail: every action emits one of `site_suspended`, `site_reinstated`, `site_soft_deleted`,
   `site_reinstated_from_delete`, `site_deletion_requested`, `site_deletion_canceled`,
-  `site_data_exported`, `site_hard_purged`. `activity_logs.site_id` was relaxed to nullable so the
+  `site_data_exported`, `site_hard_purged`, `memorial_published`, `memorial_unpublished`.
+  `activity_logs.site_id` was relaxed to nullable so the
   `site_hard_purged` row survives the cascade and remains queryable for platform forensics.
 - Authorization matrix (server-side; UI affordances mirror these):
   | Action | Platform Owner | Platform Admin | Memorial Admin | Contributor |

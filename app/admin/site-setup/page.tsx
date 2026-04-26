@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { MemorialBasicsEditor } from "@/components/admin/memorial-basics-editor"
+import { PublishStateCard } from "@/components/admin/publish-state-card"
 import { Card, CardContent } from "@/components/ui/card"
 import { getMemorialBasics } from "@/lib/site-settings/memorial-basics"
 import { memorialDisplayName } from "@/lib/site-display/memorial-display-name"
@@ -66,6 +67,12 @@ export default async function SiteSetupPage(props: PageProps<"/admin/site-setup"
           <span className="font-mono">{siteContext.site.slug}.ourechoes.org</span>)
         </p>
       </div>
+
+      <PublishStateCard
+        siteId={siteContext.site.id}
+        siteSlug={siteContext.site.slug}
+        initialPublished={Boolean(siteContext.site.published_at)}
+      />
 
       <MemorialBasicsEditor
         siteId={siteContext.site.id}
