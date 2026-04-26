@@ -1,12 +1,33 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useMemo, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { Copy, KeyRound, Mail, MoreHorizontal, Pencil, Trash2, UserPlus } from "lucide-react"
+import {
+  Copy,
+  Eye,
+  Heart,
+  KeyRound,
+  Mail,
+  MailPlus,
+  MoreHorizontal,
+  Pencil,
+  Search,
+  Shield,
+  Trash2,
+  UserPlus,
+  Users,
+} from "lucide-react"
+import { format } from "date-fns"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -42,6 +63,14 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
   addSiteMember,
   changeSiteMemberRole,
   removeSiteMember,
@@ -51,11 +80,19 @@ import {
   type SiteMemberRole,
 } from "./actions"
 
+export type MemberContentCounts = {
+  media: number
+  messages: number
+  comments: number
+}
+
 export type MemberRow = {
   userId: string
   fullName: string | null
   email: string | null
-  role: SiteMemberRole
+  role: SiteMemberRole | null
+  counts: MemberContentCounts
+  joinedAt: string | null
   isCurrentUser: boolean
 }
 
@@ -72,19 +109,50 @@ const ROLE_LABEL: Record<SiteMemberRole, string> = {
   contributor: "Contributor",
 }
 
+const VISITOR_LABEL = "Visitor"
+
+function totalContributions(c: MemberContentCounts): number {
+  return c.media + c.messages + c.comments
+}
+
+function formatJoined(value: string | null): string {
+  if (!value) return "—"
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return "—"
+  return format(d, "MMM d, yyyy")
+}
+
 export function MembersClient({ siteId, siteName, members, canManage }: MembersClientProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
+  const [search, setSearch] = useState("")
   const [inviteOpen, setInviteOpen] = useState(false)
   const [inviteEmail, setInviteEmail] = useState("")
   const [inviteFullName, setInviteFullName] = useState("")
-  const [inviteRole, setInviteRole] = useState<SiteMemberRole>("memorial_admin")
+  const [inviteRole, setInviteRole] = useState<SiteMemberRole>("contributor")
   const [tempPassword, setTempPassword] = useState<string | null>(null)
   const [tempPasswordEmail, setTempPasswordEmail] = useState<string | null>(null)
   const [removeTarget, setRemoveTarget] = useState<MemberRow | null>(null)
   const [editNameTarget, setEditNameTarget] = useState<MemberRow | null>(null)
   const [editNameValue, setEditNameValue] = useState("")
   const [resetTarget, setResetTarget] = useState<MemberRow | null>(null)
+
+  const ownerCount = members.filter((m) => m.role === "memorial_owner").length
+  const adminCount = members.filter((m) => m.role === "memorial_admin").length
+  const contributorCount = members.filter((m) => m.role === "contributor").length
+  const visitorCount = members.filter((m) => m.role === null).length
+  const totalUsers = members.length
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return members
+    return members.filter(
+      (m) =>
+        m.fullName?.toLowerCase().includes(q) ||
+        m.email?.toLowerCase().includes(q) ||
+        false,
+    )
+  }, [members, search])
 
   const submitInvite = () => {
     const email = inviteEmail.trim().toLowerCase()
@@ -116,7 +184,7 @@ export function MembersClient({ siteId, siteName, members, canManage }: MembersC
     })
   }
 
-  const changeRole = (member: MemberRow, role: SiteMemberRole) => {
+  const changeRole = (member: MemberRow, role: SiteMemberRole, label?: string) => {
     if (role === member.role) return
     startTransition(async () => {
       const result = await changeSiteMemberRole({
@@ -128,7 +196,7 @@ export function MembersClient({ siteId, siteName, members, canManage }: MembersC
         toast.error(result.error)
         return
       }
-      toast.success(`Role updated to ${ROLE_LABEL[role]}.`)
+      toast.success(label ?? `Role updated to ${ROLE_LABEL[role]}.`)
       router.refresh()
     })
   }
@@ -200,13 +268,48 @@ export function MembersClient({ siteId, siteName, members, canManage }: MembersC
     })
   }
 
+  const renderRoleBadge = (role: SiteMemberRole | null) => {
+    if (role === "memorial_owner") {
+      return (
+        <Badge variant="default" className="bg-primary">
+          <Shield className="h-3 w-3 mr-1" />
+          Memorial Owner
+        </Badge>
+      )
+    }
+    if (role === "memorial_admin") {
+      return (
+        <Badge variant="default" className="bg-primary/80">
+          <Shield className="h-3 w-3 mr-1" />
+          Memorial Admin
+        </Badge>
+      )
+    }
+    if (role === "contributor") {
+      return (
+        <Badge variant="secondary">
+          <Heart className="h-3 w-3 mr-1" />
+          Contributor
+        </Badge>
+      )
+    }
+    return (
+      <Badge variant="outline" className="text-muted-foreground">
+        <Eye className="h-3 w-3 mr-1" />
+        {VISITOR_LABEL}
+      </Badge>
+    )
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-3 pl-12 md:pl-0">
         <div>
-          <h1 className="text-2xl md:text-3xl font-semibold text-primary">Members</h1>
-          <p className="text-muted-foreground">
-            Manage who can administer or contribute to <span className="font-medium">{siteName}</span>.
+          <h1 className="font-serif text-2xl md:text-3xl text-foreground">User Management</h1>
+          <p className="text-muted-foreground mt-1">
+            Everyone who has engaged with{" "}
+            <span className="font-medium">{siteName}</span>: managers, contributors, and
+            visitors who left media, messages, or comments.
           </p>
         </div>
         {canManage ? (
@@ -217,130 +320,232 @@ export function MembersClient({ siteId, siteName, members, canManage }: MembersC
         ) : null}
       </div>
 
-      <Card>
+      <div className="grid gap-4 md:grid-cols-4">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Memorial Owners</CardTitle>
+            <Shield className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{ownerCount}</div>
+            <p className="text-xs text-muted-foreground">Full control of this memorial</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Memorial Admins</CardTitle>
+            <Shield className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{adminCount}</div>
+            <p className="text-xs text-muted-foreground">Delegated administrators</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Contributors</CardTitle>
+            <Heart className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{contributorCount}</div>
+            <p className="text-xs text-muted-foreground">Can add memorial content</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">All Engaged Users</CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{totalUsers}</div>
+            <p className="text-xs text-muted-foreground">
+              {visitorCount} visitor{visitorCount === 1 ? "" : "s"} without a role
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="max-w-full">
         <CardHeader>
-          <CardTitle className="text-lg">{members.length} member{members.length === 1 ? "" : "s"}</CardTitle>
-          <CardDescription>
-            Memorial Owners can promote, demote, or remove members. Contributors can add content
-            but cannot manage settings or other members.
-          </CardDescription>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 sm:pr-4">
+              <CardTitle>All users on this memorial</CardTitle>
+              <CardDescription>
+                Memorial Owners can promote, demote, or remove members. Visitors can be
+                invited as contributors.
+              </CardDescription>
+            </div>
+            <div className="relative w-full min-w-0 sm:w-64 sm:shrink-0">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Search users..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
-          {members.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No members yet.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-                    <th className="py-2 pr-4 font-medium">Name</th>
-                    <th className="py-2 pr-4 font-medium">Email</th>
-                    <th className="py-2 pr-4 font-medium">Role</th>
-                    {canManage ? <th className="py-2 pr-4 font-medium" /> : null}
-                  </tr>
-                </thead>
-                <tbody>
-                  {members.map((m) => (
-                    <tr key={m.userId} className="border-b border-border/60 last:border-b-0">
-                      <td className="py-3 pr-4 font-medium text-foreground">
-                        {m.fullName ?? "—"}
-                        {m.isCurrentUser ? (
-                          <Badge variant="secondary" className="ml-2 text-[10px] uppercase">
-                            You
-                          </Badge>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Email</TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead className="text-center">Contributions</TableHead>
+                  <TableHead>Joined</TableHead>
+                  {canManage ? <TableHead className="w-[50px]" /> : null}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filtered.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={canManage ? 6 : 5} className="text-center text-muted-foreground">
+                      {members.length === 0 ? "No users yet." : "No users match your search."}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filtered.map((m) => {
+                    const total = totalContributions(m.counts)
+                    return (
+                      <TableRow key={m.userId}>
+                        <TableCell className="font-medium">
+                          {m.fullName ?? "—"}
+                          {m.isCurrentUser ? (
+                            <Badge variant="secondary" className="ml-2 text-[10px] uppercase">
+                              You
+                            </Badge>
+                          ) : null}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs text-muted-foreground">
+                          {m.email ?? "—"}
+                        </TableCell>
+                        <TableCell>{renderRoleBadge(m.role)}</TableCell>
+                        <TableCell className="text-center">
+                          <span className="text-sm text-muted-foreground" title={`${m.counts.media} media · ${m.counts.messages} messages · ${m.counts.comments} comments`}>
+                            {total} item{total === 1 ? "" : "s"}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {formatJoined(m.joinedAt)}
+                        </TableCell>
+                        {canManage ? (
+                          <TableCell>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="sm">
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                {!m.isCurrentUser ? (
+                                  <>
+                                    {m.role !== "contributor" ? (
+                                      <DropdownMenuItem
+                                        disabled={isPending}
+                                        onSelect={(e) => {
+                                          e.preventDefault()
+                                          changeRole(m, "contributor", "Marked as contributor.")
+                                        }}
+                                      >
+                                        <Heart className="h-4 w-4 mr-2" />
+                                        Make Contributor
+                                      </DropdownMenuItem>
+                                    ) : null}
+                                    {m.role !== "memorial_admin" ? (
+                                      <DropdownMenuItem
+                                        disabled={isPending}
+                                        onSelect={(e) => {
+                                          e.preventDefault()
+                                          changeRole(m, "memorial_admin", "Promoted to Memorial Admin.")
+                                        }}
+                                      >
+                                        <Shield className="h-4 w-4 mr-2" />
+                                        Make Memorial Admin
+                                      </DropdownMenuItem>
+                                    ) : null}
+                                    {m.role !== "memorial_owner" ? (
+                                      <DropdownMenuItem
+                                        disabled={isPending}
+                                        onSelect={(e) => {
+                                          e.preventDefault()
+                                          changeRole(m, "memorial_owner", "Promoted to Memorial Owner.")
+                                        }}
+                                      >
+                                        <Shield className="h-4 w-4 mr-2" />
+                                        Make Memorial Owner
+                                      </DropdownMenuItem>
+                                    ) : null}
+                                    <DropdownMenuSeparator />
+                                  </>
+                                ) : null}
+                                <DropdownMenuItem
+                                  onSelect={(e) => {
+                                    e.preventDefault()
+                                    openEditName(m)
+                                  }}
+                                >
+                                  <Pencil className="mr-2 h-4 w-4" />
+                                  Edit name
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onSelect={(e) => {
+                                    e.preventDefault()
+                                    sendMagicLink(m)
+                                  }}
+                                >
+                                  <Mail className="mr-2 h-4 w-4" />
+                                  Send magic link
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onSelect={(e) => {
+                                    e.preventDefault()
+                                    setResetTarget(m)
+                                  }}
+                                >
+                                  <KeyRound className="mr-2 h-4 w-4" />
+                                  Reset password
+                                </DropdownMenuItem>
+                                {!m.isCurrentUser && m.role !== null ? (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                      className="text-destructive focus:text-destructive"
+                                      onSelect={(e) => {
+                                        e.preventDefault()
+                                        setRemoveTarget(m)
+                                      }}
+                                    >
+                                      <Trash2 className="mr-2 h-4 w-4" />
+                                      Remove from this memorial
+                                    </DropdownMenuItem>
+                                  </>
+                                ) : null}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </TableCell>
                         ) : null}
-                      </td>
-                      <td className="py-3 pr-4 font-mono text-xs text-muted-foreground">
-                        {m.email ?? "—"}
-                      </td>
-                      <td className="py-3 pr-4">
-                        {canManage && !m.isCurrentUser ? (
-                          <Select
-                            value={m.role}
-                            onValueChange={(v) => changeRole(m, v as SiteMemberRole)}
-                            disabled={isPending}
-                          >
-                            <SelectTrigger className="h-8 w-[180px]">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="memorial_owner">Memorial Owner</SelectItem>
-                              <SelectItem value="memorial_admin">Memorial Admin</SelectItem>
-                              <SelectItem value="contributor">Contributor</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        ) : (
-                          <Badge variant="outline">{ROLE_LABEL[m.role]}</Badge>
-                        )}
-                      </td>
-                      {canManage ? (
-                        <td className="py-3 pr-4 text-right">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon">
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem
-                                onSelect={(e) => {
-                                  e.preventDefault()
-                                  openEditName(m)
-                                }}
-                              >
-                                <Pencil className="mr-2 h-4 w-4" />
-                                Edit name
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onSelect={(e) => {
-                                  e.preventDefault()
-                                  setResetTarget(m)
-                                }}
-                              >
-                                <KeyRound className="mr-2 h-4 w-4" />
-                                Reset password
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onSelect={(e) => {
-                                  e.preventDefault()
-                                  sendMagicLink(m)
-                                }}
-                              >
-                                <Mail className="mr-2 h-4 w-4" />
-                                Send magic link
-                              </DropdownMenuItem>
-                              {m.isCurrentUser ? null : (
-                                <>
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem
-                                    className="text-destructive focus:text-destructive"
-                                    onSelect={(e) => {
-                                      e.preventDefault()
-                                      setRemoveTarget(m)
-                                    }}
-                                  >
-                                    <Trash2 className="mr-2 h-4 w-4" />
-                                    Remove from site
-                                  </DropdownMenuItem>
-                                </>
-                              )}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </td>
-                      ) : null}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                      </TableRow>
+                    )
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </CardContent>
       </Card>
 
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add a member</DialogTitle>
+            <DialogTitle>
+              <span className="inline-flex items-center gap-2">
+                <MailPlus className="h-4 w-4" />
+                Add a member
+              </span>
+            </DialogTitle>
             <DialogDescription>
               Enter an email and role. If the person doesn&apos;t have an account yet, we&apos;ll create
               one and surface a temporary password for you to share securely.
@@ -392,7 +597,7 @@ export function MembersClient({ siteId, siteName, members, canManage }: MembersC
               Cancel
             </Button>
             <Button onClick={submitInvite} disabled={isPending}>
-              Add member
+              {isPending ? "Adding..." : "Add member"}
             </Button>
           </DialogFooter>
         </DialogContent>
