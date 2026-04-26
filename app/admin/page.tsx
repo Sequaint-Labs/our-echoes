@@ -3,8 +3,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { Image, MessageSquare, MessageCircle, Users, Clock, ArrowRight, AlertCircle, WandSparkles } from "lucide-react"
-import { SiteSettingsEditor } from "@/components/admin/site-settings-editor"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
+import { getMemorialBasics } from "@/lib/site-settings/memorial-basics"
+import { memorialDisplayName } from "@/lib/site-display/memorial-display-name"
+import { getAuthorDisplayName } from "@/lib/users/display-name"
 
 type ProfileRelation = { full_name: string | null } | Array<{ full_name: string | null }> | null
 
@@ -23,8 +25,7 @@ type RecentMessageItem = {
 
 function profileName(profiles: ProfileRelation): string {
   const profile = Array.isArray(profiles) ? profiles[0] ?? null : profiles
-  const name = profile?.full_name?.trim()
-  return name && name.length > 0 ? name : "Unknown"
+  return getAuthorDisplayName(profile)
 }
 
 async function getDashboardStats(siteId: string | null) {
@@ -135,8 +136,18 @@ export default async function AdminDashboardPage({ searchParams }: AdminDashboar
   const siteContext = await resolveCurrentSite(searchParams)
   const siteId = siteContext.site?.id ?? null
   const siteQuery = siteContext.site ? `?site=${siteContext.site.slug}` : ""
-  const stats = await getDashboardStats(siteId)
-  const activity = await getRecentActivity(siteId)
+  const [stats, activity, memorialBasics] = await Promise.all([
+    getDashboardStats(siteId),
+    getRecentActivity(siteId),
+    siteId ? getMemorialBasics(siteId) : Promise.resolve(null),
+  ])
+  const memorialName = siteContext.site
+    ? memorialDisplayName({
+        memorialName: memorialBasics?.memorialName ?? null,
+        fallbackSiteName: siteContext.site.name,
+        slug: siteContext.site.slug,
+      })
+    : null
   
   const totalPending = stats.pendingMedia + stats.pendingMessages + stats.pendingComments
 
@@ -144,12 +155,18 @@ export default async function AdminDashboardPage({ searchParams }: AdminDashboar
     <div>
       <div className="mb-8 pl-12 md:pl-0">
         <h1 className="text-2xl md:text-3xl font-semibold text-primary">Dashboard</h1>
-        <p className="text-muted-foreground">Overview of the memorial site</p>
         {siteContext.site ? (
-          <p className="text-xs text-muted-foreground mt-1">
-            Site scope: <span className="font-medium">{siteContext.site.name}</span> ({siteContext.site.slug})
-          </p>
-        ) : null}
+          <>
+            <p className="text-muted-foreground">
+              Memorial: <span className="font-medium">{memorialName}</span>
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Host: <span className="font-mono">{siteContext.site.slug}.ourechoes.org</span>
+            </p>
+          </>
+        ) : (
+          <p className="text-muted-foreground">Platform overview - aggregate counts across all memorial sites.</p>
+        )}
       </div>
 
       {/* Alert for pending items */}
@@ -258,7 +275,7 @@ export default async function AdminDashboardPage({ searchParams }: AdminDashboar
               </Link>
             </Button>
             <Button asChild variant="outline" className="w-full justify-between">
-              <Link href={`/admin/users${siteQuery}`}>
+              <Link href={`/admin/members${siteQuery}`}>
                 <span className="flex items-center gap-2">
                   <Users className="w-4 h-4" />
                   Manage Users
@@ -277,11 +294,6 @@ export default async function AdminDashboardPage({ searchParams }: AdminDashboar
             </Button>
           </CardContent>
         </Card>
-      </div>
-
-      {/* Site Settings */}
-      <div className="mb-8">
-        <SiteSettingsEditor siteId={siteId} />
       </div>
 
       {/* Recent Pending Items */}

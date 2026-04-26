@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
-import { canManageMemorial, canManagePlatform, type MemorialRole, type PlatformRole } from "./roles"
+import { canManageMemorial, canManagePlatform, type MemorialRole, type PlatformRole } from "./roles.ts"
 
 type AnySupabaseClient = SupabaseClient<any, "public", any>
 
@@ -27,33 +27,56 @@ function normalizeMemorialRole(value: string): MemorialRole | null {
   return null
 }
 
+async function getLegacyPlatformRoleFallback(
+  supabase: AnySupabaseClient,
+  userId: string,
+): Promise<PlatformRole[]> {
+  const { data: profileFallback } = await supabase
+    .from("profiles")
+    .select("is_admin")
+    .eq("id", userId)
+    .maybeSingle()
+
+  return profileFallback?.is_admin ? ["platform_admin"] : []
+}
+
 export async function getPlatformRolesForUser(
   supabase: AnySupabaseClient,
   userId: string,
 ): Promise<PlatformRole[]> {
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("platform_memberships")
-    .select("role")
+    .select("role, suspended_at")
     .eq("user_id", userId)
+
+  // Pre-phase11 databases don't have `suspended_at` yet; retry without it.
+  if (error && relationMissing(error, "suspended_at")) {
+    const retry = await supabase
+      .from("platform_memberships")
+      .select("role")
+      .eq("user_id", userId)
+    data = (retry.data ?? []).map((r) => ({ ...r, suspended_at: null })) as typeof data
+    error = retry.error
+  }
 
   if (error) {
     if (!relationMissing(error, "platform_memberships")) {
       throw error
     }
-
-    // Fallback for pre-phase3 databases.
-    const { data: profileFallback } = await supabase
-      .from("profiles")
-      .select("is_admin")
-      .eq("id", userId)
-      .maybeSingle()
-
-    return profileFallback?.is_admin ? ["platform_admin"] : []
+    return getLegacyPlatformRoleFallback(supabase, userId)
   }
 
-  return (data ?? [])
+  const platformRoles = (data ?? [])
+    .filter((row) => !row.suspended_at)
     .map((row) => normalizePlatformRole(String(row.role)))
     .filter((role): role is PlatformRole => role !== null)
+
+  if (platformRoles.length > 0) {
+    return platformRoles
+  }
+
+  // Backwards-compatible fallback for users that still rely on legacy profile flags.
+  return getLegacyPlatformRoleFallback(supabase, userId)
 }
 
 export async function getSiteRolesForUser(

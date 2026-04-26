@@ -5,7 +5,6 @@ import {
   contentStatusChangedEmail,
   newCommentEmail,
   newHeartEmail,
-  adminFeedbackReceivedEmail,
 } from "@/lib/email"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
@@ -17,7 +16,7 @@ const getServiceClient = (): SupabaseClient | null => {
   return createClient(supabaseUrl, serviceRoleKey)
 }
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://peter-nelson-memorial.vercel.app"
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://ourechoes.org"
 
 type RelationValue<T> = T | T[] | null
 
@@ -25,7 +24,7 @@ const firstRelation = <T>(value: RelationValue<T>): T | null =>
   Array.isArray(value) ? value[0] ?? null : value
 
 interface NotificationRequest {
-  type: "status_change" | "new_comment" | "new_heart" | "feedback_submitted"
+  type: "status_change" | "new_comment" | "new_heart"
   contentType?: "media" | "message" | "comment"
   contentId?: string
   newStatus?: "approved" | "rejected" | "pending"
@@ -34,8 +33,6 @@ interface NotificationRequest {
   commenterId?: string
   commentText?: string
   hearterId?: string
-  // For feedback
-  feedbackId?: string
 }
 
 export async function POST(request: Request) {
@@ -60,7 +57,6 @@ export async function POST(request: Request) {
       commenterId,
       commentText,
       hearterId,
-      feedbackId,
     } = body
 
     if (type === "status_change" && newStatus && contentType && contentId) {
@@ -81,93 +77,11 @@ export async function POST(request: Request) {
       return handleNewHeart(supabase, contentType, contentId, hearterId)
     }
 
-    if (type === "feedback_submitted") {
-      return handleFeedbackSubmitted(supabase, feedbackId)
-    }
-
     return NextResponse.json({ error: "Invalid request" }, { status: 400 })
   } catch (error) {
     console.error("[Notifications API] Error:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
-}
-
-async function handleFeedbackSubmitted(supabase: SupabaseClient, feedbackId?: string) {
-  // If feedbackId is provided, fetch that specific feedback
-  // Otherwise, fetch the most recently submitted feedback (for cases where client can't read back the ID due to RLS)
-  let feedbackQuery = supabase
-    .from("feedback")
-    .select("id, user_id, type, message, page_url, created_at, profiles(full_name, email)")
-  
-  if (feedbackId) {
-    feedbackQuery = feedbackQuery.eq("id", feedbackId)
-  } else {
-    feedbackQuery = feedbackQuery.order("created_at", { ascending: false }).limit(1)
-  }
-
-  const { data: feedbackResult, error: feedbackError } = await feedbackQuery.single()
-  const feedback = feedbackResult
-
-  if (feedbackError || !feedback) {
-    console.error("[Notifications] Feedback not found:", feedbackError)
-    return NextResponse.json({ error: "Feedback not found" }, { status: 404 })
-  }
-
-  const { data: admins, error: adminsError } = await supabase
-    .from("profiles")
-    .select("id, full_name, email, email_notifications")
-    .eq("is_admin", true)
-
-  if (adminsError) {
-    console.error("[Notifications] Failed to load admin recipients:", adminsError)
-    return NextResponse.json({ error: "Failed to load admin recipients" }, { status: 500 })
-  }
-
-  const recipients = (admins || []).filter(
-    (admin) => admin.email && admin.email_notifications !== false
-  )
-
-  if (recipients.length === 0) {
-    return NextResponse.json({
-      success: true,
-      sent: 0,
-      message: "No admin recipients with email notifications enabled",
-    })
-  }
-
-  const submitter = firstRelation(
-    feedback.profiles as RelationValue<{ full_name: string | null; email: string | null }>
-  )
-  const template = adminFeedbackReceivedEmail({
-    feedbackType: feedback.type,
-    message: feedback.message,
-    pageUrl: feedback.page_url,
-    submitterName: submitter?.full_name || null,
-    submitterEmail: submitter?.email || null,
-    submittedAtIso: feedback.created_at,
-    adminUrl: `${SITE_URL}/admin/feedback`,
-  })
-
-  const results = await Promise.all(
-    recipients.map((admin) =>
-      sendEmail({
-        to: admin.email,
-        subject: template.subject,
-        html: template.html,
-        emailType: "admin_feedback_alert",
-        relatedContentType: "feedback",
-        relatedContentId: feedback.id,
-        recipientUserId: admin.id,
-        metadata: {
-          feedbackType: feedback.type,
-          source: "feedback_dialog",
-        },
-      })
-    )
-  )
-
-  const sent = results.filter((result) => result.success).length
-  return NextResponse.json({ success: true, sent, totalRecipients: recipients.length })
 }
 
 async function handleStatusChange(

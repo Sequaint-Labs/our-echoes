@@ -1,8 +1,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
 export const metadata = {
-  title: "Terms of Service | Our Echoes",
-  description: "Terms governing access to and use of the Our Echoes memorial platform.",
+  title: "Terms of Service | OurEchoes.org",
+  description: "Terms governing access to and use of the OurEchoes.org memorial platform.",
 }
 
 export default function TermsOfServicePage() {
@@ -17,7 +17,7 @@ export default function TermsOfServicePage() {
             <section className="space-y-2">
               <h2 className="text-lg font-semibold text-foreground">Acceptance of terms</h2>
               <p>
-                By creating an account, posting content, or using Our Echoes, you agree to these terms and related
+                By creating an account, posting content, or using OurEchoes.org, you agree to these terms and related
                 policy documents, including the Acceptable Use &amp; Community Policy and Privacy Policy.
               </p>
             </section>
@@ -33,7 +33,7 @@ export default function TermsOfServicePage() {
             <section className="space-y-2">
               <h2 className="text-lg font-semibold text-foreground">Content and moderation</h2>
               <p>
-                You retain rights to your content, but grant Our Echoes the rights required to host, display, and
+                You retain rights to your content, but grant OurEchoes.org the rights required to host, display, and
                 process it for service operations, moderation, and safety enforcement.
               </p>
               <p>

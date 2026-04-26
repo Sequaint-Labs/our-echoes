@@ -1,5 +1,5 @@
 ---
-name: Our Echoes Multisite
+name: OurEchoes.org Multisite
 overview: Clone-and-adapt `tanzo-labs/peter-nelson-memorial` into a secure multi-tenant platform on `ourechoes.org` with canonical domain routing, strict Supabase/Postgres RLS, template-based self-serve memorial creation, platform-governed themes/layout versions, a governed origin-story mission, and dignity-first voluntary donations.
 todos:
   - id: clone-baseline
@@ -61,6 +61,8 @@ This file mirrors `/Users/bryannelson/.cursor/plans/our_echoes_multisite_09421be
   - [ ] Phase 10 - Media limits roadmap: Reporting Phase (now)
   - [ ] Phase 11 - Media limits roadmap: Enforcement Phase (later)
   - [ ] Phase 12 - Compliance, security, testing, and release gates
+  - [x] Phase 12a - Site lifecycle: suspend / soft-delete / hard-purge / owner export ([ADR-0013](../adr/0013-site-lifecycle-suspend-delete-export.md)). Follow-up: automated cron for hard-purge once `scheduled_purge_at` elapses.
+  - [x] Phase 13 - Platform-admin user deletion + per-site membership management ([ADR-0014](../adr/0014-user-deletion-cascade-and-content-preservation.md)). FK relax to SET NULL on `media`/`messages`/`comments.user_id` preserves authored content; new `[siteId]/page.tsx` exposes add/role-change/remove/transfer with last-Owner protection.
 
 - Incremental update:
   - Phase 5 core wiring now includes active theme resolution in app layout and site-level assignment/pinning controls in memorial setup.
@@ -73,6 +75,13 @@ This file mirrors `/Users/bryannelson/.cursor/plans/our_echoes_multisite_09421be
   - Phase 10 now has a platform admin media reporting surface at `/admin/reporting/media` with per-site/global photo, video, and upload-failure counts by date window.
   - Create memorial onboarding now starts pre-auth with a note from Bryan and memorial-person intake, then carries draft details through auth into post-auth setup.
   - Auth callback continuation now uses a short-lived redirect cookie to keep callback URLs stable while preserving post-auth destination paths.
+  - Memorial Basics editor on `/admin/site-setup` now lets Memorial Owners/Admins (and Platform Admins) update name, relation, pronouns, dates, hero image, and about summary post-creation; hero uploads go directly to `MEMORIAL_MEDIA_BUCKET` from the browser and only changed `site_settings` keys are upserted (logged as `memorial_basics_updated`).
+  - [x] Memorial homepage and About page are now fully data-driven — all hardcoded "Peter Nelson" template content removed from `app/(main)/page.tsx` and `app/(main)/about/page.tsx`; new editable `site_settings` keys `hero_quote`, `about_intro`, `about_body`, `about_service_details` exposed in the Memorial Basics editor; legacy MacArthur poem block and "Beloved Family" hardcoded names dropped (sites that want a poem can put it in `about_body`).
+  - [x] Timeline site-scoping bug fix - every read and mutation in `app/admin/timeline/**`, `app/(main)/timeline/page.tsx`, `lib/timeline-event-types.server.ts`, and `components/admin/timeline-event-types-editor.tsx` now requires and applies `.eq("site_id", ...)` against the site resolved by `resolveCurrentSite()`; admin page is now a server wrapper that passes `siteId` to the new `timeline-editor-client.tsx`. Reseed via idempotent `scripts/ops/reseed-timeline-event-types.mjs` (no-op when defaults already present).
+  - [x] Multisite readiness audit completed; new sites render blank/data-driven; outstanding items below.
+    - [ ] (minor) `app/create/layout.tsx` does not redirect tenant hosts back to canonical for `/create`. Submissions still work, but a guarded redirect would be cleaner.
+    - [ ] (minor) `tests/timeline-site-scoping.test.mjs` "only inserts missing types (idempotent)" expectation still hardcoded to `["death", "milestone"]` from the era when `DEFAULT_TIMELINE_TYPES` had 3 entries; defaults now expose 12. Pre-existing test drift, not a runtime issue.
+    - [ ] (nit) `lib/email.ts` `FROM_EMAIL` / `SITE_NAME` now read from `RESEND_FROM_EMAIL` / `NEXT_PUBLIC_SITE_NAME` envs with OurEchoes defaults. Confirm `.env`/Vercel envs are populated to avoid the OurEchoes default appearing in tenant transactional emails.
 
 # ourechoes.org Multi-Site Migration Plan
 
@@ -125,7 +134,7 @@ This file mirrors `/Users/bryannelson/.cursor/plans/our_echoes_multisite_09421be
 - Governance checkpoint: required.
 
 ## Phase 2 - Canonical domain and host routing
-- Implement canonical host handling in `middleware.ts`:
+- Implement canonical host handling in `proxy.ts` (Next.js 16; renamed from `middleware.ts`):
   - `ourechoes.org`/`www.ourechoes.org` -> platform.
   - `ourechoes.com`/`www.ourechoes.com` -> permanent redirect to `.org`.
   - `*.ourechoes.org` -> tenant routes.
@@ -277,6 +286,16 @@ This file mirrors `/Users/bryannelson/.cursor/plans/our_echoes_multisite_09421be
   - `pnpm lint && pnpm build`
   - complete security + donation transparency + mission-tone + policy/moderation sign-off in release checklist docs.
 - Governance checkpoint: required.
+
+## Follow-ups / Backlog
+
+- **User-delete render audit** (added 2026-04-26): grep `media`/`messages`/`comments` rendering paths for callers that assume `user_id` is non-null (post-Phase-13 they may be null). Add a "Deleted user" display fallback wherever an author chip/avatar/name is shown, and confirm RLS policies on those tables tolerate `user_id IS NULL` for read paths.
+- **Optional: revisit Platform-Admin → Platform-Admin deletion**: ADR-0014 currently requires Platform Owner for any active Platform Admin delete. If operators hit friction, reintroduce a memorial-owner-tally guard or a peer-approval flow.
+- **Analytics & consent end-to-end audit** (added 2026-04-26): once site is in production traffic, do a thorough sweep of all three providers and confirm settings, retention, and consent gating behave as designed.
+  - **GA4** (`G-VYVDZF3Q0M`): verify property data retention is set to the longest allowed (14 months for standard properties), Google Signals state, IP anonymization (implicit under Consent Mode v2 — confirm), data sharing toggles, internal-traffic filter for office IPs, cross-domain tracking config (canonical + tenant subdomains under `*.ourechoes.org`), event-level PII scrub (no email/full_name in event params), DebugView shows expected events from staging, real-time view shows traffic, conversions list reflects what we actually want to count, and audiences don't accidentally key on PII.
+  - **GTM** (`GTM-N88J8PK4`): verify Consent Mode default tag fires on Consent Initialization (denied by default for ad/analytics storage), Google tag fires on Initialization with consent overview enabled, no rogue tags shipping data without consent checks, Preview/Tag Assistant clean run on canonical + tenant host, container version history is sane (no orphaned drafts), and workspace permissions are restricted to platform owners.
+  - **PostHog**: confirm pre-consent traffic produces zero `ph_*` cookies / localStorage entries (memory-only mode), `set_config` flips persistence on opt-in, `opt_out_capturing()` + `reset()` runs cleanly on revoke, project-level autocapture rules don't leak PII selectors, session recording is OFF or masked appropriately, feature flags don't bypass consent, EU data residency selected, retention policy set, team access restricted to platform owners.
+  - **Cross-cutting**: consent banner appearance on first visit, persistence across reload via `oe_consent` cookie, footer "Cookie preferences" reopen flow, privacy policy disclosures match what the code actually loads, `gcs=G100` (denied) vs `gcs=G111` (granted) seen in network tab as expected.
 
 ## Execution order
 1. Baseline clone.

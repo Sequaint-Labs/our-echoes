@@ -4,18 +4,32 @@ import { useState, useEffect, useMemo, useRef } from "react"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { ChevronLeft, ChevronRight, Play, MessageSquare, Heart, PlayCircle, Filter, X, Link2 } from "lucide-react"
+import { ChevronLeft, ChevronRight, Play, MessageSquare, Heart, PlayCircle, Filter, X, Link2, ImageOff } from "lucide-react"
 import { GallerySlideshow } from "./gallery-slideshow"
 import { CommentSection } from "@/components/comments/comment-section"
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden"
 import { HeartButton } from "@/components/hearts/heart-button"
 import type { HeartData } from "@/app/actions/hearts"
 import { toast } from "sonner"
+import { getAuthorDisplayName, isDeletedAuthor } from "@/lib/users/display-name"
 
 const ITEMS_PER_PAGE = 16
 const INITIAL_RENDER_ITEMS = 6
 const RENDER_BATCH_SIZE = 2
 const RENDER_BATCH_INTERVAL_MS = 100
+
+const LEGACY_BROKEN_URLS = new Set([
+  "/peter-nelson-hero.png",
+  "/memorial-hero-placeholder.svg",
+])
+
+function isUsableImageUrl(url: string | null | undefined): boolean {
+  if (!url) return false
+  const trimmed = url.trim()
+  if (!trimmed) return false
+  if (LEGACY_BROKEN_URLS.has(trimmed)) return false
+  return true
+}
 
 interface MediaItem {
   id: string
@@ -28,7 +42,7 @@ interface MediaItem {
   photo_date: string | null
   location: string | null
   is_date_approximate: boolean | null
-  profiles: { full_name: string } | null
+  profiles: { full_name: string | null } | null
 }
 
 interface GalleryGridProps {
@@ -52,6 +66,14 @@ export function GalleryGrid({
   const [slideshowOpen, setSlideshowOpen] = useState(false)
   const [personFilter, setPersonFilter] = useState<string>("all")
   const [showHeartedOnly, setShowHeartedOnly] = useState(false)
+  const [brokenIds, setBrokenIds] = useState<Set<string>>(new Set())
+  const markBroken = (id: string) =>
+    setBrokenIds((prev) => {
+      if (prev.has(id)) return prev
+      const next = new Set(prev)
+      next.add(id)
+      return next
+    })
   const progressiveTimerRef = useRef<number | null>(null)
   
   // Get unique contributors for the person filter
@@ -159,10 +181,7 @@ export function GalleryGrid({
     if (e.key === "Escape") setSelectedIndex(null)
   }
 
-  const getAuthorName = (item: MediaItem) => {
-    const name = item.profiles?.full_name?.trim()
-    return name && name.length > 0 ? name : "Anonymous"
-  }
+  const getAuthorName = (item: MediaItem) => getAuthorDisplayName(item.profiles)
 
   const handleCopyMediaLink = async (mediaId: string) => {
     const url = `${window.location.origin}/gallery?item=${mediaId}`
@@ -242,6 +261,13 @@ export function GalleryGrid({
           const heartCount = heartData[item.id]?.count ?? 0
           const commentCount = commentCounts[item.id] ?? 0
           const previewImageSrc = item.thumbnail_url || item.file_url
+          const isPhotoBroken =
+            item.media_type === "photo"
+            && (!isUsableImageUrl(previewImageSrc) || brokenIds.has(item.id))
+          const isVideoThumbBroken =
+            item.media_type === "video"
+            && item.thumbnail_url != null
+            && (!isUsableImageUrl(item.thumbnail_url) || brokenIds.has(item.id))
           return (
             <button
               key={item.id}
@@ -250,14 +276,15 @@ export function GalleryGrid({
             >
               <div className="relative min-h-0 flex-1 bg-muted">
                 {item.media_type === "video" ? (
-                  item.thumbnail_url ? (
+                  item.thumbnail_url && !isVideoThumbBroken ? (
                     <>
                       <img
                         src={item.thumbnail_url}
-                        alt={item.description || "Video memory of Peter"}
+                        alt={item.description || "Shared video memory"}
                         loading={idx < 4 ? "eager" : "lazy"}
                         decoding="async"
                         fetchPriority={idx < 2 ? "high" : "auto"}
+                        onError={() => markBroken(item.id)}
                         className="object-cover transition-transform group-hover:scale-105"
                         style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
                       />
@@ -271,13 +298,23 @@ export function GalleryGrid({
                       <span className="text-[10px] font-medium uppercase tracking-wide">Video</span>
                     </div>
                   )
+                ) : isPhotoBroken ? (
+                  <div
+                    className="flex h-full flex-col items-center justify-center gap-1 bg-secondary/60 p-2 text-muted-foreground"
+                    role="img"
+                    aria-label="No photo uploaded yet"
+                  >
+                    <ImageOff className="h-8 w-8 opacity-70" aria-hidden />
+                    <span className="text-[10px] font-medium uppercase tracking-wide">No photo</span>
+                  </div>
                 ) : (
                   <img
                     src={previewImageSrc}
-                    alt={item.description || "Memory of Peter"}
+                    alt={item.description || "Shared memory"}
                     loading={idx < 4 ? "eager" : "lazy"}
                     decoding="async"
                     fetchPriority={idx < 2 ? "high" : "auto"}
+                    onError={() => markBroken(item.id)}
                     className="object-cover transition-transform group-hover:scale-105"
                     style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
                   />
@@ -304,7 +341,13 @@ export function GalleryGrid({
               </div>
               {/* Author footer - matching Recent Memories style */}
               <div className="shrink-0 border-t border-gold/15 bg-card px-2 py-1.5">
-                <p className="truncate text-[11px] font-medium text-primary sm:text-xs">
+                <p
+                  className={
+                    isDeletedAuthor(item.profiles)
+                      ? "truncate text-[11px] italic text-muted-foreground sm:text-xs"
+                      : "truncate text-[11px] font-medium text-primary sm:text-xs"
+                  }
+                >
                   {getAuthorName(item)}
                 </p>
               </div>
@@ -433,10 +476,20 @@ export function GalleryGrid({
                       className="max-w-full max-h-full rounded-lg shadow-lg"
                       autoPlay
                     />
+                  ) : !isUsableImageUrl(selectedItem.file_url) || brokenIds.has(selectedItem.id) ? (
+                    <div
+                      className="flex h-[40vh] w-full max-w-md flex-col items-center justify-center gap-2 rounded-lg border border-gold/20 bg-secondary/60 text-muted-foreground"
+                      role="img"
+                      aria-label="No photo uploaded yet"
+                    >
+                      <ImageOff className="h-12 w-12 opacity-70" aria-hidden />
+                      <span className="text-xs font-medium uppercase tracking-wide">No photo</span>
+                    </div>
                   ) : (
                     <img
                       src={selectedItem.file_url}
-                      alt={selectedItem.description || "Memory of Peter"}
+                      alt={selectedItem.description || "Shared memory"}
+                      onError={() => markBroken(selectedItem.id)}
                       className="h-auto max-h-[calc(100vh-8rem)] w-auto max-w-full rounded-lg object-contain shadow-lg"
                     />
                   )}
@@ -456,7 +509,10 @@ export function GalleryGrid({
                     {selectedItem.description || "A Memory"}
                   </h3>
                   <p className="text-sm text-muted-foreground">
-                    Shared by {selectedItem.profiles?.full_name || "Anonymous"}
+                    Shared by{" "}
+                    <span className={isDeletedAuthor(selectedItem.profiles) ? "italic" : undefined}>
+                      {getAuthorDisplayName(selectedItem.profiles)}
+                    </span>
                   </p>
                   {/* Photo date if available */}
                   {selectedItem.photo_date && (

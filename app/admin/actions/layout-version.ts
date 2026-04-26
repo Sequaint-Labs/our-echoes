@@ -9,16 +9,7 @@ import {
 } from "@/lib/layouts/migration-state.mjs"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
-
-export type LayoutVersionState = {
-  status: "idle" | "error" | "success"
-  message: string | null
-}
-
-export const INITIAL_LAYOUT_VERSION_STATE: LayoutVersionState = {
-  status: "idle",
-  message: null,
-}
+import type { LayoutVersionState } from "./layout-version-state"
 
 function parseBoolean(value: FormDataEntryValue | null): boolean {
   return String(value ?? "").toLowerCase() === "true"

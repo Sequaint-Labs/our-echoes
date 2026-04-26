@@ -17,10 +17,10 @@ export default function ModerationPage() {
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
           <Button asChild variant="outline" size="sm">
-            <Link href="/admin/moderation/accounts">Account moderation queue</Link>
+            <Link href="/platform-admin/moderation/accounts">Account moderation queue</Link>
           </Button>
           <Button asChild variant="outline" size="sm">
-            <Link href="/admin/reporting/media">Media usage reporting</Link>
+            <Link href="/platform-admin/reporting/media">Media usage reporting</Link>
           </Button>
           <Button asChild variant="outline" size="sm">
             <Link href="/acceptable-use">Acceptable Use policy</Link>
@@ -30,7 +30,7 @@ export default function ModerationPage() {
 
       <div className="flex justify-end">
         <Button asChild variant="outline" size="sm">
-          <Link href="/admin/logs">Open moderation logs</Link>
+            <Link href="/platform-admin/logs">Open moderation logs</Link>
         </Button>
       </div>
       <ModerationQueue />

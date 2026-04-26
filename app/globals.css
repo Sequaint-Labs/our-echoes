@@ -3,7 +3,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Memorial Theme - Inspired by Peter Nelson's Funeral Invitation */
+/* Memorial Theme - Default OurEchoes palette */
 /* Cream background, brown/sepia text, gold flourishes, blue hydrangea accents */
 
 :root {

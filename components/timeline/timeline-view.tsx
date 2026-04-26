@@ -42,7 +42,7 @@ export function TimelineView({ events }: TimelineViewProps) {
         <CardContent className="p-8 text-center">
           <p className="text-muted-foreground text-lg">Timeline events are being prepared.</p>
           <p className="text-sm text-muted-foreground/70 mt-2">
-            Check back soon to explore Peter&apos;s life journey.
+            Check back soon to explore the life journey.
           </p>
         </CardContent>
       </Card>

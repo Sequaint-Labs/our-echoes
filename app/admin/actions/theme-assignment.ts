@@ -4,16 +4,7 @@ import { revalidatePath } from "next/cache"
 import { hasMemorialManagementRole, hasPlatformManagementRole } from "@/lib/authz/memberships"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
-
-export type ThemeAssignmentState = {
-  status: "idle" | "error" | "success"
-  message: string | null
-}
-
-export const INITIAL_THEME_ASSIGNMENT_STATE: ThemeAssignmentState = {
-  status: "idle",
-  message: null,
-}
+import type { ThemeAssignmentState } from "./theme-assignment-state"
 
 function parseBoolean(value: FormDataEntryValue | null): boolean {
   return String(value ?? "").toLowerCase() === "true"

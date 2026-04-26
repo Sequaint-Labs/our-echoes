@@ -6,10 +6,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
-  INITIAL_LAYOUT_VERSION_STATE,
   rollbackSiteLayoutVersionAction,
   updateSiteLayoutVersionAction,
 } from "@/app/admin/actions/layout-version"
+import { INITIAL_LAYOUT_VERSION_STATE } from "@/app/admin/actions/layout-version-state"
 import type { LayoutVersionCatalogItem } from "@/lib/layouts/layout-version-catalog"
 
 type LayoutVersionEditorProps = {

@@ -2,22 +2,20 @@ import { createClient } from "@/lib/supabase/server"
 import { TimelineView } from "@/components/timeline/timeline-view"
 import { withLinkedMedia } from "@/lib/timeline-linked-media"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
+import { getMemorialBasics } from "@/lib/site-settings/memorial-basics"
 
 export const metadata = {
-  title: "Life Timeline | Peter Nelson Memorial",
-  description: "Journey through the key moments in the life of Peter Norman Tudhope Nelson",
+  title: "Life Timeline",
+  description: "Journey through the key moments and milestones of a life remembered",
 }
 
-async function getTimelineEvents(siteId: string | null) {
+async function getTimelineEvents(siteId: string) {
   const supabase = await createClient()
-  let query = supabase
+  const { data: events } = await supabase
     .from("timeline_events")
     .select("*")
+    .eq("site_id", siteId)
     .order("event_date", { ascending: true })
-  if (siteId) {
-    query = query.eq("site_id", siteId)
-  }
-  const { data: events } = await query
 
   return withLinkedMedia(supabase, events || [])
 }
@@ -28,7 +26,13 @@ type TimelinePageProps = {
 
 export default async function TimelinePage({ searchParams }: TimelinePageProps) {
   const siteContext = await resolveCurrentSite(searchParams)
-  const events = await getTimelineEvents(siteContext.site?.id ?? null)
+  const [events, basics] = await Promise.all([
+    siteContext.site ? getTimelineEvents(siteContext.site.id) : Promise.resolve([]),
+    getMemorialBasics(siteContext.site?.id ?? null),
+  ])
+  const personName = (basics.memorialName ?? siteContext.site?.name ?? "").trim()
+  const firstName = personName.split(/\s+/)[0] || "this person"
+  const possessive = firstName.endsWith("s") ? `${firstName}'` : `${firstName}'s`
 
   return (
     <div className="py-8 md:py-12">
@@ -39,7 +43,9 @@ export default async function TimelinePage({ searchParams }: TimelinePageProps) 
             A Life Well Lived
           </h1>
           <p className="text-muted-foreground max-w-2xl mx-auto">
-            Journey through the key moments and milestones that shaped Peter&apos;s remarkable life
+            {personName
+              ? `Journey through the key moments and milestones that shaped ${possessive} remarkable life`
+              : "Journey through the key moments and milestones of a life remembered"}
           </p>
         </div>
         

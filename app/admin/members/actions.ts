@@ -1,0 +1,130 @@
+"use server"
+
+import { revalidatePath } from "next/cache"
+import { createAdminClient } from "@/lib/supabase/admin"
+import { createClient } from "@/lib/supabase/server"
+import { logActivity } from "@/lib/activity-log"
+import {
+  addOrUpdateSiteMemberWithDeps,
+  removeSiteMemberWithDeps,
+  resetSiteMemberPasswordWithDeps,
+  sendSiteMemberMagicLinkWithDeps,
+  updateSiteMemberNameWithDeps,
+} from "./site-member-lifecycle.mjs"
+
+export type SiteMemberRole = "memorial_owner" | "memorial_admin" | "contributor"
+
+export type SiteMemberResult =
+  | { ok: true; targetUserId: string; role?: SiteMemberRole; createdTempPassword?: string | null }
+  | { ok: false; error: string }
+
+export type ResetPasswordResult =
+  | { ok: true; targetUserId: string; tempPassword: string }
+  | { ok: false; error: string }
+
+export type SendMagicLinkResult =
+  | { ok: true; email: string }
+  | { ok: false; error: string }
+
+export type UpdateNameResult =
+  | { ok: true; targetUserId: string; fullName: string | null }
+  | { ok: false; error: string }
+
+function buildDeps() {
+  return {
+    adminClientFactory: () => createAdminClient(),
+    logActivity: (params: Parameters<typeof logActivity>[0]) => logActivity(params),
+  }
+}
+
+export type AddSiteMemberInput = {
+  siteId: string
+  email?: string
+  targetUserId?: string
+  role: SiteMemberRole
+  fullName?: string
+}
+
+export async function addSiteMember(input: AddSiteMemberInput): Promise<SiteMemberResult> {
+  const supabase = await createClient()
+  const result = (await addOrUpdateSiteMemberWithDeps(
+    { authClient: supabase, ...buildDeps() },
+    input,
+  )) as SiteMemberResult
+  if (result.ok) revalidatePath("/admin/members")
+  return result
+}
+
+export type ChangeSiteMemberRoleInput = {
+  siteId: string
+  targetUserId: string
+  role: SiteMemberRole
+}
+
+export async function changeSiteMemberRole(
+  input: ChangeSiteMemberRoleInput,
+): Promise<SiteMemberResult> {
+  const supabase = await createClient()
+  const result = (await addOrUpdateSiteMemberWithDeps(
+    { authClient: supabase, ...buildDeps() },
+    input,
+  )) as SiteMemberResult
+  if (result.ok) revalidatePath("/admin/members")
+  return result
+}
+
+export async function removeSiteMember(
+  siteId: string,
+  targetUserId: string,
+): Promise<SiteMemberResult> {
+  const supabase = await createClient()
+  const result = (await removeSiteMemberWithDeps(
+    { authClient: supabase, ...buildDeps() },
+    { siteId, targetUserId },
+  )) as SiteMemberResult
+  if (result.ok) revalidatePath("/admin/members")
+  return result
+}
+
+export type UpdateSiteMemberNameInput = {
+  siteId: string
+  targetUserId: string
+  fullName: string
+}
+
+export async function updateSiteMemberName(
+  input: UpdateSiteMemberNameInput,
+): Promise<UpdateNameResult> {
+  const supabase = await createClient()
+  const result = (await updateSiteMemberNameWithDeps(
+    { authClient: supabase, ...buildDeps() },
+    input,
+  )) as UpdateNameResult
+  if (result.ok) revalidatePath("/admin/members")
+  return result
+}
+
+export async function resetSiteMemberPassword(
+  siteId: string,
+  targetUserId: string,
+): Promise<ResetPasswordResult> {
+  const supabase = await createClient()
+  const result = (await resetSiteMemberPasswordWithDeps(
+    { authClient: supabase, ...buildDeps() },
+    { siteId, targetUserId },
+  )) as ResetPasswordResult
+  if (result.ok) revalidatePath("/admin/members")
+  return result
+}
+
+export async function sendSiteMemberMagicLink(
+  siteId: string,
+  targetUserId: string,
+): Promise<SendMagicLinkResult> {
+  const supabase = await createClient()
+  const result = (await sendSiteMemberMagicLinkWithDeps(
+    { authClient: supabase, ...buildDeps() },
+    { siteId, targetUserId },
+  )) as SendMagicLinkResult
+  return result
+}

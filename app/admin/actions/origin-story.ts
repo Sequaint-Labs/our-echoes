@@ -10,16 +10,7 @@ import {
 import { normalizeOriginVisibility, normalizeSupportPromptMode } from "@/lib/origin-story/visibility.mjs"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
-
-export type OriginStorySettingsState = {
-  status: "idle" | "error" | "success"
-  message: string | null
-}
-
-export const INITIAL_ORIGIN_STORY_SETTINGS_STATE: OriginStorySettingsState = {
-  status: "idle",
-  message: null,
-}
+import type { OriginStorySettingsState } from "./origin-story-state"
 
 function clean(value: FormDataEntryValue | null): string {
   return String(value ?? "").trim()

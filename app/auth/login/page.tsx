@@ -201,25 +201,71 @@ function LoginForm() {
           <LeafDivider className="py-3" />
         </CardHeader>
 
-        <CardContent className="space-y-4 text-center">
-          <p className="text-sm text-muted-foreground">
-            Click the link in your email to sign in. You can close this tab.
-          </p>
-          <p className="text-xs text-muted-foreground">
-            If you don&apos;t see it, check your spam folder.
-          </p>
+        <CardContent className="space-y-4">
+          <div className="text-center space-y-1">
+            <p className="text-sm text-muted-foreground">
+              Click the link in your email to sign in. You can close this tab.
+            </p>
+            <p className="text-xs text-muted-foreground">
+              If you don&apos;t see it, check your spam folder.
+            </p>
+          </div>
+
+          <div className="relative my-2">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t border-border" />
+            </div>
+            <div className="relative flex justify-center">
+              <span className="bg-card px-2 text-xs uppercase tracking-wider text-muted-foreground">
+                Or sign in with password
+              </span>
+            </div>
+          </div>
+
+          <form onSubmit={handlePasswordSubmit}>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="password">Password</FieldLabel>
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="Enter your password"
+                    value={password}
+                    onChange={(e) => { setPassword(e.target.value); setFieldErrors({}) }}
+                    className="bg-background pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                {fieldErrors.password && <FieldError>{fieldErrors.password}</FieldError>}
+              </Field>
+              <Button
+                type="submit"
+                variant="outline"
+                className="w-full"
+                disabled={isPending}
+              >
+                {isPending ? <Spinner className="mr-2" /> : <KeyRound className="w-4 h-4 mr-2" />}
+                {isPending ? "Signing in…" : "Sign in with password"}
+              </Button>
+            </FieldGroup>
+          </form>
         </CardContent>
 
         <GoldFlourish />
         <CardFooter className="flex flex-col gap-2 text-center text-sm pt-4">
-          <button
-            type="button"
-            onClick={() => { setStep("password"); setPassword(""); setFieldErrors({}) }}
-            className="inline-flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors"
+          <Link
+            href={`/auth/reset-password?email=${encodeURIComponent(email)}`}
+            className="text-muted-foreground hover:text-primary transition-colors"
           >
-            <KeyRound className="w-3 h-3" />
-            Sign in with password instead
-          </button>
+            Forgot password?
+          </Link>
           <button
             type="button"
             onClick={() => { setStep("email"); setFieldErrors({}) }}

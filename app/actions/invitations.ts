@@ -5,7 +5,7 @@ import { hasPlatformManagementRole } from "@/lib/authz/memberships"
 import { createClient } from "@/lib/supabase/server"
 import { logActivity } from "@/lib/activity-log"
 
-const DEFAULT_SITE_URL = "https://peter.tudhopenelson.com"
+const DEFAULT_SITE_URL = "https://ourechoes.org"
 
 type InviteStatus = "invited" | "already_registered" | "invalid_email" | "error"
 

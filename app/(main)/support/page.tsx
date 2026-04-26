@@ -18,7 +18,7 @@ export default async function SupportPage({ searchParams }: SupportPageProps) {
       <div className="container mx-auto max-w-4xl px-4 space-y-6">
         <Card className="border-gold/25">
           <CardHeader>
-            <CardTitle className="text-3xl text-primary">Support Our Echoes</CardTitle>
+            <CardTitle className="text-3xl text-primary">Support OurEchoes.org</CardTitle>
             <CardDescription>Voluntary support keeps memorials free and ad-free.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 text-muted-foreground">

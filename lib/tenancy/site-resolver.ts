@@ -16,12 +16,39 @@ export type SiteRecord = {
   slug: string
   name: string
   is_active: boolean
+  suspended_at: string | null
+  suspension_reason: string | null
+  deleted_at: string | null
+  scheduled_purge_at: string | null
 }
+
+export type SiteAvailability =
+  | "available"
+  | "suspended"
+  | "deleted"
+  | "inactive"
 
 export type SiteResolutionResult = {
   requestedSlug: string | null
   site: SiteRecord | null
+  // High-level availability for the resolved site. "available" means the
+  // site is publicly visible. Other states should be handled by the caller
+  // (e.g. show a polite "memorial unavailable" page for suspended, treat
+  // deleted as 404 for non-platform users).
+  availability: SiteAvailability
   source: "tenant-host" | "query-param" | "platform-scope"
+}
+
+export function getSiteAvailability(site: SiteRecord | null | undefined): SiteAvailability {
+  if (!site) return "available"
+  if (site.deleted_at) return "deleted"
+  if (site.suspended_at) return "suspended"
+  if (site.is_active === false) return "inactive"
+  return "available"
+}
+
+export function isSitePubliclyAvailable(site: SiteRecord | null | undefined): boolean {
+  return getSiteAvailability(site) === "available"
 }
 
 function normalizeSiteSlug(raw: string | null | undefined): string | null {
@@ -80,7 +107,7 @@ export async function getSiteBySlug(slug: string | null): Promise<SiteRecord | n
   }
   const { data, error } = await admin
     .from("sites")
-    .select("id, slug, name, is_active")
+    .select("id, slug, name, is_active, suspended_at, suspension_reason, deleted_at, scheduled_purge_at")
     .eq("slug", slug)
     .maybeSingle()
 
@@ -102,6 +129,7 @@ export async function resolveCurrentSite(
   return {
     requestedSlug: slug,
     site,
+    availability: getSiteAvailability(site),
     source,
   }
 }

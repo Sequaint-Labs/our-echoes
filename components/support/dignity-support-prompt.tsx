@@ -19,16 +19,16 @@ export function DignitySupportPrompt({ content, siteSlug }: DignitySupportPrompt
 
   return (
     <Card className="border-gold/25 bg-background/60">
-      <CardContent className="space-y-2 p-4 text-sm text-muted-foreground">
+      <CardContent className="space-y-2 p-4 text-center text-sm text-muted-foreground">
         <p>
-          Our Echoes is supported by voluntary contributions only. Support prompts stay optional and never interrupt memorial moments.
+          OurEchoes.org helps families create free, respectful memorial spaces. OurEchoes.org is supported by voluntary contributions only. Support prompts stay optional and never interrupt memorial moments.
         </p>
         {content.donationVisibility === "full" ? (
           <p>{content.homeExcerpt}</p>
         ) : (
           <p>{content.lightReference}</p>
         )}
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center justify-center gap-3">
           <Link href={supportHref} className="font-medium text-primary underline underline-offset-4">
             View support options
           </Link>

@@ -74,50 +74,29 @@ export function FeedbackDialog({ trigger, onOpenChange }: FeedbackDialogProps) {
     setIsSubmitting(true)
 
     try {
-      // Get current user (optional - feedback can be anonymous)
+      // Feedback is captured as a PostHog event so platform admins can review
+      // it in PostHog. We attach the message body, the resolved site slug,
+      // and (when signed in) the user's id/email so admins can follow up.
       const { data: { user } } = await supabase.auth.getUser()
-
-      const { error } = await supabase
-        .from("feedback")
-        .insert({
-          user_id: user?.id || null,
-          type,
-          message: message.trim(),
-          page_url: window.location.href,
-          user_agent: navigator.userAgent,
-        })
-
-      if (error) throw error
-
       const analyticsContext = getAnalyticsContext()
-      try {
-        trackPostHogEvent(
-          FEEDBACK_SUBMITTED_EVENT,
-          buildFeedbackSubmittedEventProperties({
-            pathname: analyticsContext.pathname,
-            search: analyticsContext.search,
-            siteSlug: analyticsContext.siteSlug,
-            context: "feedback_dialog",
-            feedbackType: type,
-            isAuthenticated: Boolean(user?.id),
-          }),
-          analyticsContext.siteSlug ? { site_slug: analyticsContext.siteSlug } : undefined,
-        )
-      } catch (analyticsError) {
-        console.warn("Failed to capture feedback_submitted analytics event", analyticsError)
-      }
 
-      // Fire-and-forget admin notifications so feedback submission UX stays fast.
-      // Note: We don't have the feedback ID since non-admin users can't select from feedback table
-      void fetch("/api/notifications/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: "feedback_submitted",
+      trackPostHogEvent(
+        FEEDBACK_SUBMITTED_EVENT,
+        buildFeedbackSubmittedEventProperties({
+          pathname: analyticsContext.pathname,
+          search: analyticsContext.search,
+          siteSlug: analyticsContext.siteSlug,
+          context: "feedback_dialog",
+          feedbackType: type,
+          isAuthenticated: Boolean(user?.id),
+          message: message.trim(),
+          userId: user?.id ?? null,
+          userEmail: user?.email ?? null,
+          pageUrl: typeof window !== "undefined" ? window.location.href : null,
+          userAgent: typeof navigator !== "undefined" ? navigator.userAgent : null,
         }),
-      }).catch((notificationError) => {
-        console.error("Failed to send feedback admin notification:", notificationError)
-      })
+        analyticsContext.siteSlug ? { site_slug: analyticsContext.siteSlug } : undefined,
+      )
 
       toast.success("Thank you for your feedback!")
       setMessage("")

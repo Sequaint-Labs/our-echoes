@@ -1,6 +1,6 @@
 export type CreateMemorialIntakeDraft = {
   personName: string
-  relation: string
+  knownAs: string
   pronouns: string
   birthDate: string
   deathDate: string
@@ -8,7 +8,7 @@ export type CreateMemorialIntakeDraft = {
 
 export const EMPTY_CREATE_MEMORIAL_DRAFT: CreateMemorialIntakeDraft = {
   personName: "",
-  relation: "",
+  knownAs: "",
   pronouns: "",
   birthDate: "",
   deathDate: "",
@@ -28,7 +28,7 @@ export function parseCreateMemorialDraftFromSearchParams(
 ): CreateMemorialIntakeDraft {
   return {
     personName: getFirstValue(searchParams.personName),
-    relation: getFirstValue(searchParams.relation),
+    knownAs: getFirstValue(searchParams.knownAs),
     pronouns: getFirstValue(searchParams.pronouns),
     birthDate: getFirstValue(searchParams.birthDate),
     deathDate: getFirstValue(searchParams.deathDate),
@@ -39,7 +39,7 @@ export function buildCreateMemorialDraftPath(draft: CreateMemorialIntakeDraft): 
   const params = new URLSearchParams()
 
   if (draft.personName.trim()) params.set("personName", draft.personName.trim())
-  if (draft.relation.trim()) params.set("relation", draft.relation.trim())
+  if (draft.knownAs.trim()) params.set("knownAs", draft.knownAs.trim())
   if (draft.pronouns.trim()) params.set("pronouns", draft.pronouns.trim())
   if (draft.birthDate.trim()) params.set("birthDate", draft.birthDate.trim())
   if (draft.deathDate.trim()) params.set("deathDate", draft.deathDate.trim())

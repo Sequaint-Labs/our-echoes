@@ -219,7 +219,7 @@ export function MyContributionsList({ media, messages, siteId, siteSlug }: MyCon
       <Empty className="mt-12">
         <EmptyTitle>No contributions yet</EmptyTitle>
         <EmptyDescription>
-          Start sharing your memories of Peter by uploading photos, videos, or writing a message.
+          Start sharing your memories by uploading photos, videos, or writing a message.
         </EmptyDescription>
         <Button asChild className="mt-4 bg-primary hover:bg-primary/90">
           <a href={`/contribute${siteQuery}`}>Share a Memory</a>
@@ -248,7 +248,7 @@ export function MyContributionsList({ media, messages, siteId, siteSlug }: MyCon
             <Empty>
               <EmptyTitle>No photos or videos</EmptyTitle>
               <EmptyDescription>
-                Share photos and videos of Peter to preserve precious memories.
+                Share photos and videos to preserve precious memories.
               </EmptyDescription>
             </Empty>
           ) : (
@@ -378,7 +378,7 @@ export function MyContributionsList({ media, messages, siteId, siteSlug }: MyCon
             <Empty>
               <EmptyTitle>No messages</EmptyTitle>
               <EmptyDescription>
-                Write a tribute or share a story about Peter.
+                Write a tribute or share a story.
               </EmptyDescription>
             </Empty>
           ) : (

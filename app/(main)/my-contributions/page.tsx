@@ -7,8 +7,8 @@ import { Plus } from "lucide-react"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
 
 export const metadata = {
-  title: "My Contributions | Peter Nelson Memorial",
-  description: "View and manage your contributions to Peter Nelson's memorial",
+  title: "My Contributions",
+  description: "View and manage your contributions to this memorial",
 }
 
 async function getUserContributions(userId: string, siteId: string | null) {

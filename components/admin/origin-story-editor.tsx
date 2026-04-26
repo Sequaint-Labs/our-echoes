@@ -7,10 +7,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import {
-  INITIAL_ORIGIN_STORY_SETTINGS_STATE,
-  saveOriginStorySettingsAction,
-} from "@/app/admin/actions/origin-story"
+import { saveOriginStorySettingsAction } from "@/app/admin/actions/origin-story"
+import { INITIAL_ORIGIN_STORY_SETTINGS_STATE } from "@/app/admin/actions/origin-story-state"
 import type { OriginStoryContent } from "@/lib/origin-story/content"
 
 type OriginStoryEditorProps = {

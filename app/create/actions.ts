@@ -4,28 +4,10 @@ import { revalidatePath } from "next/cache"
 import { ORIGIN_STORY_DEFAULTS, toOriginStorySettingRows } from "@/lib/origin-story/content"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
+import { DEFAULT_TIMELINE_TYPES } from "@/lib/timeline-event-types/site-scoped-fetch.mjs"
+import type { CreateSiteState } from "./create-site-state"
 
 const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
-
-const DEFAULT_TIMELINE_TYPES = [
-  { value: "birth", label: "Birth", bg_color: "bg-sky-100", text_color: "text-sky-900", border_color: "border-sky-200/80", display_order: 1 },
-  { value: "death", label: "Death", bg_color: "bg-stone-200", text_color: "text-stone-800", border_color: "border-stone-300/80", display_order: 2 },
-  { value: "milestone", label: "Milestone", bg_color: "bg-amber-100", text_color: "text-amber-950", border_color: "border-amber-200/80", display_order: 3 },
-]
-
-export type CreateSiteState = {
-  status: "idle" | "error" | "success"
-  message: string | null
-  siteSlug: string | null
-  adminPath: string | null
-}
-
-export const INITIAL_CREATE_SITE_STATE: CreateSiteState = {
-  status: "idle",
-  message: null,
-  siteSlug: null,
-  adminPath: null,
-}
 
 function cleanText(value: FormDataEntryValue | null): string {
   return String(value ?? "").trim()
@@ -54,6 +36,36 @@ function isMissingRelationError(error: unknown): boolean {
   )
 }
 
+export type SlugAvailability =
+  | { status: "available" }
+  | { status: "taken" }
+  | { status: "invalid"; message: string }
+
+export async function checkSlugAvailability(rawSlug: string): Promise<SlugAvailability> {
+  const slug = normalizeSlug(rawSlug)
+  if (!slug) return { status: "invalid", message: "Enter a subdomain." }
+  if (!SLUG_PATTERN.test(slug)) {
+    return {
+      status: "invalid",
+      message: "Use lowercase letters, numbers, and hyphens (3-63 chars).",
+    }
+  }
+  try {
+    const admin = createAdminClient()
+    const { data, error } = await admin
+      .from("sites")
+      .select("id")
+      .eq("slug", slug)
+      .maybeSingle()
+    if (error && !isMissingRelationError(error)) {
+      return { status: "invalid", message: "Could not check availability. Try again." }
+    }
+    return data ? { status: "taken" } : { status: "available" }
+  } catch {
+    return { status: "invalid", message: "Could not check availability. Try again." }
+  }
+}
+
 export async function createMemorialSiteAction(
   _previousState: CreateSiteState,
   formData: FormData,
@@ -72,32 +84,34 @@ export async function createMemorialSiteAction(
     }
   }
 
-  const siteNameInput = cleanText(formData.get("siteName"))
   const personNameInput = cleanText(formData.get("personName"))
+  const knownAsInput = cleanText(formData.get("knownAs"))
   const slugInput = normalizeSlug(cleanText(formData.get("siteSlug")))
-  const relationInput = cleanText(formData.get("relation"))
   const pronounsInput = cleanText(formData.get("pronouns"))
   const birthDateInput = normalizeDate(cleanText(formData.get("birthDate")))
   const deathDateInput = normalizeDate(cleanText(formData.get("deathDate")))
   const aboutInput = cleanText(formData.get("about"))
-  const relationSummary = relationInput ? `${relationInput} of the person remembered.` : ""
+  const familiarName = knownAsInput || personNameInput
   const pronounsSummary = pronounsInput ? `Pronouns: ${pronounsInput}.` : ""
   const defaultAboutSummary = [
-    `A place to share memories and celebrate the life of ${personNameInput}.`,
-    relationSummary,
+    `A place to share memories and celebrate the life of ${familiarName}.`,
     pronounsSummary,
   ]
     .filter(Boolean)
     .join(" ")
 
-  if (!siteNameInput || !personNameInput) {
+  if (!personNameInput) {
     return {
       status: "error",
-      message: "Memorial site name and remembered person name are required.",
+      message: "The remembered person's full name is required.",
       siteSlug: null,
       adminPath: null,
     }
   }
+
+  // Internal label only — visible to platform-admin/audit; user-facing pages
+  // read `site_settings.memorial_name` (and now `memorial_known_as`) instead.
+  const siteNameInput = `Remembering ${personNameInput}`
 
   if (!SLUG_PATTERN.test(slugInput)) {
     return {
@@ -166,9 +180,9 @@ export async function createMemorialSiteAction(
       { site_id: siteId, key: "memory_flip_min_seconds", value: "3", description: "Minimum seconds between memory card flips" },
       { site_id: siteId, key: "memory_flip_max_seconds", value: "6", description: "Maximum seconds between memory card flips" },
       { site_id: siteId, key: "memorial_name", value: personNameInput, description: "Primary remembered person name for this memorial site" },
-      { site_id: siteId, key: "memorial_relation", value: relationInput || "", description: "Optional relationship context for the remembered person" },
+      { site_id: siteId, key: "memorial_known_as", value: knownAsInput || "", description: "What the remembered person was called day-to-day; preferred for personalised UI." },
       { site_id: siteId, key: "memorial_pronouns", value: pronounsInput || "", description: "Optional pronouns for the remembered person" },
-      { site_id: siteId, key: "hero_image_url", value: "/peter-nelson-hero.png", description: "Hero/profile image URL for the memorial homepage" },
+      { site_id: siteId, key: "hero_image_url", value: "", description: "Hero/profile image URL for the memorial homepage" },
       { site_id: siteId, key: "memorial_birth_date", value: birthDateInput || "", description: "Birth date text shown for the remembered person" },
       { site_id: siteId, key: "memorial_death_date", value: deathDateInput || "", description: "Death date text shown for the remembered person" },
       { site_id: siteId, key: "about_summary", value: aboutInput || defaultAboutSummary, description: "About section summary copy for this memorial site" },
@@ -264,22 +278,6 @@ export async function createMemorialSiteAction(
       .insert(timelineRows)
 
     if (timelineError) throw timelineError
-
-    const { error: mediaSeedError } = await admin
-      .from("media")
-      .insert({
-        site_id: siteId,
-        user_id: user.id,
-        title: `${personNameInput} portrait`,
-        description: "Sample gallery item. Replace this with your own photo.",
-        media_type: "photo",
-        file_url: "/peter-nelson-hero.png",
-        thumbnail_url: null,
-        visibility: "public",
-        status: "approved",
-      })
-
-    if (mediaSeedError) throw mediaSeedError
 
     const { error: messageSeedError } = await admin
       .from("messages")

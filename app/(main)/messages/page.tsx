@@ -8,20 +8,21 @@ import { getMultipleHeartData } from "@/app/actions/hearts"
 import { getSiteRolesForUser, getPlatformRolesForUser } from "@/lib/authz/memberships"
 import { canManagePlatform } from "@/lib/authz/roles"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
+import { getMemorialBasics } from "@/lib/site-settings/memorial-basics"
 
 type ProfileRelation = { full_name: string | null } | Array<{ full_name: string | null }> | null
 
 const normalizeProfile = (
   profiles: ProfileRelation
-): { full_name: string } | null => {
+): { full_name: string | null } | null => {
   const profile = Array.isArray(profiles) ? profiles[0] ?? null : profiles
   if (!profile) return null
-  return { full_name: profile.full_name || "Anonymous" }
+  return { full_name: profile.full_name }
 }
 
 export const metadata = {
-  title: "Messages & Tributes | Peter Nelson Memorial",
-  description: "Read heartfelt messages and tributes shared in memory of Peter Norman Tudhope Nelson",
+  title: "Messages & Tributes",
+  description: "Read heartfelt messages and tributes shared in memory",
 }
 
 async function getMessages(siteId: string | null, canViewFamily: boolean = false) {
@@ -107,6 +108,9 @@ export default async function MessagesPage({ searchParams }: MessagesPageProps) 
   const canViewFamily = await canViewFamilyContent(siteId)
   
   const messages = await getMessages(siteId, canViewFamily)
+  const basics = await getMemorialBasics(siteId)
+  const personName = (basics.memorialName ?? siteContext.site?.name ?? "").trim()
+  const firstName = personName.split(/\s+/)[0] || ""
   
   // Fetch heart data for all messages
   const messageIds = messages.map((m) => m.id)
@@ -124,7 +128,9 @@ export default async function MessagesPage({ searchParams }: MessagesPageProps) 
             Messages & Tributes
           </h1>
           <p className="text-muted-foreground max-w-2xl mx-auto mb-4">
-            Heartfelt words from those whose lives Peter touched
+            {firstName
+              ? `Heartfelt words from those whose lives ${firstName} touched`
+              : "Heartfelt words from those who remember"}
           </p>
           <div className="flex flex-row gap-3 justify-center">
             <Button asChild>
@@ -168,7 +174,9 @@ export default async function MessagesPage({ searchParams }: MessagesPageProps) 
                 No messages have been shared yet.
               </p>
               <p className="text-sm text-muted-foreground/70 mt-2">
-                Be the first to share your tribute to Peter.
+                {firstName
+                  ? `Be the first to share your tribute to ${firstName}.`
+                  : "Be the first to share your tribute."}
               </p>
             </CardContent>
           </Card>

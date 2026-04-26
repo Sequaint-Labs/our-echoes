@@ -22,12 +22,12 @@ export const ORIGIN_STORY_DEFAULTS: OriginStoryContent = {
   createVisibility: "light",
   donationVisibility: "light",
   supportPromptMode: "footer_and_page",
-  homeTitle: "Why Our Echoes exists",
+  homeTitle: "Why OurEchoes.org exists",
   homeExcerpt:
     "OurEchoes.org was created by Bryan Nelson after his father passed on 24 March 2026, so families can keep memories alive in a free, simple, and respectful way.",
   storyTitle: "Our Story",
   storyBody:
-    "OurEchoes.org was created by Bryan Nelson after his father passed on 24 March 2026. Bryan created peter.tudhopenelson.com in his memory and then expanded that journey into Our Echoes. The mission is to offer a free and simple way for anyone to celebrate memories of departed loved ones, in Peter's memory.",
+    "OurEchoes.org was created by Bryan Nelson after his father passed on 24 March 2026. Bryan created peter.tudhopenelson.com in his memory and then expanded that journey into OurEchoes.org. The mission is to offer a free and simple way for anyone to celebrate memories of departed loved ones, in Peter's memory.",
   lightReference:
     "Our mission is to keep memorials free, simple, and respectful for every family.",
 }

@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "bash scripts/dev/dev.sh",
+    "dev:next-only": "next dev --webpack",
+    "dev:prewarm": "node scripts/dev/prewarm-routes.mjs",
+    "dev:turbopack": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
@@ -13,7 +16,10 @@
     "test:layout-version": "node --test tests/layout-version-migration-state.test.mjs",
     "test:media-reporting": "node --test tests/media-usage-reporting.test.mjs",
     "test:moderation": "node --test tests/moderation-controls.test.mjs",
-    "test:donations": "node --test tests/donation-workflow.test.mjs"
+    "test:donations": "node --test tests/donation-workflow.test.mjs",
+    "test:set-user-password": "node --test tests/set-user-password.test.mjs",
+    "test:platform-admin-lifecycle": "node --test tests/platform-admin-lifecycle.test.mjs",
+    "test:proxy-localhost": "node --experimental-strip-types --test tests/proxy-localhost-subdomains.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",
@@ -57,6 +63,7 @@
     "dotenv": "^17.4.2",
     "embla-carousel-react": "8.6.0",
     "input-otp": "1.4.2",
+    "jszip": "^3.10.1",
     "lucide-react": "^0.564.0",
     "next": "16.2.0",
     "next-themes": "^0.4.6",
