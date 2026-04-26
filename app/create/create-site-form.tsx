@@ -35,7 +35,20 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
   )
 
   useEffect(() => {
-    if (state.status === "success" && state.adminPath) {
+    if (state.status === "success" && state.siteSlug && state.adminPath) {
+      const slug = state.siteSlug
+      const adminPath = state.adminPath.split("?")[0] || "/admin/site-setup"
+      if (typeof window !== "undefined") {
+        const host = window.location.host
+        const isLocalhost = /(^|\.)localhost(:\d+)?$/i.test(host)
+        if (isLocalhost) {
+          const port = window.location.port || "3000"
+          window.location.href = `http://${slug}.localhost:${port}${adminPath}`
+        } else {
+          window.location.href = `https://${slug}.ourechoes.org${adminPath}`
+        }
+        return
+      }
       router.push(state.adminPath)
     }
   }, [state, router])

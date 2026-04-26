@@ -767,13 +767,15 @@ export function AdminsManagementClient({
 
           {liveSiteAdminsUser ? (
             <div className="space-y-4">
-              <div className="rounded-md border">
-                <Table>
+              <div className="overflow-hidden rounded-md border">
+                <Table className="w-full table-fixed">
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Memorial</TableHead>
-                      <TableHead className="w-[200px]">Role</TableHead>
-                      <TableHead className="w-[100px] text-right">Remove</TableHead>
+                      <TableHead className="w-auto">Memorial</TableHead>
+                      <TableHead className="w-[180px]">Role</TableHead>
+                      <TableHead className="w-[64px] text-right">
+                        <span className="sr-only">Remove</span>
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>

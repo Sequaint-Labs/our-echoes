@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition, Suspense } from "react"
+import { useEffect, useState, useTransition, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -10,11 +10,11 @@ import { FieldGroup, Field, FieldLabel, FieldError } from "@/components/ui/field
 import { GoldFlourish, LeafDivider } from "@/components/gold-flourish"
 import { Spinner } from "@/components/ui/spinner"
 import { Mail, CheckCircle, ArrowLeft, KeyRound, Eye, EyeOff } from "lucide-react"
-import { checkEmailRegistered } from "@/app/auth/actions"
+import { checkEmailRegistered, signUpNewVisitorInstant } from "@/app/auth/actions"
 import { createClient } from "@/lib/supabase/client"
 import { getAuthSiteOrigin, getEmailAuthCallbackUrl, normalizePostAuthPath } from "@/lib/site-url"
 
-type Step = "email" | "name" | "sent" | "password"
+type Step = "email" | "name" | "sent" | "password" | "signup_fallback"
 const POST_AUTH_REDIRECT_COOKIE = "ourechoes_post_auth_next"
 
 function setPostAuthRedirectCookie(path: string) {
@@ -50,6 +50,23 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; fullName?: string; password?: string }>({})
   const [isPending, startTransition] = useTransition()
+
+  // Reset to a fresh email-entry view when the page is restored from the
+  // browser back/forward cache. Without this, a user who hit "Continue" on
+  // one host, then navigated to /auth/login on a sibling host (e.g. moved
+  // from apex to a tenant subdomain) would see a stale "Check Your Email"
+  // screen even though no new magic link was sent.
+  useEffect(() => {
+    function handlePageShow(e: PageTransitionEvent) {
+      if (e.persisted) {
+        setStep("email")
+        setPassword("")
+        setFieldErrors({})
+      }
+    }
+    window.addEventListener("pageshow", handlePageShow)
+    return () => window.removeEventListener("pageshow", handlePageShow)
+  }, [])
 
   // ── Step 1: email submission ──────────────────────────────────────────────
   function handleEmailSubmit(e: React.FormEvent) {
@@ -118,32 +135,72 @@ function LoginForm() {
 
     startTransition(async () => {
       const trimmedEmail = email.trim().toLowerCase()
+      const trimmedName = fullName.trim()
+
+      const signupResult = await signUpNewVisitorInstant({
+        email: trimmedEmail,
+        fullName: trimmedName,
+      })
+
+      if (!signupResult.ok) {
+        // Server logs user_signup_failed where appropriate; this branch covers
+        // validation + already-registered + admin API failures.
+        setFieldErrors({ fullName: signupResult.error })
+        return
+      }
+
+      // Use the one-shot temp password to sign in via the browser Supabase
+      // client so @supabase/ssr writes the session cookie correctly.
+      const supabase = createClient()
+      setPostAuthRedirectCookie(redirectTo)
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: signupResult.email,
+        password: signupResult.password,
+      })
+
+      if (signInError) {
+        void logPublicAuthEvent("user_signup_failed", {
+          email: trimmedEmail,
+          reason: signInError.message,
+          stage: "signup_instant_signin",
+        })
+        // Account exists; offer a magic-link fallback so the user is unblocked.
+        setStep("signup_fallback")
+        return
+      }
+
+      router.push(redirectTo)
+      router.refresh()
+    })
+  }
+
+  // Fallback: instant signup succeeded server-side but the browser sign-in
+  // failed. Send a magic link so the user can complete sign-in via email.
+  function handleSignupFallbackMagicLink() {
+    setFieldErrors({})
+    startTransition(async () => {
+      const trimmedEmail = email.trim().toLowerCase()
       const supabase = createClient()
       setPostAuthRedirectCookie(redirectTo)
       const emailRedirectTo = getEmailAuthCallbackUrl(getAuthSiteOrigin(), "/")
       const { error } = await supabase.auth.signInWithOtp({
         email: trimmedEmail,
         options: {
-          shouldCreateUser: true,
+          shouldCreateUser: false,
           emailRedirectTo,
-          data: { full_name: fullName.trim() },
         },
       })
 
       if (error) {
-        void logPublicAuthEvent("user_signup_failed", {
+        void logPublicAuthEvent("user_login_failed", {
           email: trimmedEmail,
           reason: error.message,
-          stage: "signup_magiclink_send",
+          stage: "signup_fallback_otp_send",
         })
         setFieldErrors({ fullName: error.message })
         return
       }
 
-      void logPublicAuthEvent("user_signup", {
-        email: trimmedEmail,
-        stage: "signup_magiclink_sent",
-      })
       setStep("sent")
     })
   }
@@ -275,7 +332,7 @@ function LoginForm() {
             Use a different email
           </button>
           <Link href="/" className="text-muted-foreground hover:text-primary transition-colors">
-            Return to Memorial
+            Go back
           </Link>
         </CardFooter>
       </Card>
@@ -362,6 +419,47 @@ function LoginForm() {
     )
   }
 
+  // ── Step: signup fallback (instant signin failed after account creation) ──
+  if (step === "signup_fallback") {
+    return (
+      <Card className="border-gold/20 shadow-lg">
+        <CardHeader className="text-center">
+          <CardTitle className="text-2xl text-primary">Almost there</CardTitle>
+          <CardDescription className="text-base mt-2">
+            We couldn&apos;t sign you in automatically. Please request a magic link to finish signing in.
+          </CardDescription>
+          <p className="font-medium text-foreground mt-1">{email}</p>
+          <LeafDivider className="py-2" />
+        </CardHeader>
+        <CardContent>
+          <Button
+            type="button"
+            onClick={handleSignupFallbackMagicLink}
+            className="w-full bg-primary hover:bg-primary/90"
+            disabled={isPending}
+          >
+            {isPending ? <Spinner className="mr-2" /> : <Mail className="w-4 h-4 mr-2" />}
+            {isPending ? "Sending…" : "Send magic link"}
+          </Button>
+          {fieldErrors.fullName && (
+            <p className="mt-3 text-sm text-destructive text-center">{fieldErrors.fullName}</p>
+          )}
+        </CardContent>
+        <GoldFlourish />
+        <CardFooter className="flex flex-col gap-2 text-center text-sm pt-4">
+          <button
+            type="button"
+            onClick={() => { setStep("email"); setFieldErrors({}) }}
+            className="inline-flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors"
+          >
+            <ArrowLeft className="w-3 h-3" />
+            Use a different email
+          </button>
+        </CardFooter>
+      </Card>
+    )
+  }
+
   // ── Step: name (new users only) ───────────────────────────────────────────
   if (step === "name") {
     return (
@@ -425,9 +523,9 @@ function LoginForm() {
         <div className="mx-auto mb-3 w-14 h-14 rounded-full bg-muted flex items-center justify-center">
           <Mail className="w-7 h-7 text-muted-foreground" />
         </div>
-        <CardTitle className="text-2xl text-primary">Welcome</CardTitle>
+        <CardTitle className="text-2xl text-primary">Sign in</CardTitle>
         <CardDescription>
-          Sign in to continue
+          New visitors are signed in instantly. Returning visitors will receive an email to complete signin.
         </CardDescription>
         <LeafDivider className="py-2" />
       </CardHeader>
@@ -461,11 +559,8 @@ function LoginForm() {
       </CardContent>
       <GoldFlourish />
       <CardFooter className="flex flex-col gap-2 text-center text-sm pt-4">
-        <p className="text-muted-foreground text-xs">
-          New visitors are signed in instantly &mdash; no password needed
-        </p>
         <Link href="/" className="text-muted-foreground hover:text-primary transition-colors">
-          Return to Memorial
+          Go back
         </Link>
       </CardFooter>
     </Card>

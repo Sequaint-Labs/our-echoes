@@ -101,7 +101,7 @@ export function PreAuthCreateIntake({ initialDraft }: PreAuthCreateIntakeProps) 
             <Input
               id="birthDate"
               name="birthDate"
-              placeholder="1952-06-14"
+              type="date"
               value={birthDate}
               onChange={(event) => setBirthDate(event.target.value)}
             />
@@ -111,7 +111,7 @@ export function PreAuthCreateIntake({ initialDraft }: PreAuthCreateIntakeProps) 
             <Input
               id="deathDate"
               name="deathDate"
-              placeholder="2026-03-24"
+              type="date"
               value={deathDate}
               onChange={(event) => setDeathDate(event.target.value)}
             />
