@@ -2,7 +2,7 @@
 
 This file is the single architecture source of truth for this repository.
 Agents and contributors should treat it as the current map of how the system is organized.
-Updated by: Codex 5.3 (agent) on 2026-04-26.
+Updated by: Claude Opus 4.7 (agent) on 2026-04-26.
 
 ## Scope
 

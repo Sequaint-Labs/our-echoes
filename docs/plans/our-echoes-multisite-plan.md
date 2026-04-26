@@ -19,7 +19,7 @@ todos:
     status: completed
   - id: origin-story-content-governance
     content: Implement origin-story surfaces and CMS/settings-backed copy controls for Platform Owner/Admin.
-    status: in_progress
+    status: completed
   - id: policy-moderation-governance
     content: Publish policy/legal docs and implement moderation plus suspension workflow/admin controls.
     status: in_progress
@@ -31,10 +31,10 @@ todos:
     status: pending
   - id: donation-product-and-ux
     content: Implement no-ads voluntary donation model with dignity-first prompt strategy in platform and memorial contexts.
-    status: in_progress
+    status: completed
   - id: donation-architecture-and-admin
     content: Implement donation processing architecture, webhook reliability, receipts/records, and platform donation admin/reporting.
-    status: in_progress
+    status: completed
   - id: security-compliance-launch-gates
     content: Complete RLS/security verification matrix, donation compliance checks, and launch gates.
     status: pending
@@ -45,18 +45,18 @@ isProject: false
 This file mirrors `/Users/bryannelson/.cursor/plans/our_echoes_multisite_09421bec.plan.md` and is the in-repo execution record. Keep this file updated as implementation progresses, especially the progress snapshot and checklist.
 
 ## Progress Snapshot
-- Current phase: Phase 10 - Media reporting and moderation track (non-Stripe)
-- Current status: In progress
+- Current phase: Phase 9/10 - Policy / moderation polish + media reporting
+- Current status: Donations track complete; remaining work is Phase 9 policy/legal + Phase 10 reporting + Phase 12 compliance gates
 - Last synced from external source: 2026-04-26
 - Checklist:
   - [x] Phase 1 - Baseline clone and architecture foundation
-  - [x] Phase 2 - Canonical domain and host routing
+  - [x] Phase 2 - Canonical domain and host routing (canonical platform host now `www.ourechoes.org`; outbound URLs go through `lib/env/site-origin.ts` per [ADR-0022](../adr/0022-canonical-host-is-www.md))
   - [x] Phase 3 - Tenant schema, role model, and strict RLS
   - [x] Phase 4 - Template-on-create onboarding and memorial editing
   - [x] Phase 5 - Themes and layout version governance
-  - [ ] Phase 6 - Origin-story surfaces and content governance
-  - [ ] Phase 7 - Donation UX/content guidelines
-  - [ ] Phase 8 - Donation technical architecture and admin capabilities
+  - [x] Phase 6 - Origin-story surfaces and content governance ([ADR-0017](../adr/0017-origin-story-is-platform-global.md))
+  - [x] Phase 7 - Donation UX/content guidelines (dignity-first prompts on `/support`, footer link, no blocking modals; [ADR-0020](../adr/0020-stripe-donation-flow.md))
+  - [x] Phase 8 - Donation technical architecture and admin capabilities (Stripe Checkout intents + idempotent webhook + refunds end-to-end + `/platform-admin/donations` funnel dashboard with net-of-refunds totals)
   - [ ] Phase 9 - Policy/legal docs and moderation controls
   - [ ] Phase 10 - Media limits roadmap: Reporting Phase (now)
   - [ ] Phase 11 - Media limits roadmap: Enforcement Phase (later)
