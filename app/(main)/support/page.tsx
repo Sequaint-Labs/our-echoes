@@ -23,10 +23,10 @@ export default async function SupportPage({ searchParams }: SupportPageProps) {
           </CardHeader>
           <CardContent className="space-y-4 text-muted-foreground">
             <p>
-              Donation infrastructure is currently in scaffold mode. Payment flows and receipts will be introduced in the next donation architecture phases.
+              Donations are coming soon. We&apos;re putting the finishing touches on a simple, secure way to contribute &mdash; no fees buried in the fine print, no pressure, just a quiet way to help keep OurEchoes.org free for every family.
             </p>
             <p>
-              For now, this page defines final UX tone and placements so support remains respectful, transparent, and secondary to memory-sharing.
+              In the meantime, thank you for being here. Every memorial you help build, every memory you share, is its own kind of support.
             </p>
             {originStory.supportPromptMode === "off" ? (
               <div className="rounded-md border border-border/70 bg-secondary/25 p-4">

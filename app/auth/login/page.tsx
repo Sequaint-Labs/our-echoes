@@ -16,6 +16,9 @@ import { getAuthSiteOrigin, getEmailAuthCallbackUrl, normalizePostAuthPath } fro
 
 type Step = "email" | "name" | "sent" | "password" | "signup_fallback"
 const POST_AUTH_REDIRECT_COOKIE = "ourechoes_post_auth_next"
+// Must match SIGNUP_INSTANT_ERRORS.already_registered in app/auth/signup-instant.mjs
+const SIGNUP_ALREADY_REGISTERED_ERROR =
+  "An account with that email already exists. Please sign in."
 
 function setPostAuthRedirectCookie(path: string) {
   if (typeof document === "undefined") return
@@ -143,8 +146,32 @@ function LoginForm() {
       })
 
       if (!signupResult.ok) {
+        // If the email turns out to already be registered (e.g. the user got
+        // half-way through a previous signup before navigation failed), don't
+        // dead-end them on the name screen — fall through to a magic link so
+        // they can recover their just-created account.
+        if (signupResult.error === SIGNUP_ALREADY_REGISTERED_ERROR) {
+          const supabase = createClient()
+          setPostAuthRedirectCookie(redirectTo)
+          const emailRedirectTo = getEmailAuthCallbackUrl(getAuthSiteOrigin(), "/")
+          const { error: otpError } = await supabase.auth.signInWithOtp({
+            email: trimmedEmail,
+            options: { shouldCreateUser: false, emailRedirectTo },
+          })
+          if (otpError) {
+            void logPublicAuthEvent("user_login_failed", {
+              email: trimmedEmail,
+              reason: otpError.message,
+              stage: "name_step_recovery_otp",
+            })
+            setFieldErrors({ fullName: otpError.message })
+            return
+          }
+          setStep("sent")
+          return
+        }
         // Server logs user_signup_failed where appropriate; this branch covers
-        // validation + already-registered + admin API failures.
+        // validation + admin API failures.
         setFieldErrors({ fullName: signupResult.error })
         return
       }
@@ -169,8 +196,16 @@ function LoginForm() {
         return
       }
 
-      router.push(redirectTo)
-      router.refresh()
+      // Hard navigation: forces a full request that carries the freshly-written
+      // auth cookie. router.push() does a soft RSC fetch which can race the
+      // cookie write and bounce the user back to /auth/login on protected
+      // routes (e.g. /contribute).
+      if (typeof window !== "undefined") {
+        window.location.assign(redirectTo)
+      } else {
+        router.push(redirectTo)
+        router.refresh()
+      }
     })
   }
 
