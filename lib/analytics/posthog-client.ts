@@ -3,6 +3,8 @@ import posthog from "posthog-js"
 type SiteContext = {
   site_id?: string
   site_slug?: string
+  site_name?: string
+  memorial_name?: string
 }
 
 const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY
@@ -114,5 +116,15 @@ export function detectBrowserSiteContext(): SiteContext {
   const siteFromHost = getSiteSlugFromHostname(window.location.hostname)
   const siteSlug = siteFromHost || siteFromQuery || undefined
 
-  return siteSlug ? { site_slug: siteSlug } : {}
+  if (!siteSlug) return {}
+
+  const ctx: SiteContext = { site_slug: siteSlug }
+  const dataset = (document?.body as HTMLElement | undefined)?.dataset
+  if (dataset) {
+    const siteName = dataset.siteName?.trim()
+    const memorialName = dataset.memorialName?.trim()
+    if (siteName) ctx.site_name = siteName
+    if (memorialName) ctx.memorial_name = memorialName
+  }
+  return ctx
 }

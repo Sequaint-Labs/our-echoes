@@ -9,6 +9,7 @@ import {
   GoogleTagManagerScripts,
 } from '@/components/analytics/gtm'
 import { AppPostHogProvider } from '@/components/analytics/posthog-provider'
+import { PostHogIdentify } from '@/components/analytics/posthog-identify'
 import { Toaster } from '@/components/ui/sonner'
 import { getResolvedLayoutVersionForSite } from '@/lib/layouts/layout-version-catalog'
 import { getMemorialBasics } from '@/lib/site-settings/memorial-basics'
@@ -81,6 +82,7 @@ export default async function RootLayout({
         <GoogleTagManagerNoscript />
         <ConsentProvider>
           <AppPostHogProvider>
+            <PostHogIdentify />
             {children}
             <Toaster position="top-center" />
           </AppPostHogProvider>
