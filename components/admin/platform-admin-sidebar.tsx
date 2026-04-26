@@ -12,7 +12,6 @@ import {
   LogOut,
   Menu,
   ScrollText,
-  ShieldCheck,
   UserCog,
   UserX,
 } from "lucide-react"
@@ -20,6 +19,7 @@ import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
+import { EchoesMark } from "@/components/branding/echoes-mark"
 
 type NavItem = {
   name: string
@@ -73,7 +73,7 @@ function NavLinks({
     <div className="flex h-full flex-col">
       <div className="border-b border-border p-4">
         <div className="flex items-center gap-2">
-          <ShieldCheck className="h-4 w-4 text-primary" />
+          <EchoesMark size={20} plain className="shrink-0 text-primary/80" />
           <h2 className="font-semibold text-primary">Platform Admin</h2>
         </div>
         <p className="text-xs text-muted-foreground">OurEchoes.org</p>

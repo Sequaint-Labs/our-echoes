@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
+import { EchoesMark } from "@/components/branding/echoes-mark"
 
 const APPROVALS_PATHS = [
   "/admin/moderation",
@@ -51,7 +52,7 @@ export type AdminSidebarUser = {
   name: string | null
   email: string | null
   /** Memorial-scoped role on the active site (best label to show). */
-  memorialRole: "memorial_owner" | "memorial_admin" | "contributor" | null
+  memorialRole: "memorial_admin" | "contributor" | null
   /** True when this user also has platform management role. */
   isPlatformManager: boolean
 }
@@ -106,8 +107,11 @@ function NavLinks({
   return (
     <div className="flex h-full flex-col">
       <div className="border-b border-border p-4">
-        <h2 className="font-semibold text-primary">Memorial Admin</h2>
-        <p className="text-xs text-muted-foreground">OurEchoes.org</p>
+        <div className="flex items-center gap-2">
+          <EchoesMark size={20} plain className="shrink-0 text-primary/80" />
+          <h2 className="font-semibold text-primary">Memorial Admin</h2>
+        </div>
+        <p className="ml-7 text-xs text-muted-foreground">OurEchoes.org</p>
         <div className="mt-3 rounded-md bg-secondary/40 px-2.5 py-2">
           <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
             Signed in as
@@ -119,15 +123,13 @@ function NavLinks({
             <p className="truncate text-xs text-muted-foreground">{user.email}</p>
           ) : null}
           <p className="mt-1 text-[10px] uppercase tracking-wide text-primary/80">
-            {user.memorialRole === "memorial_owner"
-              ? "Memorial Owner"
-              : user.memorialRole === "memorial_admin"
-                ? "Memorial Admin"
-                : user.memorialRole === "contributor"
-                  ? "Contributor"
-                  : user.isPlatformManager
-                    ? "Platform Admin (viewing site)"
-                    : "Visitor"}
+            {user.memorialRole === "memorial_admin"
+              ? "Memorial Admin"
+              : user.memorialRole === "contributor"
+                ? "Contributor"
+                : user.isPlatformManager
+                  ? "Platform Admin (viewing site)"
+                  : "Visitor"}
           </p>
         </div>
       </div>
