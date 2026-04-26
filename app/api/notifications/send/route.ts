@@ -6,6 +6,7 @@ import {
   newCommentEmail,
   newHeartEmail,
 } from "@/lib/email"
+import { getSiteOrigin } from "@/lib/env/site-origin"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 // Use service role to bypass RLS for admin operations.
@@ -16,7 +17,7 @@ const getServiceClient = (): SupabaseClient | null => {
   return createClient(supabaseUrl, serviceRoleKey)
 }
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://ourechoes.org"
+const SITE_URL = getSiteOrigin()
 
 type RelationValue<T> = T | T[] | null
 

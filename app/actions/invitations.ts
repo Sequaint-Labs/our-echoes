@@ -4,8 +4,9 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js"
 import { hasPlatformManagementRole } from "@/lib/authz/memberships"
 import { createClient } from "@/lib/supabase/server"
 import { logActivity } from "@/lib/activity-log"
+import { getSiteOrigin } from "@/lib/env/site-origin"
 
-const DEFAULT_SITE_URL = "https://ourechoes.org"
+const DEFAULT_SITE_URL = getSiteOrigin()
 
 type InviteStatus = "invited" | "already_registered" | "invalid_email" | "error"
 

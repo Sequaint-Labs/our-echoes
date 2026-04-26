@@ -70,5 +70,7 @@ test("legacy ourechoes.com redirects to canonical .org", () => {
   const ctx = resolveHostRoutingContext(REQUEST_URL, "ourechoes.com")
   assert.equal(ctx.scope, "platform")
   assert.ok(ctx.redirectTo, "redirectTo expected on legacy domain")
-  assert.equal(ctx.redirectTo.hostname, "ourechoes.org")
+  // Redirect target is the canonical www host to avoid the apex->www 307 hop
+  // at the edge (which breaks Stripe webhooks). See ADR-0022.
+  assert.equal(ctx.redirectTo.hostname, "www.ourechoes.org")
 })

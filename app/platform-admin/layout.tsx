@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server"
 import { getMemorialBasics } from "@/lib/site-settings/memorial-basics"
 import { memorialDisplayName } from "@/lib/site-display/memorial-display-name"
 import { getTenantRequestContextFromHeaders } from "@/lib/tenancy/request-context"
+import { getSiteOrigin } from "@/lib/env/site-origin"
 
 export default async function PlatformAdminLayout({
   children,
@@ -37,7 +38,7 @@ export default async function PlatformAdminLayout({
     // memorial-only users get a friendly "no platform access" page below.
     const isPlatformManager = await hasPlatformManagementRole(supabase, user.id)
     if (isPlatformManager) {
-      redirect("https://ourechoes.org/platform-admin")
+      redirect(`${getSiteOrigin()}/platform-admin`)
     }
   }
 

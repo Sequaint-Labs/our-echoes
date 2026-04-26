@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import { HeaderWrapper } from "@/components/header-wrapper"
 import { Footer } from "@/components/footer"
 import { getTenantRequestContextFromHeaders } from "@/lib/tenancy/request-context"
+import { getSiteOrigin } from "@/lib/env/site-origin"
 
 export default async function CreateLayout({
   children,
@@ -19,7 +20,7 @@ export default async function CreateLayout({
     const resolvedHost = requestContext.resolvedHost ?? ""
     const canonicalUrl = resolvedHost.endsWith(".localhost")
       ? "http://localhost:3000/create"
-      : "https://ourechoes.org/create"
+      : `${getSiteOrigin()}/create`
     redirect(canonicalUrl)
   }
 

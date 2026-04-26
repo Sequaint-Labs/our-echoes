@@ -67,7 +67,13 @@ The repository currently contains:
 
 ### Request Routing Baseline (Phase 1-2)
 
-- Canonical platform domain is `ourechoes.org`.
+- Canonical platform domain is `ourechoes.org`; the canonical platform **host**
+  for outbound URLs is `www.ourechoes.org` (see ADR-0022). The bare apex 307s
+  to www at the edge, which silently breaks Stripe webhooks and other
+  no-follow-redirect integrations, so any code that constructs an absolute
+  platform URL goes through [`lib/env/site-origin.ts`](../../lib/env/site-origin.ts)
+  (`getSiteOrigin()` / `getSiteHost()`). Tenant subdomains
+  (`<slug>.ourechoes.org`) are unaffected and continue to use the bare apex.
 - Platform routes are served on `ourechoes.org` and `www.ourechoes.org`.
 - Legacy `ourechoes.com` and `www.ourechoes.com` are permanently redirected to canonical `.org`.
 - `*.ourechoes.org` is treated as tenant host context when slug passes guard rails.
@@ -176,8 +182,9 @@ Related decisions: [ADR-0007](../adr/0007-theme-runtime-and-origin-story-governa
   - footer support prompt,
   - dedicated `/support` page.
 - Support prompt governance now includes placement mode control (`off`, `footer_only`, `footer_and_page`) so Platform Owner/Platform Admin can tune surface intensity without code changes.
-- Donation UX is now live (one-time EUR donations to OurEchoes.org via Stripe Checkout): the `/support` page hosts a real donation form (preset amounts + custom amount + optional donor name/email/message), the footer carries a discreet "Support OurEchoes.org" link, and `/support/thanks` reads the Checkout Session straight from Stripe. Webhook (`/api/stripe/webhooks`) is idempotent through `donation_webhook_events`, handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`, and `payment_intent.payment_failed`, and emits a PII-free `donation_succeeded` activity log entry.
-- Donations funnel dashboard at `/platform-admin/donations` (Platform Owner / Platform Admin only) shows three stages — page views, donations started, donations succeeded — with KPI cards for the selected window (7d / 30d / 90d / all-time), a Started → Succeeded conversion line, and 50-row paginated detail tables per stage. The dashboard reads `donation_intents` and `donation_receipts` directly via the service-role admin client and counts page views from `activity_logs` rows with action `donation_page_viewed`. Stage 1 is instrumented with a tiny client tracker on `/support` that POSTs to `/api/activity/log/page-view` (Option B; avoids RSC re-render double-counting). Country is displayed as `—` until a follow-up persists `customer_details.address.country` from the Stripe webhook.
+- Donation UX is now live (one-time EUR donations to OurEchoes.org via Stripe Checkout): the `/support` page hosts a real donation form (preset amounts + custom amount + optional donor name/email/message), the footer carries a discreet "Support OurEchoes.org" link, and `/support/thanks` reads the Checkout Session straight from Stripe. Webhook (`/api/stripe/webhooks`) is idempotent through `donation_webhook_events`, handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `payment_intent.payment_failed`, `charge.refunded`, and `refund.updated`, and emits PII-free `donation_succeeded` / `donation_refunded` activity log entries.
+- Donations funnel dashboard at `/platform-admin/donations` (Platform Owner / Platform Admin only) shows three stages — page views, donations started, donations succeeded — with KPI cards for the selected window (7d / 30d / 90d / all-time), a Started → Succeeded conversion line, and 50-row paginated detail tables per stage. The "Total raised (EUR)" KPI is **net of refunds**; a "Refunded" mini-stat under the conversion line shows the refunded amount, refunded count, and refund rate (refunded / succeeded). Stage 3 rows render a status pill (`Succeeded` / `Partially refunded` / `Refunded`) and inline `(refunded €X.XX)` next to the original amount. Range semantics for refunds: refunds are bucketed by their **original charge** date (`donation_intents.completed_at`), not by the refund event time — so a refund processed today for a charge from last month does not appear in the current 7d/30d window. The dashboard reads `donation_intents` and `donation_receipts` directly via the service-role admin client and counts page views from `activity_logs` rows with action `donation_page_viewed`. Stage 1 is instrumented with a tiny client tracker on `/support` that POSTs to `/api/activity/log/page-view` (Option B; avoids RSC re-render double-counting). Country is displayed as `—` until a follow-up persists `customer_details.address.country` from the Stripe webhook.
+- Refund persistence: `public.donation_receipts` carries `refunded_amount` (cents), `refunded_at`, `refund_reason`, and `refund_status` (`partial` / `full` / NULL). The webhook resolves the receipt by `stripe_payment_intent_id` (falling back to `stripe_charge_id`); on a race with `checkout.session.completed` (receipt not yet inserted) the handler is a no-op so Stripe can retry. `refund.updated` with `failed` / `canceled` rolls the receipt's refund columns back to NULL when the recorded refund matches.
 
 Related decisions: [ADR-0008](../adr/0008-layout-version-migration-and-support-scaffolding.md), [ADR-0020](../adr/0020-stripe-donation-flow.md)
 

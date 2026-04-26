@@ -45,6 +45,7 @@ Keep ADRs short, practical, and linked to the architecture source of truth.
 | 0019 | Collapse Memorial Owner into Memorial Admin and add per-site `is_unmoderated` flag | Accepted | 2026-04-27 | [ADR](0019-collapse-memorial-owner-into-admin-and-add-unmoderated-flag.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
 | 0020 | One-time EUR donation flow via Stripe Checkout | Accepted | 2026-04-26 | [ADR](0020-stripe-donation-flow.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
 | 0021 | Memorial publish / unpublish (draft mode) | Accepted | 2026-04-27 | [ADR](0021-memorial-publish-unpublish.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
+| 0022 | Canonical platform host is `www.ourechoes.org` | Accepted | 2026-04-26 | [ADR](0022-canonical-host-is-www.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
 
 
 ## Lightweight Rules

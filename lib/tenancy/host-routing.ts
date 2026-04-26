@@ -1,4 +1,8 @@
 const CANONICAL_PLATFORM_HOST = 'ourechoes.org'
+// Outbound redirects target the canonical www host to avoid the apex->www
+// 307 hop at the edge (which breaks Stripe webhooks and other no-follow
+// integrations). See lib/env/site-origin.ts and ADR-0022.
+const CANONICAL_REDIRECT_HOST = 'www.ourechoes.org'
 
 const PLATFORM_HOSTS = new Set([
   CANONICAL_PLATFORM_HOST,
@@ -53,7 +57,7 @@ function normalizeHostname(hostHeader: string | null | undefined): string {
 function getCanonicalPlatformUrl(url: URL): URL {
   const redirectUrl = new URL(url.toString())
   redirectUrl.protocol = 'https:'
-  redirectUrl.hostname = CANONICAL_PLATFORM_HOST
+  redirectUrl.hostname = CANONICAL_REDIRECT_HOST
   redirectUrl.port = ''
   return redirectUrl
 }
