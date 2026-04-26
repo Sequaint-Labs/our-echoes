@@ -35,9 +35,6 @@ export async function Footer() {
               </Link>
               <CookiePreferencesLink />
             </div>
-            <p className="text-xs font-semibold text-muted-foreground/80">
-              Abuse is not tolerated and may result in immediate account suspension.
-            </p>
             <p className="text-xs text-muted-foreground/70">
               Made by{" "}
               <a

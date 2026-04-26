@@ -32,6 +32,9 @@ export function DignitySupportPrompt({ content, siteSlug }: DignitySupportPrompt
             Read Our Story
           </Link>
         </div>
+        <p className="pt-2 text-xs font-semibold text-muted-foreground/80">
+          Abuse is not tolerated and may result in immediate account suspension.
+        </p>
       </CardContent>
     </Card>
   )
