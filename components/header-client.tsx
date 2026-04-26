@@ -114,8 +114,8 @@ export function HeaderClient({
     || ""
   const aboutLabel = familiarName ? `About ${familiarName}` : "About Memorial"
   const brandLabel =
-    (knownAs ?? "").trim()
-    || personName?.trim()
+    personName?.trim()
+    || (knownAs ?? "").trim()
     || siteName?.trim()
     || "Memorial Site"
   const navigation = hasSiteContext
