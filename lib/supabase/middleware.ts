@@ -1,4 +1,7 @@
-import { hasPlatformManagementRole } from '@/lib/authz/memberships'
+import {
+  filterManageableMemorialSites,
+  getAccessibleSitesForUser,
+} from '@/lib/authz/user-sites'
 import {
   getAuthCookieDomain,
   isSupabaseAuthCookieName,
@@ -148,7 +151,16 @@ export async function updateSession(
       return NextResponse.redirect(url)
     }
 
-    const canAccessAdmin = await hasPlatformManagementRole(supabase, user.id)
+    // /admin must be reachable by both platform managers (apex picker /
+    // platform-wide tooling) and memorial owners/admins (per-tenant dashboard
+    // on `<slug>.ourechoes.org/admin`). The admin layout enforces tenant-
+    // specific access; the middleware just gates out users with no admin
+    // surface at all.
+    const { isPlatformManager, memorialMemberships } =
+      await getAccessibleSitesForUser(supabase, user.id)
+    const canAccessAdmin =
+      isPlatformManager
+      || filterManageableMemorialSites(memorialMemberships).length > 0
     if (!canAccessAdmin) {
       const url = request.nextUrl.clone()
       url.pathname = '/'
