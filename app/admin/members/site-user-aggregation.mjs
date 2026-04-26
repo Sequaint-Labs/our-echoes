@@ -29,13 +29,13 @@ function nameOrEmail(profile) {
  * Build the sorted MemberRow list for the members admin screen.
  *
  * @param {object} input
- * @param {Array<{user_id: string|null, role: string}>} input.memberships - rows from site_memberships for the active site
+ * @param {Array<{user_id: string|null, role: string, is_family?: boolean|null}>} input.memberships - rows from site_memberships for the active site
  * @param {Array<{user_id: string|null}>} input.media   - media rows for the active site
  * @param {Array<{user_id: string|null}>} input.messages - messages rows for the active site
  * @param {Array<{user_id: string|null}>} input.comments - comments rows for the active site
  * @param {Array<{id: string, full_name: string|null, email: string|null, created_at?: string|null}>} input.profiles
  * @param {string|null} input.currentUserId
- * @returns {Array<{userId: string, fullName: string|null, email: string|null, role: ("memorial_owner"|"memorial_admin"|"contributor"|null), counts: {media: number, messages: number, comments: number}, joinedAt: string|null, isCurrentUser: boolean}>}
+ * @returns {Array<{userId: string, fullName: string|null, email: string|null, role: ("memorial_owner"|"memorial_admin"|"contributor"|null), isFamily: boolean, counts: {media: number, messages: number, comments: number}, joinedAt: string|null, isCurrentUser: boolean}>}
  */
 export function buildSiteMemberRows({
   memberships = [],
@@ -46,11 +46,13 @@ export function buildSiteMemberRows({
   currentUserId = null,
 } = {}) {
   const roleByUser = new Map()
+  const familyByUser = new Map()
   for (const m of memberships) {
     if (!m || typeof m.user_id !== "string") continue
     const role = normalizeMemorialRole(m.role)
     if (!role) continue
     roleByUser.set(m.user_id, role)
+    familyByUser.set(m.user_id, m.is_family === true)
   }
 
   const counts = new Map()
@@ -86,6 +88,7 @@ export function buildSiteMemberRows({
       fullName: profile?.full_name ?? null,
       email: profile?.email ?? null,
       role,
+      isFamily: familyByUser.get(userId) === true,
       counts: { ...c },
       joinedAt: profile?.created_at ?? null,
       isCurrentUser: currentUserId !== null && userId === currentUserId,

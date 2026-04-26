@@ -16,6 +16,7 @@ import {
   Trash2,
   UserPlus,
   Users,
+  X,
 } from "lucide-react"
 import { format } from "date-fns"
 import { toast } from "sonner"
@@ -76,6 +77,7 @@ import {
   removeSiteMember,
   resetSiteMemberPassword,
   sendSiteMemberMagicLink,
+  setSiteMemberFamily,
   updateSiteMemberName,
   type SiteMemberRole,
 } from "./actions"
@@ -91,6 +93,7 @@ export type MemberRow = {
   fullName: string | null
   email: string | null
   role: SiteMemberRole | null
+  isFamily: boolean
   counts: MemberContentCounts
   joinedAt: string | null
   isCurrentUser: boolean
@@ -254,6 +257,27 @@ export function MembersClient({ siteId, siteName, members, canManage }: MembersC
       setTempPassword(result.tempPassword)
       setTempPasswordEmail(target.email ?? target.fullName ?? target.userId)
       toast.success("Password reset.")
+    })
+  }
+
+  const toggleFamily = (member: MemberRow) => {
+    const next = !member.isFamily
+    startTransition(async () => {
+      const result = await setSiteMemberFamily(siteId, member.userId, next)
+      if (!result.ok) {
+        toast.error(result.error)
+        return
+      }
+      if (next) {
+        toast.success(
+          result.createdMembership
+            ? "Marked as family. They were also added as a Contributor so the flag could be saved."
+            : "Marked as family.",
+        )
+      } else {
+        toast.success("Removed family status.")
+      }
+      router.refresh()
     })
   }
 
@@ -422,7 +446,17 @@ export function MembersClient({ siteId, siteName, members, canManage }: MembersC
                         <TableCell className="font-mono text-xs text-muted-foreground">
                           {m.email ?? "—"}
                         </TableCell>
-                        <TableCell>{renderRoleBadge(m.role)}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap items-center gap-1">
+                            {renderRoleBadge(m.role)}
+                            {m.isFamily ? (
+                              <Badge variant="secondary">
+                                <Heart className="h-3 w-3 mr-1" />
+                                Family
+                              </Badge>
+                            ) : null}
+                          </div>
+                        </TableCell>
                         <TableCell className="text-center">
                           <span className="text-sm text-muted-foreground" title={`${m.counts.media} media · ${m.counts.messages} messages · ${m.counts.comments} comments`}>
                             {total} item{total === 1 ? "" : "s"}
@@ -481,6 +515,26 @@ export function MembersClient({ siteId, siteName, members, canManage }: MembersC
                                     <DropdownMenuSeparator />
                                   </>
                                 ) : null}
+                                <DropdownMenuItem
+                                  disabled={isPending}
+                                  onSelect={(e) => {
+                                    e.preventDefault()
+                                    toggleFamily(m)
+                                  }}
+                                >
+                                  {m.isFamily ? (
+                                    <>
+                                      <X className="h-4 w-4 mr-2" />
+                                      Unmark as family
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Heart className="h-4 w-4 mr-2" />
+                                      Mark as family
+                                    </>
+                                  )}
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
                                 <DropdownMenuItem
                                   onSelect={(e) => {
                                     e.preventDefault()

@@ -32,8 +32,8 @@ test("collectDistinctUserIds skips empty/non-string ids", () => {
 test("buildSiteMemberRows: explicit roles outrank visitors and sort by role then name", () => {
   const rows = buildSiteMemberRows({
     memberships: [
-      { user_id: "owner-1", role: "memorial_owner" },
-      { user_id: "admin-1", role: "memorial_admin" },
+      { user_id: "owner-1", role: "memorial_owner", is_family: true },
+      { user_id: "admin-1", role: "memorial_admin", is_family: false },
       { user_id: "contrib-1", role: "contributor" },
     ],
     media: [{ user_id: "visitor-1" }, { user_id: "owner-1" }],
@@ -57,7 +57,10 @@ test("buildSiteMemberRows: explicit roles outrank visitors and sort by role then
   const owner = rows.find((r) => r.userId === "owner-1")
   assert.ok(owner)
   assert.equal(owner.role, "memorial_owner")
+  assert.equal(owner.isFamily, true)
   assert.equal(owner.isCurrentUser, true)
+  const admin = rows.find((r) => r.userId === "admin-1")
+  assert.equal(admin.isFamily, false)
   assert.deepEqual(owner.counts, { media: 1, messages: 0, comments: 0 })
   assert.equal(owner.fullName, "Zoe Owner")
   assert.equal(owner.email, "z@x.io")
@@ -66,6 +69,7 @@ test("buildSiteMemberRows: explicit roles outrank visitors and sort by role then
   const visitor1 = rows.find((r) => r.userId === "visitor-1")
   assert.ok(visitor1)
   assert.equal(visitor1.role, null)
+  assert.equal(visitor1.isFamily, false, "visitors are never family by default")
   assert.deepEqual(visitor1.counts, { media: 1, messages: 1, comments: 0 })
 
   const visitor2 = rows.find((r) => r.userId === "visitor-2")

@@ -61,13 +61,17 @@ export default async function MembersPage() {
   // profiles fetch. The admin client is already service-role so RLS doesn't
   // hide rows here.
   const [membershipsRes, mediaRes, messagesRes, commentsRes] = await Promise.all([
-    admin.from("site_memberships").select("user_id, role").eq("site_id", site.id),
+    admin.from("site_memberships").select("user_id, role, is_family").eq("site_id", site.id),
     admin.from("media").select("user_id").eq("site_id", site.id),
     admin.from("messages").select("user_id").eq("site_id", site.id),
     admin.from("comments").select("user_id").eq("site_id", site.id),
   ])
 
-  const memberships = (membershipsRes.data ?? []) as Array<{ user_id: string; role: string }>
+  const memberships = (membershipsRes.data ?? []) as Array<{
+    user_id: string
+    role: string
+    is_family: boolean | null
+  }>
   type MaybeUserIdRow = { user_id: string | null }
   const media = (mediaRes.data ?? []) as MaybeUserIdRow[]
   const messages = (messagesRes.data ?? []) as MaybeUserIdRow[]

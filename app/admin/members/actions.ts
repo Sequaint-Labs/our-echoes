@@ -10,6 +10,7 @@ import {
   removeSiteMemberWithDeps,
   resetSiteMemberPasswordWithDeps,
   sendSiteMemberMagicLinkWithDeps,
+  setSiteMemberFamilyWithDeps,
   updateSiteMemberNameWithDeps,
 } from "./site-member-lifecycle.mjs"
 
@@ -114,6 +115,30 @@ export async function resetSiteMemberPassword(
     { authClient: supabase, ...buildDeps() },
     { siteId, targetUserId },
   )) as ResetPasswordResult
+  if (result.ok) revalidatePath("/admin/members")
+  return result
+}
+
+export type SetFamilyResult =
+  | {
+      ok: true
+      targetUserId: string
+      isFamily: boolean
+      role: SiteMemberRole | null
+      createdMembership: boolean
+    }
+  | { ok: false; error: string }
+
+export async function setSiteMemberFamily(
+  siteId: string,
+  targetUserId: string,
+  isFamily: boolean,
+): Promise<SetFamilyResult> {
+  const supabase = await createClient()
+  const result = (await setSiteMemberFamilyWithDeps(
+    { authClient: supabase, ...buildDeps() },
+    { siteId, targetUserId, isFamily },
+  )) as SetFamilyResult
   if (result.ok) revalidatePath("/admin/members")
   return result
 }

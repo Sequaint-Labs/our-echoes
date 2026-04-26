@@ -593,3 +593,93 @@ export async function sendSiteMemberMagicLinkWithDeps(deps, input) {
 
   return { ok: true, email }
 }
+
+// Per-memorial family flag. Family is a flag, not a canonical role: a user's
+// role still controls permissions; the family flag controls visibility of
+// family-only content. Visitors (no membership row) cannot be marked family
+// directly -- we auto-create a `contributor` membership first so the flag has
+// somewhere to live. Unmarking on a Visitor is a no-op (nothing to unset).
+export async function setSiteMemberFamilyWithDeps(deps, input) {
+  const { authClient, adminClientFactory } = deps
+  const siteId = typeof input.siteId === "string" ? input.siteId.trim() : ""
+  const targetUserId = typeof input.targetUserId === "string" ? input.targetUserId.trim() : ""
+  const isFamily = input.isFamily === true
+  if (!siteId) return { ok: false, error: memberLifecycleErrorMessage("invalid_site") }
+  if (!targetUserId) return { ok: false, error: memberLifecycleErrorMessage("invalid_target") }
+
+  let admin
+  try {
+    admin = adminClientFactory()
+  } catch {
+    return { ok: false, error: memberLifecycleErrorMessage("service_unavailable") }
+  }
+
+  const auth = await authorizeCaller({ authClient, adminClient: admin, siteId })
+  if (!auth.ok) return auth
+
+  const existing = await assertTargetIsMember(admin, siteId, targetUserId)
+
+  let createdMembership = false
+  if (!existing) {
+    if (!isFamily) {
+      // Visitor + unmark: nothing to change. Treat as success no-op.
+      return { ok: true, targetUserId, isFamily: false, role: null, createdMembership: false }
+    }
+    // Auto-create a contributor membership so the flag has a row to live on.
+    const insertRes = await admin
+      .from("site_memberships")
+      .insert({
+        site_id: siteId,
+        user_id: targetUserId,
+        role: "contributor",
+        is_family: true,
+        granted_by: auth.callerId,
+      })
+    if (insertRes.error) {
+      return { ok: false, error: memberLifecycleErrorMessage("supabase_error", insertRes.error.message) }
+    }
+    createdMembership = true
+
+    await tryLog(deps, {
+      userId: auth.callerId,
+      action: "memorial_member_added",
+      targetType: "profile",
+      targetId: targetUserId,
+      siteId,
+      details: {
+        actorUserId: auth.callerId,
+        targetUserId,
+        siteId,
+        role: "contributor",
+        reason: "auto_promote_for_family_flag",
+      },
+    })
+  } else {
+    const updateRes = await admin
+      .from("site_memberships")
+      .update({ is_family: isFamily })
+      .eq("site_id", siteId)
+      .eq("user_id", targetUserId)
+    if (updateRes.error) {
+      return { ok: false, error: memberLifecycleErrorMessage("supabase_error", updateRes.error.message) }
+    }
+  }
+
+  await tryLog(deps, {
+    userId: auth.callerId,
+    action: "memorial_member_family_set",
+    targetType: "profile",
+    targetId: targetUserId,
+    siteId,
+    details: {
+      actorUserId: auth.callerId,
+      targetUserId,
+      siteId,
+      isFamily,
+      createdMembership,
+    },
+  })
+
+  const role = createdMembership ? "contributor" : normalizeRole(String(existing?.role ?? "")) ?? null
+  return { ok: true, targetUserId, isFamily, role, createdMembership }
+}
