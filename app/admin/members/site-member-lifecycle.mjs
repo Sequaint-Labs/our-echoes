@@ -541,7 +541,18 @@ export async function sendSiteMemberMagicLinkWithDeps(deps, input) {
   // configured (or via its built-in dev mailer). We deliberately do NOT
   // also send via Resend to avoid duplicate emails. See the magic-link
   // template in supabase/email-templates/magic-link.html.
-  const linkRes = await admin.auth.admin.generateLink({ type: "magiclink", email })
+  //
+  // Pass `redirectTo` so the link bounces the user back to the originating
+  // memorial's /auth/callback rather than Supabase's Site URL fallback
+  // (which would land them on the canonical apex).
+  const redirectTo = typeof input?.redirectTo === "string" && input.redirectTo
+    ? input.redirectTo
+    : undefined
+  const linkRes = await admin.auth.admin.generateLink(
+    redirectTo
+      ? { type: "magiclink", email, options: { redirectTo } }
+      : { type: "magiclink", email },
+  )
   if (linkRes.error) {
     return { ok: false, error: memberLifecycleErrorMessage("supabase_error", linkRes.error.message) }
   }

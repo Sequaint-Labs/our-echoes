@@ -1,5 +1,6 @@
 "use server"
 
+import { headers } from "next/headers"
 import { revalidatePath } from "next/cache"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
@@ -122,9 +123,14 @@ export async function sendSiteMemberMagicLink(
   targetUserId: string,
 ): Promise<SendMagicLinkResult> {
   const supabase = await createClient()
+  const h = await headers()
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? ""
+  const proto =
+    h.get("x-forwarded-proto") ?? (host.includes("localhost") ? "http" : "https")
+  const redirectTo = host ? `${proto}://${host}/auth/callback` : undefined
   const result = (await sendSiteMemberMagicLinkWithDeps(
     { authClient: supabase, ...buildDeps() },
-    { siteId, targetUserId },
+    { siteId, targetUserId, redirectTo },
   )) as SendMagicLinkResult
   return result
 }
