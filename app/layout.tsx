@@ -65,6 +65,7 @@ export default async function RootLayout({
     <html lang="en" className={`${bodoni.variable} ${geistMono.variable}`}>
       <body
         className="font-sans antialiased min-h-screen"
+        data-site-id={siteContext.site?.id ?? ''}
         data-site-slug={siteContext.site?.slug ?? ''}
         data-site-name={siteContext.site?.name ?? ''}
         data-memorial-name={memorialPersonName}

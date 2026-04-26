@@ -109,6 +109,53 @@ export function ModerationQueue({
   const fetchQueueItems = useCallback(async () => {
     setLoading(true)
 
+    // Scope to the active memorial site so users with cross-site read
+    // permissions (e.g. Platform Admins) only moderate the site they're
+    // currently viewing. Site id is published to the body via
+    // `data-site-id` from the root layout.
+    const activeSiteId =
+      typeof document !== "undefined"
+        ? document.body.dataset.siteId?.trim() || null
+        : null
+
+    if (!activeSiteId) {
+      setPendingMedia([])
+      setApprovedMedia([])
+      setRejectedMedia([])
+      setPendingMessages([])
+      setApprovedMessages([])
+      setRejectedMessages([])
+      setPendingComments([])
+      setApprovedComments([])
+      setRejectedComments([])
+      setLoading(false)
+      return
+    }
+
+    const scopedFromMedia = (status: "pending" | "approved" | "rejected") =>
+      supabase
+        .from("media")
+        .select("*, profiles(full_name, email)")
+        .eq("site_id", activeSiteId)
+        .eq("status", status)
+        .order("created_at", { ascending: status === "pending" })
+
+    const scopedFromMessages = (status: "pending" | "approved" | "rejected") =>
+      supabase
+        .from("messages")
+        .select("*, profiles(full_name, email)")
+        .eq("site_id", activeSiteId)
+        .eq("status", status)
+        .order("created_at", { ascending: status === "pending" })
+
+    const scopedFromComments = (status: "pending" | "approved" | "rejected") =>
+      supabase
+        .from("comments")
+        .select("*, profiles(full_name, email)")
+        .eq("site_id", activeSiteId)
+        .eq("status", status)
+        .order("created_at", { ascending: status === "pending" })
+
     const [
       mediaPendingRes,
       mediaApprovedRes,
@@ -120,51 +167,15 @@ export function ModerationQueue({
       messagesRejectedRes,
       commentsRejectedRes,
     ] = await Promise.all([
-      supabase
-        .from("media")
-        .select("*, profiles(full_name, email)")
-        .eq("status", "pending")
-        .order("created_at", { ascending: true }),
-      supabase
-        .from("media")
-        .select("*, profiles(full_name, email)")
-        .eq("status", "approved")
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("messages")
-        .select("*, profiles(full_name, email)")
-        .eq("status", "pending")
-        .order("created_at", { ascending: true }),
-      supabase
-        .from("messages")
-        .select("*, profiles(full_name, email)")
-        .eq("status", "approved")
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("comments")
-        .select("*, profiles(full_name, email)")
-        .eq("status", "pending")
-        .order("created_at", { ascending: true }),
-      supabase
-        .from("comments")
-        .select("*, profiles(full_name, email)")
-        .eq("status", "approved")
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("media")
-        .select("*, profiles(full_name, email)")
-        .eq("status", "rejected")
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("messages")
-        .select("*, profiles(full_name, email)")
-        .eq("status", "rejected")
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("comments")
-        .select("*, profiles(full_name, email)")
-        .eq("status", "rejected")
-        .order("created_at", { ascending: false }),
+      scopedFromMedia("pending"),
+      scopedFromMedia("approved"),
+      scopedFromMessages("pending"),
+      scopedFromMessages("approved"),
+      scopedFromComments("pending"),
+      scopedFromComments("approved"),
+      scopedFromMedia("rejected"),
+      scopedFromMessages("rejected"),
+      scopedFromComments("rejected"),
     ])
 
     if (mediaPendingRes.data) setPendingMedia(mediaPendingRes.data as MediaItem[])
