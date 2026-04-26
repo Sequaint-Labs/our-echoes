@@ -34,7 +34,7 @@ todos:
     status: in_progress
   - id: donation-architecture-and-admin
     content: Implement donation processing architecture, webhook reliability, receipts/records, and platform donation admin/reporting.
-    status: pending
+    status: in_progress
   - id: security-compliance-launch-gates
     content: Complete RLS/security verification matrix, donation compliance checks, and launch gates.
     status: pending

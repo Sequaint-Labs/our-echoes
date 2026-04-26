@@ -1,0 +1,310 @@
+import "server-only"
+
+import type { SupabaseClient } from "@supabase/supabase-js"
+
+type AdminClient = SupabaseClient<any, "public", any>
+
+export type FunnelRange = "7d" | "30d" | "90d" | "all"
+
+export const FUNNEL_RANGES: FunnelRange[] = ["7d", "30d", "90d", "all"]
+
+export const PAGE_SIZE = 50
+
+export function parseRange(value: string | string[] | undefined): FunnelRange {
+  const v = Array.isArray(value) ? value[0] : value
+  if (v === "7d" || v === "30d" || v === "90d" || v === "all") return v
+  return "30d"
+}
+
+export function parsePage(value: string | string[] | undefined): number {
+  const v = Array.isArray(value) ? value[0] : value
+  const n = v ? Number.parseInt(v, 10) : 1
+  if (!Number.isFinite(n) || n < 1) return 1
+  return Math.min(n, 1000)
+}
+
+export function rangeStartIso(range: FunnelRange, now = new Date()): string | null {
+  if (range === "all") return null
+  const days = range === "7d" ? 7 : range === "30d" ? 30 : 90
+  const d = new Date(now)
+  d.setUTCDate(d.getUTCDate() - days)
+  return d.toISOString()
+}
+
+export type PageViewRow = {
+  id: string
+  createdAt: string
+  userEmail: string | null
+  path: string | null
+}
+
+export type DonationStartedRow = {
+  id: string
+  createdAt: string
+  donorEmail: string | null
+  amountCents: number
+  currency: string
+  status: string
+  stripeCheckoutSessionId: string | null
+  stripePaymentIntentId: string | null
+}
+
+export type DonationSucceededRow = {
+  id: string
+  completedAt: string | null
+  donorEmail: string | null
+  amountCents: number
+  currency: string
+  stripeCheckoutSessionId: string | null
+  stripePaymentIntentId: string | null
+  receiptStatus: string | null
+}
+
+export type FunnelKpis = {
+  pageViews: number
+  donationsStarted: number
+  donationsSucceeded: number
+  totalRaisedEurCents: number
+  startedToSucceededPct: number | null
+}
+
+async function countPageViews(admin: AdminClient, sinceIso: string | null): Promise<number> {
+  let q = admin
+    .from("activity_logs")
+    .select("id", { count: "exact", head: true })
+    .eq("action", "donation_page_viewed")
+  if (sinceIso) q = q.gte("created_at", sinceIso)
+  const { count, error } = await q
+  if (error) throw error
+  return count ?? 0
+}
+
+async function countDonationsByStatus(
+  admin: AdminClient,
+  sinceIso: string | null,
+  status: "any" | "succeeded",
+): Promise<{ count: number; sumCents: number }> {
+  // donation_intents has small volume; fetch and aggregate in JS to avoid an
+  // extra view. amount_cents sum via a second targeted query for succeeded.
+  let q = admin.from("donation_intents").select("amount_cents, status, currency, completed_at, created_at")
+  if (sinceIso) {
+    if (status === "succeeded") q = q.gte("completed_at", sinceIso)
+    else q = q.gte("created_at", sinceIso)
+  }
+  const { data, error } = await q
+  if (error) throw error
+  let count = 0
+  let sumCents = 0
+  for (const row of (data ?? []) as Array<{ amount_cents: number; status: string; currency: string }>) {
+    if (status === "succeeded") {
+      if (row.status !== "succeeded") continue
+      count += 1
+      if ((row.currency ?? "eur").toLowerCase() === "eur") sumCents += row.amount_cents
+    } else {
+      count += 1
+    }
+  }
+  return { count, sumCents }
+}
+
+export async function getFunnelKpis(
+  admin: AdminClient,
+  sinceIso: string | null,
+): Promise<FunnelKpis> {
+  const [pageViews, started, succeeded] = await Promise.all([
+    countPageViews(admin, sinceIso),
+    countDonationsByStatus(admin, sinceIso, "any"),
+    countDonationsByStatus(admin, sinceIso, "succeeded"),
+  ])
+  const conv =
+    started.count > 0 ? Math.round((succeeded.count / started.count) * 1000) / 10 : null
+  return {
+    pageViews,
+    donationsStarted: started.count,
+    donationsSucceeded: succeeded.count,
+    totalRaisedEurCents: succeeded.sumCents,
+    startedToSucceededPct: conv,
+  }
+}
+
+async function resolveEmailsByUserIds(
+  admin: AdminClient,
+  userIds: string[],
+): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>()
+  if (userIds.length === 0) return out
+  const unique = Array.from(new Set(userIds))
+  // profiles.email may not exist; use auth.admin.listUsers? Safer: hit auth schema via service-role rpc.
+  // Fallback: profiles table has full_name only. Use auth.admin to read users.
+  // The supabase-js admin helper exposes auth.admin.getUserById.
+  await Promise.all(
+    unique.map(async (id) => {
+      try {
+        const { data } = await admin.auth.admin.getUserById(id)
+        out.set(id, data?.user?.email ?? null)
+      } catch {
+        out.set(id, null)
+      }
+    }),
+  )
+  return out
+}
+
+export async function getPageViewRows(
+  admin: AdminClient,
+  sinceIso: string | null,
+  page: number,
+): Promise<{ rows: PageViewRow[]; hasMore: boolean }> {
+  const from = (page - 1) * PAGE_SIZE
+  const to = from + PAGE_SIZE
+  let q = admin
+    .from("activity_logs")
+    .select("id, user_id, created_at, details")
+    .eq("action", "donation_page_viewed")
+    .order("created_at", { ascending: false })
+    .range(from, to)
+  if (sinceIso) q = q.gte("created_at", sinceIso)
+  const { data, error } = await q
+  if (error) throw error
+  const raw = (data ?? []) as Array<{
+    id: string
+    user_id: string | null
+    created_at: string
+    details: Record<string, unknown> | null
+  }>
+  const slice = raw.slice(0, PAGE_SIZE)
+  const hasMore = raw.length > PAGE_SIZE
+  const userIds = slice.map((r) => r.user_id).filter((v): v is string => Boolean(v))
+  const emails = await resolveEmailsByUserIds(admin, userIds)
+  const rows: PageViewRow[] = slice.map((r) => ({
+    id: r.id,
+    createdAt: r.created_at,
+    userEmail: r.user_id ? emails.get(r.user_id) ?? null : null,
+    path: typeof r.details?.path === "string" ? (r.details.path as string) : null,
+  }))
+  return { rows, hasMore }
+}
+
+export async function getDonationStartedRows(
+  admin: AdminClient,
+  sinceIso: string | null,
+  page: number,
+): Promise<{ rows: DonationStartedRow[]; hasMore: boolean }> {
+  const from = (page - 1) * PAGE_SIZE
+  const to = from + PAGE_SIZE
+  let q = admin
+    .from("donation_intents")
+    .select(
+      "id, created_at, donor_email, amount_cents, currency, status, stripe_checkout_session_id, stripe_payment_intent_id",
+    )
+    .order("created_at", { ascending: false })
+    .range(from, to)
+  if (sinceIso) q = q.gte("created_at", sinceIso)
+  const { data, error } = await q
+  if (error) throw error
+  const raw = (data ?? []) as Array<{
+    id: string
+    created_at: string
+    donor_email: string | null
+    amount_cents: number
+    currency: string
+    status: string
+    stripe_checkout_session_id: string | null
+    stripe_payment_intent_id: string | null
+  }>
+  const slice = raw.slice(0, PAGE_SIZE)
+  return {
+    rows: slice.map((r) => ({
+      id: r.id,
+      createdAt: r.created_at,
+      donorEmail: r.donor_email,
+      amountCents: r.amount_cents,
+      currency: r.currency,
+      status: r.status,
+      stripeCheckoutSessionId: r.stripe_checkout_session_id,
+      stripePaymentIntentId: r.stripe_payment_intent_id,
+    })),
+    hasMore: raw.length > PAGE_SIZE,
+  }
+}
+
+export async function getDonationSucceededRows(
+  admin: AdminClient,
+  sinceIso: string | null,
+  page: number,
+): Promise<{ rows: DonationSucceededRow[]; hasMore: boolean }> {
+  const from = (page - 1) * PAGE_SIZE
+  const to = from + PAGE_SIZE
+  let q = admin
+    .from("donation_intents")
+    .select(
+      "id, completed_at, donor_email, amount_cents, currency, stripe_checkout_session_id, stripe_payment_intent_id, donation_receipts!donation_receipts_donation_intent_id_fkey(status)",
+    )
+    .eq("status", "succeeded")
+    .order("completed_at", { ascending: false })
+    .range(from, to)
+  if (sinceIso) q = q.gte("completed_at", sinceIso)
+  const { data, error } = await q
+  if (error) {
+    // The named foreign-key shorthand may not match; retry with the
+    // implicit join on the unique constraint donation_intent_id.
+    let fallback = admin
+      .from("donation_intents")
+      .select(
+        "id, completed_at, donor_email, amount_cents, currency, stripe_checkout_session_id, stripe_payment_intent_id, donation_receipts(status)",
+      )
+      .eq("status", "succeeded")
+      .order("completed_at", { ascending: false })
+      .range(from, to)
+    if (sinceIso) fallback = fallback.gte("completed_at", sinceIso)
+    const result = await fallback
+    if (result.error) throw result.error
+    return shapeSucceeded(result.data)
+  }
+  return shapeSucceeded(data)
+}
+
+function shapeSucceeded(data: unknown): { rows: DonationSucceededRow[]; hasMore: boolean } {
+  const raw = (data ?? []) as Array<{
+    id: string
+    completed_at: string | null
+    donor_email: string | null
+    amount_cents: number
+    currency: string
+    stripe_checkout_session_id: string | null
+    stripe_payment_intent_id: string | null
+    donation_receipts: Array<{ status: string }> | { status: string } | null
+  }>
+  const slice = raw.slice(0, PAGE_SIZE)
+  return {
+    rows: slice.map((r) => {
+      const receipt = Array.isArray(r.donation_receipts)
+        ? r.donation_receipts[0] ?? null
+        : r.donation_receipts ?? null
+      return {
+        id: r.id,
+        completedAt: r.completed_at,
+        donorEmail: r.donor_email,
+        amountCents: r.amount_cents,
+        currency: r.currency,
+        stripeCheckoutSessionId: r.stripe_checkout_session_id,
+        stripePaymentIntentId: r.stripe_payment_intent_id,
+        receiptStatus: receipt?.status ?? null,
+      }
+    }),
+    hasMore: raw.length > PAGE_SIZE,
+  }
+}
+
+export function formatEur(amountCents: number, currency = "eur"): string {
+  const code = currency.toUpperCase()
+  try {
+    return new Intl.NumberFormat("en-IE", {
+      style: "currency",
+      currency: code,
+      minimumFractionDigits: 2,
+    }).format(amountCents / 100)
+  } catch {
+    return `${(amountCents / 100).toFixed(2)} ${code}`
+  }
+}

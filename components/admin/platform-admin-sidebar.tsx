@@ -7,6 +7,7 @@ import {
   BarChart3,
   Building2,
   FileText,
+  HandCoins,
   Home,
   LayoutDashboard,
   LogOut,
@@ -46,6 +47,7 @@ const navigation: NavItem[] = [
   { name: "Origin story", href: "/platform-admin/origin-story", icon: ScrollText },
   { name: "Media reporting", href: "/platform-admin/reporting/media", icon: BarChart3 },
   { name: "Analytics", href: "/platform-admin/analytics", icon: BarChart3 },
+  { name: "Donations", href: "/platform-admin/donations", icon: HandCoins },
   { name: "Logs", href: "/platform-admin/logs", icon: FileText },
 ]
 

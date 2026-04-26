@@ -4,6 +4,7 @@ import { getOriginStorySettings } from "@/lib/platform-settings/origin-story"
 import { shouldRenderOriginSurface } from "@/lib/origin-story/visibility.mjs"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
 import { DonateForm } from "./donate-form"
+import { DonationPageViewTracker } from "./donation-page-view-tracker"
 
 type SupportPageProps = {
   searchParams?: Record<string, string | string[] | undefined>
@@ -16,6 +17,7 @@ export default async function SupportPage({ searchParams }: SupportPageProps) {
 
   return (
     <div className="py-8 md:py-12">
+      <DonationPageViewTracker path="/support" />
       <div className="container mx-auto max-w-3xl px-4 space-y-6">
         <Card className="border-gold/25">
           <CardHeader>

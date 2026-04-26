@@ -109,6 +109,7 @@ export type ActivityAction =
   | "memorial_published"
   | "memorial_unpublished"
   | "donation_succeeded"
+  | "donation_page_viewed"
 
 export interface ActivityLogParams {
   userId?: string | null
