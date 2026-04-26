@@ -17,7 +17,7 @@ Keep ADRs short, practical, and linked to the architecture source of truth.
 - File name format: `NNNN-short-kebab-case-title.md`
 - Numbering: increment by 1 (0001, 0002, ...)
 - Allowed status values: `Proposed`, `Accepted`, `Superseded`, `Deprecated`
-- Canonical role terms: `Platform Owner`, `Platform Admin`, `Memorial Owner`, `Memorial Admin`, `Contributor`, `Visitor`
+- Canonical role terms: `Platform Owner`, `Platform Admin`, `Memorial Admin`, `Contributor`, `Visitor` (see ADR-0019; `Memorial Owner` is retired)
 
 ## ADR Index
 
@@ -42,6 +42,7 @@ Keep ADRs short, practical, and linked to the architecture source of truth.
 | 0016 | Cross-subdomain auth cookie scope | Accepted | 2026-04-26 | [ADR](0016-cross-subdomain-auth-cookie-scope.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
 | 0017 | Origin Story is a platform-global record | Accepted | 2026-04-26 | [ADR](0017-origin-story-is-platform-global.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
 | 0018 | Unified "Manage Admins" screen | Accepted | 2026-04-26 | [ADR](0018-unified-manage-admins-screen.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
+| 0019 | Collapse Memorial Owner into Memorial Admin and add per-site `is_unmoderated` flag | Accepted | 2026-04-27 | [ADR](0019-collapse-memorial-owner-into-admin-and-add-unmoderated-flag.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
 
 
 ## Lightweight Rules

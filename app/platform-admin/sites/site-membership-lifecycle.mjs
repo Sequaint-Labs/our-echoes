@@ -12,7 +12,7 @@
 // who already has a different role on the same site is treated as a role
 // change (handled explicitly so we can audit it).
 
-const VALID_MEMORIAL_ROLES = new Set(["memorial_owner", "memorial_admin", "contributor"])
+const VALID_MEMORIAL_ROLES = new Set(["memorial_admin", "contributor"])
 
 const ERROR_MESSAGES = {
   not_authenticated: "You must be signed in.",
@@ -20,13 +20,11 @@ const ERROR_MESSAGES = {
   invalid_site: "A target site id is required.",
   invalid_target: "A target user id is required.",
   invalid_email: "A valid email is required.",
-  invalid_role: "Role must be memorial_owner, memorial_admin, or contributor.",
+  invalid_role: "Role must be memorial_admin or contributor.",
   site_not_found: "Site not found.",
   not_a_member: "That user is not a member of this site.",
   already_member: "That user is already a member with the same role.",
-  last_owner: "Cannot remove or demote the last remaining Memorial Owner.",
-  transfer_same_user: "Source and destination users are the same.",
-  transfer_target_not_owner_eligible: "Destination user must already be a Memorial Owner of this site.",
+  last_admin: "Cannot remove or demote the last remaining Memorial Admin.",
   service_unavailable: "Server is missing Supabase service role credentials.",
   supabase_error: "Failed to update memorial membership.",
 }
@@ -110,12 +108,12 @@ async function getSiteMembership(adminClient, siteId, userId) {
   return data ?? null
 }
 
-async function countSiteOwners(adminClient, siteId) {
+async function countSiteAdmins(adminClient, siteId) {
   const { count, error } = await adminClient
     .from("site_memberships")
     .select("user_id", { count: "exact", head: true })
     .eq("site_id", siteId)
-    .eq("role", "memorial_owner")
+    .eq("role", "memorial_admin")
   if (error) {
     if (relationMissing(error, "site_memberships")) return 0
     throw error
@@ -216,11 +214,11 @@ export async function addSiteMemberWithDeps(deps, input) {
   }
 
   if (existingMembership) {
-    // Role change. Last-owner protection if demoting an owner.
-    if (existingMembership.role === "memorial_owner" && role !== "memorial_owner") {
-      const ownerCount = await countSiteOwners(admin, siteId)
-      if (ownerCount <= 1) {
-        return { ok: false, error: membershipErrorMessage("last_owner") }
+    // Role change. Last-admin protection if demoting the last admin.
+    if (existingMembership.role === "memorial_admin" && role !== "memorial_admin") {
+      const adminCount = await countSiteAdmins(admin, siteId)
+      if (adminCount <= 1) {
+        return { ok: false, error: membershipErrorMessage("last_admin") }
       }
     }
     const { error: updateErr } = await admin
@@ -315,10 +313,10 @@ export async function changeSiteMemberRoleWithDeps(deps, input) {
     return { ok: true, alreadyMember: true, targetUserId, siteId, role }
   }
 
-  if (existing.role === "memorial_owner" && role !== "memorial_owner") {
-    const ownerCount = await countSiteOwners(admin, siteId)
-    if (ownerCount <= 1) {
-      return { ok: false, error: membershipErrorMessage("last_owner") }
+  if (existing.role === "memorial_admin" && role !== "memorial_admin") {
+    const adminCount = await countSiteAdmins(admin, siteId)
+    if (adminCount <= 1) {
+      return { ok: false, error: membershipErrorMessage("last_admin") }
     }
   }
 
@@ -378,10 +376,10 @@ export async function removeSiteMemberWithDeps(deps, input) {
   const existing = await getSiteMembership(admin, siteId, targetUserId)
   if (!existing) return { ok: false, error: membershipErrorMessage("not_a_member") }
 
-  if (existing.role === "memorial_owner") {
-    const ownerCount = await countSiteOwners(admin, siteId)
-    if (ownerCount <= 1) {
-      return { ok: false, error: membershipErrorMessage("last_owner") }
+  if (existing.role === "memorial_admin") {
+    const adminCount = await countSiteAdmins(admin, siteId)
+    if (adminCount <= 1) {
+      return { ok: false, error: membershipErrorMessage("last_admin") }
     }
   }
 
@@ -413,99 +411,3 @@ export async function removeSiteMemberWithDeps(deps, input) {
   return { ok: true, targetUserId, siteId, removedRole: existing.role }
 }
 
-/**
- * Transfer Memorial Ownership from `fromUserId` to `toUserId`.
- *
- * Both users must already be Memorial Owners of the site (the caller adds
- * the destination as Owner first if needed). Demoting `fromUserId` to
- * `memorial_admin` after the transfer keeps the previous owner around as
- * an admin -- the simplest behavior, easy to reverse. If the caller wants
- * to remove them entirely they can do so with a separate Remove action.
- *
- * Last-owner protection: rejected if there is only one owner total
- * (because then the transfer source is also the only owner and would be
- * demoted, leaving zero owners). The destination must already be an
- * Owner so that ownership is never zero mid-transfer.
- */
-export async function transferSiteOwnershipWithDeps(deps, input) {
-  const { authClient, adminClientFactory } = deps
-  const siteId = typeof input?.siteId === "string" ? input.siteId.trim() : ""
-  if (!siteId) return { ok: false, error: membershipErrorMessage("invalid_site") }
-  const fromUserId = typeof input?.fromUserId === "string" ? input.fromUserId.trim() : ""
-  const toUserId = typeof input?.toUserId === "string" ? input.toUserId.trim() : ""
-  if (!fromUserId || !toUserId) {
-    return { ok: false, error: membershipErrorMessage("invalid_target") }
-  }
-  if (fromUserId === toUserId) {
-    return { ok: false, error: membershipErrorMessage("transfer_same_user") }
-  }
-
-  const auth = await authorizePlatformCaller(authClient)
-  if (!auth.ok) return auth
-
-  let admin
-  try {
-    admin = adminClientFactory()
-  } catch {
-    return { ok: false, error: membershipErrorMessage("service_unavailable") }
-  }
-
-  const site = await getSite(admin, siteId)
-  if (!site) return { ok: false, error: membershipErrorMessage("site_not_found") }
-
-  const [fromMembership, toMembership] = await Promise.all([
-    getSiteMembership(admin, siteId, fromUserId),
-    getSiteMembership(admin, siteId, toUserId),
-  ])
-  if (!fromMembership || fromMembership.role !== "memorial_owner") {
-    return { ok: false, error: membershipErrorMessage("not_a_member") }
-  }
-  if (!toMembership || toMembership.role !== "memorial_owner") {
-    return { ok: false, error: membershipErrorMessage("transfer_target_not_owner_eligible") }
-  }
-
-  const ownerCount = await countSiteOwners(admin, siteId)
-  if (ownerCount <= 1) {
-    // Both Owners cannot resolve to a single user (we already checked
-    // fromUserId !== toUserId), but keep the safety check anyway.
-    return { ok: false, error: membershipErrorMessage("last_owner") }
-  }
-
-  // Demote the previous owner to memorial_admin so they retain access
-  // unless the caller explicitly removes them next.
-  const { error: demoteErr } = await admin
-    .from("site_memberships")
-    .update({ role: "memorial_admin", granted_by: auth.callerId })
-    .eq("site_id", siteId)
-    .eq("user_id", fromUserId)
-  if (demoteErr) {
-    return { ok: false, error: membershipErrorMessage("supabase_error", demoteErr.message) }
-  }
-
-  await tryLog(deps, {
-    userId: auth.callerId,
-    action: "memorial_owner_transferred",
-    targetType: "profile",
-    targetId: toUserId,
-    siteId,
-    details: {
-      actorUserId: auth.callerId,
-      siteId,
-      slug: site.slug,
-      fromUserId,
-      toUserId,
-      previousFromRole: "memorial_owner",
-      newFromRole: "memorial_admin",
-      initiatedBy: "platform",
-    },
-  })
-
-  return {
-    ok: true,
-    siteId,
-    fromUserId,
-    toUserId,
-    previousFromRole: "memorial_owner",
-    newFromRole: "memorial_admin",
-  }
-}

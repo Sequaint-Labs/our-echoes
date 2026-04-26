@@ -22,10 +22,15 @@ Use these exact terms in architecture docs, ADRs, plans, and code comments:
 
 - Platform Owner - Owns platform policy and long-term direction.
 - Platform Admin - Has global administrative access across all memorial sites.
-- Memorial Owner - Primary owner of a single memorial site.
-- Memorial Admin - Delegated administrator for a single memorial site.
+- Memorial Admin - Manages a single memorial site (owners and admins were collapsed into this single role; see ADR-0019).
 - Contributor - Can create or edit memorial content according to site permissions.
 - Visitor - Public read-only viewer of memorial content.
+
+Per-site flags that ride alongside roles (not roles themselves):
+
+- `is_family` - Submissions by this member auto-approve.
+- `is_unmoderated` - Submissions by this member auto-approve, independent of role and family flag (ADR-0019).
+- `suspended_at` - When set, this member's writes are blocked on the site.
 
 ## What Counts as a Meaningful Change
 

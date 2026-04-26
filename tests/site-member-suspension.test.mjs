@@ -195,7 +195,7 @@ test("suspend: rejects self-targeting", async () => {
       {
         site_id: "s1",
         user_id: "owner-1",
-        role: "memorial_owner",
+        role: "memorial_admin",
         is_family: false,
         suspended_at: null,
       },

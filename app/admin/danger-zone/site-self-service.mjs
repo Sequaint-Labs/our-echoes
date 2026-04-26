@@ -3,12 +3,10 @@
 //
 // Authorization rules (enforced server-side):
 // - Caller must be authenticated.
-// - Read paths (export) require Memorial Owner or Memorial Admin on the
-//   target site, OR Platform Owner / Platform Admin.
+// - Read paths (export) require Memorial Admin on the target site, OR
+//   Platform Owner / Platform Admin.
 // - Write paths (request deletion, cancel deletion) require Memorial
-//   Owner on the target site, OR Platform Owner / Platform Admin.
-// - Memorial Admin cannot delete or cancel deletion -- only Memorial
-//   Owner can take destructive actions on their own memorial.
+//   Admin on the target site, OR Platform Owner / Platform Admin.
 // - Suspending is intentionally a platform-only action and is NOT
 //   exposed to memorial admins.
 
@@ -17,7 +15,7 @@ import { SITE_DELETION_GRACE_MS, SITE_EXPORT_TABLES } from "../../../lib/site-li
 const ERROR_MESSAGES = {
   not_authenticated: "You must be signed in.",
   forbidden_export: "Only memorial admins (or platform admins) can export site data.",
-  forbidden_delete: "Only the memorial owner (or platform admin) can delete this memorial.",
+  forbidden_delete: "Only a memorial admin (or platform admin) can delete this memorial.",
   invalid_target: "A target site id is required.",
   invalid_slug_confirm: "Slug confirmation does not match the site slug.",
   invalid_attestation: "All attestations must be confirmed.",
@@ -79,8 +77,10 @@ async function loadCallerRoles(supabase, userId, siteId) {
   } else {
     memorialRoles = (siteRes.data ?? [])
       .map((row) => String(row.role))
+      // Tolerate legacy `memorial_owner` literal during the migration window.
+      .map((role) => (role === "memorial_owner" ? "memorial_admin" : role))
       .filter((role) =>
-        role === "memorial_owner" || role === "memorial_admin" || role === "contributor",
+        role === "memorial_admin" || role === "contributor",
       )
   }
 
@@ -157,8 +157,7 @@ export async function prepareSiteExportWithDeps(deps, input) {
 
   const { platformRoles, memorialRoles } = await loadCallerRoles(authClient, user.id, siteId)
   const isPlatformAdmin = platformRoles.length > 0
-  const isMemorialAdmin =
-    memorialRoles.includes("memorial_owner") || memorialRoles.includes("memorial_admin")
+  const isMemorialAdmin = memorialRoles.includes("memorial_admin")
   if (!isPlatformAdmin && !isMemorialAdmin) {
     return { ok: false, error: selfServiceErrorMessage("forbidden_export") }
   }
@@ -173,11 +172,7 @@ export async function prepareSiteExportWithDeps(deps, input) {
   const site = await getSite(admin, siteId)
   if (!site) return { ok: false, error: selfServiceErrorMessage("site_not_found") }
 
-  const role = isPlatformAdmin
-    ? platformRoles[0]
-    : memorialRoles.includes("memorial_owner")
-      ? "memorial_owner"
-      : "memorial_admin"
+  const role = isPlatformAdmin ? platformRoles[0] : "memorial_admin"
 
   await tryLog(deps, {
     userId: user.id,
@@ -213,8 +208,8 @@ export async function requestSiteDeletionWithDeps(deps, input) {
 
   const { platformRoles, memorialRoles } = await loadCallerRoles(authClient, user.id, siteId)
   const isPlatformAdmin = platformRoles.length > 0
-  const isOwner = memorialRoles.includes("memorial_owner")
-  if (!isPlatformAdmin && !isOwner) {
+  const isAdmin = memorialRoles.includes("memorial_admin")
+  if (!isPlatformAdmin && !isAdmin) {
     return { ok: false, error: selfServiceErrorMessage("forbidden_delete") }
   }
 
@@ -270,7 +265,7 @@ export async function requestSiteDeletionWithDeps(deps, input) {
       slug: site.slug,
       scheduledPurgeAt: scheduled.toISOString(),
       gracePeriodMs: graceMs,
-      initiatedBy: isPlatformAdmin ? "platform" : "memorial_owner",
+      initiatedBy: isPlatformAdmin ? "platform" : "memorial_admin",
     },
   })
 
@@ -289,8 +284,8 @@ export async function cancelSiteDeletionWithDeps(deps, input) {
 
   const { platformRoles, memorialRoles } = await loadCallerRoles(authClient, user.id, siteId)
   const isPlatformAdmin = platformRoles.length > 0
-  const isOwner = memorialRoles.includes("memorial_owner")
-  if (!isPlatformAdmin && !isOwner) {
+  const isAdmin = memorialRoles.includes("memorial_admin")
+  if (!isPlatformAdmin && !isAdmin) {
     return { ok: false, error: selfServiceErrorMessage("forbidden_delete") }
   }
 

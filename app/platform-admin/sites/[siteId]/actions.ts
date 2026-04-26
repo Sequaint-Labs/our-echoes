@@ -8,7 +8,6 @@ import {
   addSiteMemberWithDeps,
   changeSiteMemberRoleWithDeps,
   removeSiteMemberWithDeps,
-  transferSiteOwnershipWithDeps,
 } from "../site-membership-lifecycle.mjs"
 
 export type SiteMembershipResult =
@@ -43,7 +42,7 @@ export async function addSiteMember(input: {
   siteId: string
   email?: string
   targetUserId?: string
-  role: "memorial_owner" | "memorial_admin" | "contributor"
+  role: "memorial_admin" | "contributor"
 }): Promise<SiteMembershipResult> {
   const supabase = await createClient()
   const result = (await addSiteMemberWithDeps(
@@ -57,7 +56,7 @@ export async function addSiteMember(input: {
 export async function changeSiteMemberRole(input: {
   siteId: string
   targetUserId: string
-  role: "memorial_owner" | "memorial_admin" | "contributor"
+  role: "memorial_admin" | "contributor"
 }): Promise<SiteMembershipResult> {
   const supabase = await createClient()
   const result = (await changeSiteMemberRoleWithDeps(
@@ -74,20 +73,6 @@ export async function removeSiteMember(input: {
 }): Promise<SiteMembershipResult> {
   const supabase = await createClient()
   const result = (await removeSiteMemberWithDeps(
-    { authClient: supabase, ...buildDeps() },
-    input,
-  )) as SiteMembershipResult
-  if (result.ok) revalidateSite(input.siteId)
-  return result
-}
-
-export async function transferSiteOwnership(input: {
-  siteId: string
-  fromUserId: string
-  toUserId: string
-}): Promise<SiteMembershipResult> {
-  const supabase = await createClient()
-  const result = (await transferSiteOwnershipWithDeps(
     { authClient: supabase, ...buildDeps() },
     input,
   )) as SiteMembershipResult

@@ -224,7 +224,7 @@ test("saveMemorialBasics: hero image set then cleared", async () => {
   const deps = {
     authClient: makeAuthClient({
       userId: "u1",
-      siteRolesBySite: { "site-1": ["memorial_owner"] },
+      siteRolesBySite: { "site-1": ["memorial_admin"] },
     }),
     adminClientFactory: () => admin,
   }
@@ -252,7 +252,7 @@ test("saveMemorialBasics: logActivity is called with memorial_basics_updated and
     {
       authClient: makeAuthClient({
         userId: "u1",
-        siteRolesBySite: { "site-1": ["memorial_owner"] },
+        siteRolesBySite: { "site-1": ["memorial_admin"] },
       }),
       adminClientFactory: () => admin,
       logActivity: (p) => logged.push(p),
@@ -280,7 +280,7 @@ test("saveMemorialBasics: invalid date format rejected", async () => {
     {
       authClient: makeAuthClient({
         userId: "u1",
-        siteRolesBySite: { "site-1": ["memorial_owner"] },
+        siteRolesBySite: { "site-1": ["memorial_admin"] },
       }),
       adminClientFactory: () => makeAdminClient(),
     },
@@ -295,7 +295,7 @@ test("saveMemorialBasics: invalid hero URL rejected", async () => {
     {
       authClient: makeAuthClient({
         userId: "u1",
-        siteRolesBySite: { "site-1": ["memorial_owner"] },
+        siteRolesBySite: { "site-1": ["memorial_admin"] },
       }),
       adminClientFactory: () => makeAdminClient(),
     },
@@ -327,7 +327,7 @@ test("saveMemorialBasics: hero quote and about page fields round-trip", async ()
     {
       authClient: makeAuthClient({
         userId: "u1",
-        siteRolesBySite: { "site-1": ["memorial_owner"] },
+        siteRolesBySite: { "site-1": ["memorial_admin"] },
       }),
       adminClientFactory: () => admin,
     },
@@ -355,7 +355,7 @@ test("saveMemorialBasics: hero quote over max length rejected", async () => {
     {
       authClient: makeAuthClient({
         userId: "u1",
-        siteRolesBySite: { "site-1": ["memorial_owner"] },
+        siteRolesBySite: { "site-1": ["memorial_admin"] },
       }),
       adminClientFactory: () => makeAdminClient(),
     },
@@ -365,7 +365,7 @@ test("saveMemorialBasics: hero quote over max length rejected", async () => {
   assert.match(r.error, /maximum length/i)
 })
 
-test("saveMemorialBasics: memorial owner can change slug; logs memorial_slug_changed", async () => {
+test("saveMemorialBasics: memorial admin can change slug; logs memorial_slug_changed", async () => {
   const admin = makeAdminClient({
     initialSites: { "site-1": { slug: "old-slug", name: "Site" } },
   })
@@ -374,7 +374,7 @@ test("saveMemorialBasics: memorial owner can change slug; logs memorial_slug_cha
     {
       authClient: makeAuthClient({
         userId: "u1",
-        siteRolesBySite: { "site-1": ["memorial_owner"] },
+        siteRolesBySite: { "site-1": ["memorial_admin"] },
       }),
       adminClientFactory: () => admin,
       logActivity: (p) => logged.push(p),
@@ -402,7 +402,7 @@ test("saveMemorialBasics: same slug is a no-op (not logged)", async () => {
     {
       authClient: makeAuthClient({
         userId: "u1",
-        siteRolesBySite: { "site-1": ["memorial_owner"] },
+        siteRolesBySite: { "site-1": ["memorial_admin"] },
       }),
       adminClientFactory: () => admin,
       logActivity: (p) => logged.push(p),
@@ -424,7 +424,7 @@ test("saveMemorialBasics: reserved slug rejected", async () => {
     {
       authClient: makeAuthClient({
         userId: "u1",
-        siteRolesBySite: { "site-1": ["memorial_owner"] },
+        siteRolesBySite: { "site-1": ["memorial_admin"] },
       }),
       adminClientFactory: () => admin,
     },
@@ -446,7 +446,7 @@ test("saveMemorialBasics: taken slug rejected", async () => {
     {
       authClient: makeAuthClient({
         userId: "u1",
-        siteRolesBySite: { "site-1": ["memorial_owner"] },
+        siteRolesBySite: { "site-1": ["memorial_admin"] },
       }),
       adminClientFactory: () => admin,
     },
@@ -465,7 +465,7 @@ test("saveMemorialBasics: invalid slug format rejected", async () => {
     {
       authClient: makeAuthClient({
         userId: "u1",
-        siteRolesBySite: { "site-1": ["memorial_owner"] },
+        siteRolesBySite: { "site-1": ["memorial_admin"] },
       }),
       adminClientFactory: () => admin,
     },
@@ -475,7 +475,7 @@ test("saveMemorialBasics: invalid slug format rejected", async () => {
   assert.match(r.error, /lowercase|hyphen/i)
 })
 
-test("saveMemorialBasics: memorial admin cannot change slug (only owner/platform)", async () => {
+test("saveMemorialBasics: contributor cannot change slug (only memorial_admin/platform)", async () => {
   const admin = makeAdminClient({
     initialSites: { "site-1": { slug: "old-slug" } },
   })
@@ -483,14 +483,14 @@ test("saveMemorialBasics: memorial admin cannot change slug (only owner/platform
     {
       authClient: makeAuthClient({
         userId: "u1",
-        siteRolesBySite: { "site-1": ["memorial_admin"] },
+        siteRolesBySite: { "site-1": ["contributor"] },
       }),
       adminClientFactory: () => admin,
     },
     { siteId: "site-1", slug: "new-slug" },
   )
   assert.equal(r.ok, false)
-  assert.match(r.error, /Memorial Owner|Platform/i)
+  assert.match(r.error, /permission|Memorial Admin|Platform/i)
   assert.equal(admin.__sites["site-1"].slug, "old-slug")
 })
 
@@ -518,7 +518,7 @@ test("saveMemorialBasics: memorialKnownAs round-trips and is no-op on resave", a
   const deps = {
     authClient: makeAuthClient({
       userId: "u1",
-      siteRolesBySite: { "site-1": ["memorial_owner"] },
+      siteRolesBySite: { "site-1": ["memorial_admin"] },
     }),
     adminClientFactory: () => admin,
   }
@@ -552,7 +552,7 @@ test("saveMemorialBasics: no candidates → no-op success", async () => {
     {
       authClient: makeAuthClient({
         userId: "u1",
-        siteRolesBySite: { "site-1": ["memorial_owner"] },
+        siteRolesBySite: { "site-1": ["memorial_admin"] },
       }),
       adminClientFactory: () => admin,
     },

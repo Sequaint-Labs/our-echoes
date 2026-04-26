@@ -183,6 +183,9 @@ const platformAdminCaller = (id = "platform-admin-1") => ({ userId: id, roles: [
 
 test("manage-admins journey: platform admin adds, changes role, then removes a user", async () => {
   const w = world({
+    // Pre-existing memorial admin so the journey can demote target without
+    // tripping the last-admin protection.
+    members: [{ site_id: "s1", user_id: "u-keeper", role: "memorial_admin" }],
     authUsers: [{ id: "u-target", email: "target@example.com" }],
   })
   const logs = []
@@ -198,7 +201,8 @@ test("manage-admins journey: platform admin adds, changes role, then removes a u
     role: "memorial_admin",
   })
   assert.equal(add.ok, true)
-  assert.equal(w.members[0].role, "memorial_admin")
+  const findTarget = () => w.members.find((m) => m.user_id === "u-target")
+  assert.equal(findTarget().role, "memorial_admin")
 
   const change = await changeSiteMemberRoleWithDeps(deps, {
     siteId: "s1",
@@ -207,7 +211,7 @@ test("manage-admins journey: platform admin adds, changes role, then removes a u
   })
   assert.equal(change.ok, true)
   assert.equal(change.previousRole, "memorial_admin")
-  assert.equal(w.members[0].role, "contributor")
+  assert.equal(findTarget().role, "contributor")
 
   const remove = await removeSiteMemberWithDeps(deps, {
     siteId: "s1",
@@ -215,7 +219,8 @@ test("manage-admins journey: platform admin adds, changes role, then removes a u
   })
   assert.equal(remove.ok, true)
   assert.equal(remove.removedRole, "contributor")
-  assert.equal(w.members.length, 0)
+  assert.equal(w.members.length, 1)
+  assert.equal(w.members[0].user_id, "u-keeper")
 
   const actions = logs.map((l) => l.action)
   assert.deepEqual(actions, [
@@ -274,9 +279,9 @@ test("idempotency: re-adding existing membership with same role returns alreadyM
   assert.equal(logs.length, 0)
 })
 
-test("invariant: cannot demote a Memorial Owner on the only-owner site", async () => {
+test("invariant: cannot demote a Memorial Admin on the only-admin site", async () => {
   const w = world({
-    members: [{ site_id: "s1", user_id: "u-only", role: "memorial_owner" }],
+    members: [{ site_id: "s1", user_id: "u-only", role: "memorial_admin" }],
   })
   const r = await changeSiteMemberRoleWithDeps(
     {
@@ -286,13 +291,13 @@ test("invariant: cannot demote a Memorial Owner on the only-owner site", async (
     { siteId: "s1", targetUserId: "u-only", role: "contributor" },
   )
   assert.equal(r.ok, false)
-  assert.match(r.error, /last remaining Memorial Owner/i)
-  assert.equal(w.members[0].role, "memorial_owner")
+  assert.match(r.error, /last remaining Memorial Admin/i)
+  assert.equal(w.members[0].role, "memorial_admin")
 })
 
-test("invariant: cannot remove the only Memorial Owner of a site", async () => {
+test("invariant: cannot remove the only Memorial Admin of a site", async () => {
   const w = world({
-    members: [{ site_id: "s1", user_id: "u-only", role: "memorial_owner" }],
+    members: [{ site_id: "s1", user_id: "u-only", role: "memorial_admin" }],
   })
   const r = await removeSiteMemberWithDeps(
     {
@@ -302,5 +307,5 @@ test("invariant: cannot remove the only Memorial Owner of a site", async () => {
     { siteId: "s1", targetUserId: "u-only" },
   )
   assert.equal(r.ok, false)
-  assert.match(r.error, /last remaining Memorial Owner/i)
+  assert.match(r.error, /last remaining Memorial Admin/i)
 })

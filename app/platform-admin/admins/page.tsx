@@ -21,9 +21,8 @@ function normalizePlatformRole(value: unknown): PlatformRole | null {
 }
 
 function normalizeMemorialRole(value: unknown): MemorialRole | null {
-  return value === "memorial_owner" || value === "memorial_admin" || value === "contributor"
-    ? value
-    : null
+  if (value === "memorial_owner") return "memorial_admin"
+  return value === "memorial_admin" || value === "contributor" ? value : null
 }
 
 type SiteRow = {

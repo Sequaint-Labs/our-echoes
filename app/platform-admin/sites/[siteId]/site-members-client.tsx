@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { Copy, Crown, Shield, Trash2, UserPlus, Users } from "lucide-react"
+import { Copy, Shield, Trash2, UserPlus, Users } from "lucide-react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
@@ -36,12 +36,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 
-import {
-  addSiteMember,
-  changeSiteMemberRole,
-  removeSiteMember,
-  transferSiteOwnership,
-} from "./actions"
+import { addSiteMember, changeSiteMemberRole, removeSiteMember } from "./actions"
 
 export type SiteSummary = {
   id: string
@@ -55,7 +50,7 @@ export type SiteSummary = {
   scheduledPurgeAt: string | null
 }
 
-export type MemorialRole = "memorial_owner" | "memorial_admin" | "contributor"
+export type MemorialRole = "memorial_admin" | "contributor"
 
 export type SiteMemberRow = {
   userId: string
@@ -65,7 +60,6 @@ export type SiteMemberRow = {
 }
 
 const ROLE_LABEL: Record<MemorialRole, string> = {
-  memorial_owner: "Memorial Owner",
   memorial_admin: "Memorial Admin",
   contributor: "Contributor",
 }
@@ -78,12 +72,6 @@ type AddDialogState = {
 }
 
 type RemoveState = { open: boolean; member: SiteMemberRow | null }
-
-type TransferState = {
-  open: boolean
-  fromUserId: string | null
-  toUserId: string
-}
 
 export function SiteMembersClient({
   site,
@@ -101,14 +89,8 @@ export function SiteMembersClient({
     createdTempPassword: null,
   })
   const [removeState, setRemoveState] = useState<RemoveState>({ open: false, member: null })
-  const [transferState, setTransferState] = useState<TransferState>({
-    open: false,
-    fromUserId: null,
-    toUserId: "",
-  })
   const [isPending, startTransition] = useTransition()
 
-  const owners = members.filter((m) => m.role === "memorial_owner")
   const admins = members.filter((m) => m.role === "memorial_admin")
   const contributors = members.filter((m) => m.role === "contributor")
 
@@ -159,25 +141,6 @@ export function SiteMembersClient({
     })
   }
 
-  const submitTransfer = () => {
-    const fromUserId = transferState.fromUserId
-    const toUserId = transferState.toUserId
-    if (!fromUserId || !toUserId) return
-    startTransition(async () => {
-      const result = await transferSiteOwnership({
-        siteId: site.id,
-        fromUserId,
-        toUserId,
-      })
-      if (!result.ok) {
-        toast.error(result.error)
-        return
-      }
-      toast.success("Memorial ownership transferred.")
-      setTransferState({ open: false, fromUserId: null, toUserId: "" })
-    })
-  }
-
   const copyToClipboard = async (value: string) => {
     try {
       await navigator.clipboard.writeText(value)
@@ -189,12 +152,15 @@ export function SiteMembersClient({
 
   const renderRow = (m: SiteMemberRow) => {
     const isSelf = m.userId === currentUserId
-    const transferEligibleTargets = owners.filter((o) => o.userId !== m.userId)
     return (
       <tr key={m.userId} className="border-b border-border/60 last:border-b-0">
         <td className="py-2 pr-4 text-sm">
-          <div className="font-medium">{m.fullName ?? <span className="text-muted-foreground">—</span>}</div>
-          <div className="font-mono text-xs text-muted-foreground">{m.email ?? "(no profile email)"}</div>
+          <div className="font-medium">
+            {m.fullName ?? <span className="text-muted-foreground">—</span>}
+          </div>
+          <div className="font-mono text-xs text-muted-foreground">
+            {m.email ?? "(no profile email)"}
+          </div>
         </td>
         <td className="py-2 pr-4">
           <Select
@@ -205,37 +171,22 @@ export function SiteMembersClient({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="memorial_owner">Memorial Owner</SelectItem>
               <SelectItem value="memorial_admin">Memorial Admin</SelectItem>
               <SelectItem value="contributor">Contributor</SelectItem>
             </SelectContent>
           </Select>
         </td>
         <td className="py-2 pr-4 text-right">
-          <div className="flex items-center justify-end gap-2">
-            {m.role === "memorial_owner" && transferEligibleTargets.length > 0 ? (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  setTransferState({ open: true, fromUserId: m.userId, toUserId: "" })
-                }
-              >
-                <Crown className="mr-1 h-3 w-3" />
-                Transfer
-              </Button>
-            ) : null}
-            <Button
-              size="sm"
-              variant="ghost"
-              className="text-destructive hover:text-destructive"
-              disabled={isSelf}
-              onClick={() => setRemoveState({ open: true, member: m })}
-            >
-              <Trash2 className="mr-1 h-3 w-3" />
-              Remove
-            </Button>
-          </div>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="text-destructive hover:text-destructive"
+            disabled={isSelf}
+            onClick={() => setRemoveState({ open: true, member: m })}
+          >
+            <Trash2 className="mr-1 h-3 w-3" />
+            Remove
+          </Button>
         </td>
       </tr>
     )
@@ -275,17 +226,13 @@ export function SiteMembersClient({
     </Card>
   )
 
-  const transferTargets = transferState.fromUserId
-    ? owners.filter((o) => o.userId !== transferState.fromUserId)
-    : []
-
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-foreground">Members</h2>
           <p className="text-sm text-muted-foreground">
-            Platform-side override. Memorial Owners also manage their own admins from /admin.
+            Platform-side override. Memorial Admins also manage their own members from /admin.
           </p>
         </div>
         <Button
@@ -302,11 +249,9 @@ export function SiteMembersClient({
         </Button>
       </div>
 
-      {renderGroup("Memorial Owners", <Crown className="h-4 w-4 text-amber-500" />, owners)}
       {renderGroup("Memorial Admins", <Shield className="h-4 w-4 text-primary" />, admins)}
       {renderGroup("Contributors", <Users className="h-4 w-4 text-muted-foreground" />, contributors)}
 
-      {/* Add member dialog */}
       <Dialog
         open={addState.open}
         onOpenChange={(open) => {
@@ -371,7 +316,6 @@ export function SiteMembersClient({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="memorial_owner">Memorial Owner</SelectItem>
                     <SelectItem value="memorial_admin">Memorial Admin</SelectItem>
                     <SelectItem value="contributor">Contributor</SelectItem>
                   </SelectContent>
@@ -393,7 +337,6 @@ export function SiteMembersClient({
         </DialogContent>
       </Dialog>
 
-      {/* Remove confirm */}
       <AlertDialog
         open={removeState.open}
         onOpenChange={(open) => {
@@ -421,62 +364,6 @@ export function SiteMembersClient({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      {/* Transfer ownership */}
-      <Dialog
-        open={transferState.open}
-        onOpenChange={(open) => {
-          if (!open) setTransferState({ open: false, fromUserId: null, toUserId: "" })
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Crown className="h-4 w-4 text-amber-500" />
-              Transfer ownership
-            </DialogTitle>
-            <DialogDescription>
-              Demotes the source Memorial Owner to Memorial Admin. The destination must already be
-              a Memorial Owner; if not, add them as Owner first.
-            </DialogDescription>
-          </DialogHeader>
-          {transferTargets.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No other Memorial Owners exist. Add another Memorial Owner first, then transfer.
-            </p>
-          ) : (
-            <div className="space-y-1.5">
-              <Label htmlFor="transfer-target">Destination owner</Label>
-              <Select
-                value={transferState.toUserId}
-                onValueChange={(v) => setTransferState((s) => ({ ...s, toUserId: v }))}
-              >
-                <SelectTrigger id="transfer-target">
-                  <SelectValue placeholder="Choose destination" />
-                </SelectTrigger>
-                <SelectContent>
-                  {transferTargets.map((t) => (
-                    <SelectItem key={t.userId} value={t.userId}>
-                      {t.fullName ?? t.email ?? t.userId}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="ghost">Cancel</Button>
-            </DialogClose>
-            <Button
-              onClick={submitTransfer}
-              disabled={isPending || !transferState.toUserId || transferTargets.length === 0}
-            >
-              {isPending ? "Transferring..." : "Transfer"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }

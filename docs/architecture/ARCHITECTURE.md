@@ -18,10 +18,15 @@ Use this role vocabulary consistently across architecture docs, ADRs, and plans:
 
 - Platform Owner - Owns platform policy and long-term direction.
 - Platform Admin - Has global administrative access across memorial sites.
-- Memorial Owner - Primary owner of one memorial site.
-- Memorial Admin - Delegated admin for one memorial site.
+- Memorial Admin - Manages one memorial site (owners and admins were collapsed into this single role; see ADR-0019).
 - Contributor - Can contribute content according to site permissions.
 - Visitor - Public read-only viewer.
+
+Per-site membership flags ride alongside roles (not roles themselves):
+`is_family`, `is_unmoderated` (ADR-0019), and `suspended_at`. Any of `memorial_admin`,
+`is_family = true`, or `is_unmoderated = true` on the active site causes a member's
+submitted media/messages/comments to land with `status = 'approved'`; otherwise they
+land with `status = 'pending'`. Computation lives in `lib/contribution-status.ts`.
 
 ## Canonical References
 
@@ -76,7 +81,9 @@ Related decision: [ADR-0002](../adr/0002-canonical-host-routing-foundation.md)
 - Tenant model now introduces `sites`, `site_memberships`, and `platform_memberships` as canonical access-control anchors.
 - Canonical role mapping is enforced with dedicated enums:
   - Platform tier: `platform_owner`, `platform_admin`
-  - Memorial tier: `memorial_owner`, `memorial_admin`, `contributor`
+  - Memorial tier: `memorial_admin`, `contributor` (the legacy `memorial_owner` enum value
+    remains for backward compatibility, but a `CHECK` constraint blocks new inserts; see
+    ADR-0019).
   - Visitor remains behavior-based public read access.
 - Tenant-scoped tables carry `site_id` to ensure explicit site boundaries for content and operational records.
 - RLS policy posture is deny-by-default with explicit policies per table and explicit role checks by site/platform scope.
@@ -90,7 +97,7 @@ Related decision: [ADR-0003](../adr/0003-tenant-role-model-and-rls-foundation.md
 
 - Platform route `/create` now provisions a new site from a template baseline:
   - pre-auth first step captures memorial-person draft details (starting with remembered name) before signup/sign-in,
-  - creates `sites` and initial `site_memberships` (`memorial_owner`),
+  - creates `sites` and initial `site_memberships` (`memorial_admin`; ADR-0019),
   - seeds starter records for timeline event types, timeline events, messages, media, and site settings.
 - Pre-auth create draft data now survives authentication and repopulates post-auth create setup inputs.
 - A request-aware site resolver now binds app behavior to tenant host context first, then query fallback (`?site=<slug>`) for local and platform-surface testing.
@@ -164,7 +171,7 @@ Related decisions: [ADR-0007](../adr/0007-theme-runtime-and-origin-story-governa
   - one-step rollback to previous assigned version.
 - Role boundaries are preserved:
   - Platform Owner/Platform Admin can manage all layout versions.
-  - Memorial Owner/Memorial Admin can opt into published versions for their site and rollback within site scope.
+  - Memorial Admin can opt into published versions for their site and rollback within site scope.
 - Origin-story donation visibility now propagates into non-intrusive support surfaces:
   - footer support prompt,
   - dedicated `/support` page.
@@ -199,7 +206,7 @@ Related decision: [ADR-0009](../adr/0009-non-stripe-moderation-and-media-reporti
 ### Platform User Management and Password Reset
 
 - Platform-scope `/platform-admin/admins` ("Manage Admins") is the canonical surface for Platform Owner / Platform Admin user administration. The legacy `/platform-admin/users` route now serves a redirect to `/platform-admin/admins`. (See [ADR-0018](../adr/0018-unified-manage-admins-screen.md).)
-  - Single screen unifies platform-role lifecycle (Add / Suspend / Reinstate / Remove platform admin) and per-memorial-site membership management (Add / Change role / Remove on any memorial site, bypassing the per-memorial Memorial Owner/Admin authorization that scopes `/admin/members`).
+  - Single screen unifies platform-role lifecycle (Add / Suspend / Reinstate / Remove platform admin) and per-memorial-site membership management (Add / Change role / Remove on any memorial site, bypassing the per-memorial Memorial Admin authorization that scopes `/admin/members`).
   - Server-component listing reads `auth.admin.listUsers` joined with `profiles`, `platform_memberships`, and `site_memberships` via the service-role client; the service-role client is never exposed to the browser. The same page also loads the active `sites` catalog (with `memorialDisplayName` resolution) so the "Manage site memberships" dialog has a picker without an extra round-trip.
   - Cross-site mutations are issued through thin Server Actions in `app/platform-admin/admins/actions.ts` that wrap the existing pure-ESM helpers in `app/platform-admin/sites/site-membership-lifecycle.mjs` (`addSiteMemberWithDeps`, `changeSiteMemberRoleWithDeps`, `removeSiteMemberWithDeps`). Those helpers already authorize Platform Owner / Platform Admin (active, not suspended) and emit activity events with `details.initiatedBy = "platform"` so platform-driven and per-memorial changes stay distinguishable in `activity_logs`.
   - Each row exposes a dropdown menu with: Edit name, Manage site memberships, Set password, Make platform admin / Suspend / Reinstate / Remove platform admin (contextually shown), Delete user.
@@ -232,14 +239,14 @@ Related decision: [ADR-0009](../adr/0009-non-stripe-moderation-and-media-reporti
   - `/platform-admin/sites` shows status pills (Active / Suspended / Pending deletion) and a row-level
     kebab menu with Suspend / Reinstate / Soft delete / Cancel deletion / Purge now (typed-slug
     confirm).
-  - `/admin/danger-zone` (Memorial Admin / Memorial Owner) provides Export all site data and
-    Memorial-Owner-only Delete this memorial with a 3-step modal (warning → attestations → typed
+  - `/admin/danger-zone` (Memorial Admin) provides Export all site data and
+    Memorial-Admin-only Delete this memorial with a 3-step modal (warning → attestations → typed
     slug) plus a grace-period countdown and Cancel deletion button.
   - The `(main)` route layout renders a polite "memorial unavailable" page when a tenant host
     resolves to a suspended site and the viewer is not a Platform Admin or member; a deleted host
     triggers `notFound()`.
 - Pure-ESM cores are split between `app/platform-admin/sites/site-lifecycle.mjs` (platform actions)
-  and `app/admin/danger-zone/site-self-service.mjs` (Memorial Owner self-service + export prep).
+  and `app/admin/danger-zone/site-self-service.mjs` (Memorial Admin self-service + export prep).
   Cascade catalog and 7-day default grace period live in `lib/site-lifecycle/cascade.mjs`.
 - Exports are served as a JSZip archive containing `manifest.json`, NDJSON files per exported table
   under `tables/`, and original media files under `media/`. The exported set is intentionally
@@ -251,13 +258,13 @@ Related decision: [ADR-0009](../adr/0009-non-stripe-moderation-and-media-reporti
   `site_data_exported`, `site_hard_purged`. `activity_logs.site_id` was relaxed to nullable so the
   `site_hard_purged` row survives the cascade and remains queryable for platform forensics.
 - Authorization matrix (server-side; UI affordances mirror these):
-  | Action | Platform Owner | Platform Admin | Memorial Owner | Memorial Admin | Contributor |
-  | ------ | :------------: | :------------: | :------------: | :------------: | :---------: |
-  | Suspend / Reinstate | yes | yes | no | no | no |
-  | Soft delete (with grace) | yes | yes | yes (own site) | no | no |
-  | Cancel deletion | yes | yes | yes (own site) | no | no |
-  | Hard purge | yes | yes | no | no | no |
-  | Export site data | yes | yes | yes (own site) | yes (own site) | no |
+  | Action | Platform Owner | Platform Admin | Memorial Admin | Contributor |
+  | ------ | :------------: | :------------: | :------------: | :---------: |
+  | Suspend / Reinstate | yes | yes | no | no |
+  | Soft delete (with grace) | yes | yes | yes (own site) | no |
+  | Cancel deletion | yes | yes | yes (own site) | no |
+  | Hard purge | yes | yes | no | no |
+  | Export site data | yes | yes | yes (own site) | no |
 - Follow-up: an automated cron / scheduled function to run `hardPurgeSiteWithDeps` when
   `scheduled_purge_at` elapses is not yet shipped. Today Platform Admins press Purge now manually.
 
@@ -278,14 +285,13 @@ Related decision: [ADR-0009](../adr/0009-non-stripe-moderation-and-media-reporti
 - The activity log emits `user_deleted` with actor, target id+email, and the captured cascade /
   preservation counts collected before the delete.
 - **Per-site membership management** lives at `/platform-admin/sites/[siteId]`. The page shows site
-  basics + memberships grouped by Owner / Admin / Contributor with inline role-change selects, a
-  remove button (with last-Owner protection), and an Add member form that creates an auth user with
-  a temp password if the email is unknown (mirroring `addPlatformAdminWithDeps`). Transfer ownership
-  is allowed only between two existing Memorial Owners — the source is demoted to `memorial_admin`,
-  preserving the invariant that every site has at least one Owner. Pure ESM core:
+  basics + memberships grouped by Memorial Admin / Contributor with inline role-change selects, a
+  remove button (with last-Admin protection), and an Add member form that creates an auth user with
+  a temp password if the email is unknown (mirroring `addPlatformAdminWithDeps`). Pure ESM core:
   `app/platform-admin/sites/site-membership-lifecycle.mjs`. Activity actions:
   `memorial_member_added`, `memorial_member_role_changed`, `memorial_member_removed`,
-  `memorial_owner_transferred`. The All-memorials kebab now exposes "Manage members" alongside the
+  `memorial_member_unmoderated_set` (ADR-0019). Transfer ownership was retired together with the
+  Memorial Owner role (ADR-0019). The All-memorials kebab now exposes "Manage members" alongside the
   Phase 12 lifecycle items.
 
 ## Update Protocol

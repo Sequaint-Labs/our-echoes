@@ -318,7 +318,7 @@ test("updateName: rejects non-platform / non-owner caller", async () => {
     { siteId: "s1", targetUserId: "u9", fullName: "New" },
   )
   assert.equal(r.ok, false)
-  assert.match(r.error, /Memorial Owner or a Platform Admin/i)
+  assert.match(r.error, /Memorial Admin or a Platform Admin/i)
 })
 
 test("updateName: 404 when target is not a member", async () => {
@@ -400,9 +400,9 @@ test("updateName: rejects names longer than 200 chars", async () => {
 })
 
 test("updateName: allows last-Owner self-rename (rename is independent of last-Owner protection)", async () => {
-  // Caller IS the last Memorial Owner; renaming themselves should be allowed.
+  // Caller IS the last Memorial Admin; renaming themselves should be allowed.
   const w = world({
-    members: [{ site_id: "s1", user_id: "u-self", role: "memorial_owner" }],
+    members: [{ site_id: "s1", user_id: "u-self", role: "memorial_admin" }],
     profiles: [{ id: "u-self", full_name: "Old Self" }],
   })
   const r = await updateSiteMemberNameWithDeps(
@@ -537,9 +537,9 @@ test("magicLink: calls generateLink with email and logs activity", async () => {
 // removeSiteMemberWithDeps – sanity that existing path is intact
 // ============================================================================
 
-test("remove: still blocks the last Memorial Owner", async () => {
+test("remove: still blocks the last Memorial Admin", async () => {
   const w = world({
-    members: [{ site_id: "s1", user_id: "u9", role: "memorial_owner" }],
+    members: [{ site_id: "s1", user_id: "u9", role: "memorial_admin" }],
   })
   const r = await removeSiteMemberWithDeps(
     {
@@ -549,5 +549,5 @@ test("remove: still blocks the last Memorial Owner", async () => {
     { siteId: "s1", targetUserId: "u9" },
   )
   assert.equal(r.ok, false)
-  assert.match(r.error, /last remaining Memorial Owner/i)
+  assert.match(r.error, /last remaining Memorial Admin/i)
 })

@@ -8,7 +8,9 @@ import {
 } from "../app/admin/members/site-user-aggregation.mjs"
 
 test("normalizeMemorialRole accepts canonical roles only", () => {
-  assert.equal(normalizeMemorialRole("memorial_owner"), "memorial_owner")
+  // Legacy memorial_owner is normalized to memorial_admin during the
+  // consolidation transition window.
+  assert.equal(normalizeMemorialRole("memorial_owner"), "memorial_admin")
   assert.equal(normalizeMemorialRole("memorial_admin"), "memorial_admin")
   assert.equal(normalizeMemorialRole("contributor"), "contributor")
   assert.equal(normalizeMemorialRole("visitor"), null)
@@ -32,6 +34,8 @@ test("collectDistinctUserIds skips empty/non-string ids", () => {
 test("buildSiteMemberRows: explicit roles outrank visitors and sort by role then name", () => {
   const rows = buildSiteMemberRows({
     memberships: [
+      // owner-1 is a legacy memorial_owner row; aggregation normalizes it to
+      // memorial_admin so the two collapse to the same rank.
       { user_id: "owner-1", role: "memorial_owner", is_family: true },
       { user_id: "admin-1", role: "memorial_admin", is_family: false },
       { user_id: "contrib-1", role: "contributor" },
@@ -49,14 +53,16 @@ test("buildSiteMemberRows: explicit roles outrank visitors and sort by role then
     currentUserId: "owner-1",
   })
 
+  // owner-1 and admin-1 share the same rank (both memorial_admin after
+  // normalization); ties break by name -> "Adam Admin" sorts before "Zoe Owner".
   assert.deepEqual(
     rows.map((r) => r.userId),
-    ["owner-1", "admin-1", "contrib-1", "visitor-1", "visitor-2"],
+    ["admin-1", "owner-1", "contrib-1", "visitor-1", "visitor-2"],
   )
 
   const owner = rows.find((r) => r.userId === "owner-1")
   assert.ok(owner)
-  assert.equal(owner.role, "memorial_owner")
+  assert.equal(owner.role, "memorial_admin")
   assert.equal(owner.isFamily, true)
   assert.equal(owner.isCurrentUser, true)
   const admin = rows.find((r) => r.userId === "admin-1")

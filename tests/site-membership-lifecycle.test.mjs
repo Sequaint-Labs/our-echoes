@@ -5,7 +5,6 @@ import {
   addSiteMemberWithDeps,
   changeSiteMemberRoleWithDeps,
   removeSiteMemberWithDeps,
-  transferSiteOwnershipWithDeps,
 } from "../app/platform-admin/sites/site-membership-lifecycle.mjs"
 
 // ---------- Auth client mock ----------
@@ -53,8 +52,8 @@ function makeAdmin(world) {
   function findMember(siteId, userId) {
     return members.find((m) => m.site_id === siteId && m.user_id === userId)
   }
-  function ownerCount(siteId) {
-    return members.filter((m) => m.site_id === siteId && m.role === "memorial_owner").length
+  function adminCount(siteId) {
+    return members.filter((m) => m.site_id === siteId && m.role === "memorial_admin").length
   }
 
   return {
@@ -188,7 +187,7 @@ function makeAdmin(world) {
 
       throw new Error(`unexpected admin table ${table}`)
     },
-    __ownerCount: ownerCount,
+    __adminCount: adminCount,
     __findMember: findMember,
   }
 }
@@ -306,25 +305,25 @@ test("addSiteMember: existing member with different role triggers role-change lo
   assert.equal(logs[0].details.newRole, "memorial_admin")
 })
 
-test("changeSiteMemberRole: blocks demoting the last Memorial Owner", async () => {
+test("changeSiteMemberRole: blocks demoting the last Memorial Admin", async () => {
   const world = siteWorld({
-    members: [{ site_id: "s1", user_id: "u9", role: "memorial_owner" }],
+    members: [{ site_id: "s1", user_id: "u9", role: "memorial_admin" }],
   })
   const r = await changeSiteMemberRoleWithDeps(
     {
       authClient: makeAuthClient(platformOwner()),
       adminClientFactory: () => makeAdmin(world),
     },
-    { siteId: "s1", targetUserId: "u9", role: "memorial_admin" },
+    { siteId: "s1", targetUserId: "u9", role: "contributor" },
   )
   assert.equal(r.ok, false)
-  assert.match(r.error, /last remaining Memorial Owner/i)
-  assert.equal(world.members[0].role, "memorial_owner")
+  assert.match(r.error, /last remaining Memorial Admin/i)
+  assert.equal(world.members[0].role, "memorial_admin")
 })
 
-test("removeSiteMember: blocks removing last Owner", async () => {
+test("removeSiteMember: blocks removing last Admin", async () => {
   const world = siteWorld({
-    members: [{ site_id: "s1", user_id: "u9", role: "memorial_owner" }],
+    members: [{ site_id: "s1", user_id: "u9", role: "memorial_admin" }],
   })
   const r = await removeSiteMemberWithDeps(
     {
@@ -334,15 +333,15 @@ test("removeSiteMember: blocks removing last Owner", async () => {
     { siteId: "s1", targetUserId: "u9" },
   )
   assert.equal(r.ok, false)
-  assert.match(r.error, /last remaining Memorial Owner/i)
+  assert.match(r.error, /last remaining Memorial Admin/i)
   assert.equal(world.members.length, 1)
 })
 
-test("removeSiteMember: removes a non-owner member and logs", async () => {
+test("removeSiteMember: removes a non-admin member and logs", async () => {
   const world = siteWorld({
     members: [
-      { site_id: "s1", user_id: "u-own", role: "memorial_owner" },
       { site_id: "s1", user_id: "u-adm", role: "memorial_admin" },
+      { site_id: "s1", user_id: "u-c", role: "contributor" },
     ],
   })
   const logs = []
@@ -352,72 +351,13 @@ test("removeSiteMember: removes a non-owner member and logs", async () => {
       adminClientFactory: () => makeAdmin(world),
       logActivity: (p) => logs.push(p),
     },
-    { siteId: "s1", targetUserId: "u-adm" },
+    { siteId: "s1", targetUserId: "u-c" },
   )
   assert.equal(r.ok, true)
   assert.equal(world.members.length, 1)
-  assert.equal(world.members[0].user_id, "u-own")
+  assert.equal(world.members[0].user_id, "u-adm")
   assert.equal(logs[0].action, "memorial_member_removed")
-  assert.equal(logs[0].details.removedRole, "memorial_admin")
-})
-
-test("transferSiteOwnership: requires destination to already be Owner", async () => {
-  const world = siteWorld({
-    members: [
-      { site_id: "s1", user_id: "u-old", role: "memorial_owner" },
-      { site_id: "s1", user_id: "u-new", role: "memorial_admin" },
-    ],
-  })
-  const r = await transferSiteOwnershipWithDeps(
-    {
-      authClient: makeAuthClient(platformOwner()),
-      adminClientFactory: () => makeAdmin(world),
-    },
-    { siteId: "s1", fromUserId: "u-old", toUserId: "u-new" },
-  )
-  assert.equal(r.ok, false)
-  assert.match(r.error, /must already be a Memorial Owner/i)
-})
-
-test("transferSiteOwnership: demotes previous owner to memorial_admin and logs", async () => {
-  const world = siteWorld({
-    members: [
-      { site_id: "s1", user_id: "u-old", role: "memorial_owner" },
-      { site_id: "s1", user_id: "u-new", role: "memorial_owner" },
-    ],
-  })
-  const logs = []
-  const r = await transferSiteOwnershipWithDeps(
-    {
-      authClient: makeAuthClient(platformOwner()),
-      adminClientFactory: () => makeAdmin(world),
-      logActivity: (p) => logs.push(p),
-    },
-    { siteId: "s1", fromUserId: "u-old", toUserId: "u-new" },
-  )
-  assert.equal(r.ok, true)
-  const oldRow = world.members.find((m) => m.user_id === "u-old")
-  const newRow = world.members.find((m) => m.user_id === "u-new")
-  assert.equal(oldRow.role, "memorial_admin")
-  assert.equal(newRow.role, "memorial_owner")
-  assert.equal(logs[0].action, "memorial_owner_transferred")
-  assert.equal(logs[0].details.fromUserId, "u-old")
-  assert.equal(logs[0].details.toUserId, "u-new")
-})
-
-test("transferSiteOwnership: rejects same source and destination", async () => {
-  const world = siteWorld({
-    members: [{ site_id: "s1", user_id: "u-x", role: "memorial_owner" }],
-  })
-  const r = await transferSiteOwnershipWithDeps(
-    {
-      authClient: makeAuthClient(platformOwner()),
-      adminClientFactory: () => makeAdmin(world),
-    },
-    { siteId: "s1", fromUserId: "u-x", toUserId: "u-x" },
-  )
-  assert.equal(r.ok, false)
-  assert.match(r.error, /same/i)
+  assert.equal(logs[0].details.removedRole, "contributor")
 })
 
 test("addSiteMember: invalid email is rejected", async () => {
@@ -443,5 +383,5 @@ test("addSiteMember: invalid role is rejected", async () => {
     { siteId: "s1", email: "a@b.com", role: "platform_owner" },
   )
   assert.equal(r.ok, false)
-  assert.match(r.error, /memorial_owner.*memorial_admin.*contributor/i)
+  assert.match(r.error, /memorial_admin.*contributor/i)
 })

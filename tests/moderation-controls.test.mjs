@@ -15,7 +15,7 @@ test("platform owner/admin are authorized for account moderation", () => {
 })
 
 test("non-platform roles are denied account moderation", () => {
-  assert.equal(hasPlatformModerationAccess(["memorial_owner"]), false)
+  assert.equal(hasPlatformModerationAccess(["memorial_admin"]), false)
   assert.equal(hasPlatformModerationAccess(["contributor"]), false)
   assert.equal(hasPlatformModerationAccess([]), false)
 })

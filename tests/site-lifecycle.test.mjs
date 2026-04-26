@@ -316,12 +316,12 @@ test("cancelSoftDeleteSite: clears deleted_at + logs", async () => {
 
 // ---------- Memorial-side self-service ----------
 
-test("requestSiteDeletion: rejects memorial_admin (not owner)", async () => {
+test("requestSiteDeletion: rejects contributor (not memorial_admin)", async () => {
   const r = await requestSiteDeletionWithDeps(
     {
       authClient: makeAuthClient({
         userId: "u1",
-        siteRolesBySite: { "site-1": ["memorial_admin"] },
+        siteRolesBySite: { "site-1": ["contributor"] },
       }),
       adminClientFactory: () => makeAdminClient({ site: baseSite }),
     },
@@ -332,7 +332,7 @@ test("requestSiteDeletion: rejects memorial_admin (not owner)", async () => {
     },
   )
   assert.equal(r.ok, false)
-  assert.match(r.error, /memorial owner/i)
+  assert.match(r.error, /memorial admin/i)
 })
 
 test("requestSiteDeletion: rejects when attestations missing", async () => {
@@ -340,7 +340,7 @@ test("requestSiteDeletion: rejects when attestations missing", async () => {
     {
       authClient: makeAuthClient({
         userId: "u1",
-        siteRolesBySite: { "site-1": ["memorial_owner"] },
+        siteRolesBySite: { "site-1": ["memorial_admin"] },
       }),
       adminClientFactory: () => makeAdminClient({ site: baseSite }),
     },
@@ -354,7 +354,7 @@ test("requestSiteDeletion: rejects when attestations missing", async () => {
   assert.match(r.error, /attestations/i)
 })
 
-test("requestSiteDeletion: memorial_owner success uses 7-day default grace", async () => {
+test("requestSiteDeletion: memorial_admin success uses 7-day default grace", async () => {
   const admin = makeAdminClient({ site: baseSite })
   const logged = []
   const before = Date.now()
@@ -362,7 +362,7 @@ test("requestSiteDeletion: memorial_owner success uses 7-day default grace", asy
     {
       authClient: makeAuthClient({
         userId: "u1",
-        siteRolesBySite: { "site-1": ["memorial_owner"] },
+        siteRolesBySite: { "site-1": ["memorial_admin"] },
       }),
       adminClientFactory: () => admin,
       logActivity: (p) => logged.push(p),
@@ -386,7 +386,7 @@ test("cancelSiteDeletion: rejects when site not currently deleted", async () => 
     {
       authClient: makeAuthClient({
         userId: "u1",
-        siteRolesBySite: { "site-1": ["memorial_owner"] },
+        siteRolesBySite: { "site-1": ["memorial_admin"] },
       }),
       adminClientFactory: () => makeAdminClient({ site: baseSite }),
     },
@@ -396,7 +396,7 @@ test("cancelSiteDeletion: rejects when site not currently deleted", async () => 
   assert.match(r.error, /not currently scheduled/i)
 })
 
-test("cancelSiteDeletion: memorial_owner clears deleted_at", async () => {
+test("cancelSiteDeletion: memorial_admin clears deleted_at", async () => {
   const deletedSite = {
     ...baseSite,
     deleted_at: "2026-01-01T00:00:00Z",
@@ -407,7 +407,7 @@ test("cancelSiteDeletion: memorial_owner clears deleted_at", async () => {
     {
       authClient: makeAuthClient({
         userId: "u1",
-        siteRolesBySite: { "site-1": ["memorial_owner"] },
+        siteRolesBySite: { "site-1": ["memorial_admin"] },
       }),
       adminClientFactory: () => admin,
     },
@@ -483,7 +483,7 @@ test("buildExportManifest produces stable shape", () => {
   const manifest = buildExportManifest({
     site: { id: "site-1", slug: "ada", name: "Ada" },
     generatedAt: new Date("2026-04-26T12:00:00Z"),
-    caller: { userId: "u1", role: "memorial_owner" },
+    caller: { userId: "u1", role: "memorial_admin" },
     tableCounts: { media: 3, messages: 5 },
     mediaCount: 3,
     totalBytes: 42,

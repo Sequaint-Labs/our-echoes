@@ -113,7 +113,13 @@ async function getSiteRoles(authClient, siteId, userId) {
     if (relationMissing(error, "site_memberships")) return []
     throw error
   }
-  return (data ?? []).map((r) => String(r.role))
+  // Normalize legacy `memorial_owner` rows to `memorial_admin` during the
+  // consolidation transition. The CHECK constraint blocks new owner rows, but
+  // older databases may still have them until the migration runs.
+  return (data ?? []).map((r) => {
+    const role = String(r.role)
+    return role === "memorial_owner" ? "memorial_admin" : role
+  })
 }
 
 function validateInput(input) {
@@ -157,9 +163,8 @@ export async function saveMemorialBasicsWithDeps(deps, input) {
   const platformRoles = await getActivePlatformRoles(authClient, user.id)
   const isPlatformAdmin = platformRoles.length > 0
   const siteRoles = isPlatformAdmin ? [] : await getSiteRoles(authClient, siteId, user.id)
-  const isMemorialOwner = siteRoles.includes("memorial_owner")
   const isMemorialAdmin = siteRoles.includes("memorial_admin")
-  const allowed = isPlatformAdmin || isMemorialOwner || isMemorialAdmin
+  const allowed = isPlatformAdmin || isMemorialAdmin
   if (!allowed) return { ok: false, error: memorialBasicsErrorMessage("forbidden") }
 
   const validation = validateInput(input)
@@ -181,7 +186,7 @@ export async function saveMemorialBasicsWithDeps(deps, input) {
 
   let slugChange = null
   if (slugRequested) {
-    if (!(isPlatformAdmin || isMemorialOwner)) {
+    if (!(isPlatformAdmin || isMemorialAdmin)) {
       return { ok: false, error: memorialBasicsErrorMessage("forbidden_slug") }
     }
     if (!SLUG_PATTERN.test(slugRequested)) {

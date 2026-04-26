@@ -181,7 +181,7 @@ test("setFamily: forbidden when caller has no managing role", async () => {
   const w = { members: [{ site_id: "s1", user_id: "u1", role: "contributor", is_family: false }] }
   const { deps } = buildDeps({ world: w, caller: "rando", platformRoles: [] })
   // Override admin client to also resolve caller's site role to "contributor"
-  // (i.e. not memorial_owner). Use a custom admin that returns contributor for
+  // (i.e. not memorial_admin). Use a custom admin that returns contributor for
   // the caller's site_memberships lookup.
   const customAdmin = makeAdmin(w)
   customAdmin.from = ((orig) => (table) => {
@@ -206,7 +206,7 @@ test("setFamily: forbidden when caller has no managing role", async () => {
     { siteId: "s1", targetUserId: "u1", isFamily: true },
   )
   assert.equal(r.ok, false)
-  assert.match(r.error, /Memorial Owner|Platform Admin/i)
+  assert.match(r.error, /Memorial Admin|Platform Admin/i)
 })
 
 test("setFamily: rejects missing siteId / targetUserId", async () => {

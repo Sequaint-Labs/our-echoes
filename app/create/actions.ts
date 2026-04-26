@@ -169,7 +169,7 @@ export async function createMemorialSiteAction(
     const { error: membershipError } = await admin.from("site_memberships").insert({
       site_id: siteId,
       user_id: user.id,
-      role: "memorial_owner",
+      role: "memorial_admin",
       granted_by: user.id,
     })
 

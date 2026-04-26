@@ -188,7 +188,6 @@ const initialSiteAdminsState: SiteAdminsState = {
 }
 
 const ROLE_OPTIONS: { value: MemorialRole; label: string }[] = [
-  { value: "memorial_owner", label: "Memorial Owner" },
   { value: "memorial_admin", label: "Memorial Admin" },
   { value: "contributor", label: "Contributor" },
 ]

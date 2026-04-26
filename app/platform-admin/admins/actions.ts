@@ -29,9 +29,9 @@ export type SiteMembershipResult =
       ok: true
       siteId?: string
       targetUserId?: string
-      role?: "memorial_owner" | "memorial_admin" | "contributor"
-      previousRole?: "memorial_owner" | "memorial_admin" | "contributor" | null
-      removedRole?: "memorial_owner" | "memorial_admin" | "contributor" | null
+      role?: "memorial_admin" | "contributor"
+      previousRole?: "memorial_admin" | "contributor" | null
+      removedRole?: "memorial_admin" | "contributor" | null
       alreadyMember?: boolean
       createdTempPassword?: string | null
     }
@@ -55,7 +55,7 @@ export async function addUserToSiteAsPlatformAdmin(input: {
   siteId: string
   targetUserId?: string
   email?: string
-  role: "memorial_owner" | "memorial_admin" | "contributor"
+  role: "memorial_admin" | "contributor"
 }): Promise<SiteMembershipResult> {
   const supabase = await createClient()
   const result = (await addSiteMemberWithDeps(
@@ -69,7 +69,7 @@ export async function addUserToSiteAsPlatformAdmin(input: {
 export async function changeUserSiteRoleAsPlatformAdmin(input: {
   siteId: string
   targetUserId: string
-  role: "memorial_owner" | "memorial_admin" | "contributor"
+  role: "memorial_admin" | "contributor"
 }): Promise<SiteMembershipResult> {
   const supabase = await createClient()
   const result = (await changeSiteMemberRoleWithDeps(

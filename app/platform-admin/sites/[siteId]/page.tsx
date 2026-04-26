@@ -85,9 +85,8 @@ export default async function PlatformSiteDetailPage({
 
   members.sort((a, b) => {
     const order: Record<string, number> = {
-      memorial_owner: 0,
-      memorial_admin: 1,
-      contributor: 2,
+      memorial_admin: 0,
+      contributor: 1,
     }
     const ra = order[a.role] ?? 9
     const rb = order[b.role] ?? 9
