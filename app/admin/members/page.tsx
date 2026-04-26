@@ -48,12 +48,12 @@ export default async function MembersPage() {
     .eq("user_id", user.id)
     .maybeSingle()
   const callerRole = normalizeMemorialRole(callerMembership.data?.role) as SiteMemberRole | null
-  const isOwnerOnSite = callerRole === "memorial_owner"
+  const isAdminOnSite = callerRole === "memorial_admin"
   const isPlatformManager = await hasPlatformManagementRole(supabase, user.id)
-  const canManage = isOwnerOnSite || isPlatformManager
+  const canManage = isAdminOnSite || isPlatformManager
 
-  // Need at least admin role to view at all (memorial admins see, owners manage).
-  if (!isPlatformManager && callerRole !== "memorial_owner" && callerRole !== "memorial_admin") {
+  // Need at least admin role to view at all.
+  if (!isPlatformManager && callerRole !== "memorial_admin") {
     redirect("/admin")
   }
 
@@ -63,7 +63,7 @@ export default async function MembersPage() {
   const [membershipsRes, mediaRes, messagesRes, commentsRes] = await Promise.all([
     admin
       .from("site_memberships")
-      .select("user_id, role, is_family, suspended_at")
+      .select("user_id, role, is_family, is_unmoderated, suspended_at")
       .eq("site_id", site.id),
     admin.from("media").select("user_id").eq("site_id", site.id),
     admin.from("messages").select("user_id").eq("site_id", site.id),
@@ -74,6 +74,7 @@ export default async function MembersPage() {
     user_id: string
     role: string
     is_family: boolean | null
+    is_unmoderated: boolean | null
     suspended_at: string | null
   }>
   type MaybeUserIdRow = { user_id: string | null }

@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import {
   Ban,
+  CheckCircle2,
   Copy,
   Eye,
   Heart,
@@ -81,6 +82,7 @@ import {
   resetSiteMemberPassword,
   sendSiteMemberMagicLink,
   setSiteMemberFamily,
+  setSiteMemberUnmoderated,
   suspendSiteMember,
   updateSiteMemberName,
   type SiteMemberRole,
@@ -99,6 +101,7 @@ export type MemberRow = {
   email: string | null
   role: SiteMemberRole | null
   isFamily: boolean
+  isUnmoderated: boolean
   suspendedAt: string | null
   counts: MemberContentCounts
   joinedAt: string | null
@@ -114,7 +117,6 @@ export type MembersClientProps = {
 }
 
 const ROLE_LABEL: Record<SiteMemberRole, string> = {
-  memorial_owner: "Memorial Owner",
   memorial_admin: "Memorial Admin",
   contributor: "Contributor",
 }
@@ -156,10 +158,8 @@ export function MembersClient({
   const [deleteTarget, setDeleteTarget] = useState<MemberRow | null>(null)
   const [deleteConfirmEmail, setDeleteConfirmEmail] = useState("")
 
-  const ownerCount = members.filter((m) => m.role === "memorial_owner").length
   const adminCount = members.filter((m) => m.role === "memorial_admin").length
   const contributorCount = members.filter((m) => m.role === "contributor").length
-  const visitorCount = members.filter((m) => m.role === null).length
   const totalUsers = members.length
 
   const filtered = useMemo(() => {
@@ -315,6 +315,27 @@ export function MembersClient({
     })
   }
 
+  const toggleUnmoderated = (member: MemberRow) => {
+    const next = !member.isUnmoderated
+    startTransition(async () => {
+      const result = await setSiteMemberUnmoderated(siteId, member.userId, next)
+      if (!result.ok) {
+        toast.error(result.error)
+        return
+      }
+      if (next) {
+        toast.success(
+          result.createdMembership
+            ? "Marked as unmoderated. They were also added as a Contributor so the flag could be saved. Their submissions will skip the moderation queue."
+            : "Marked as unmoderated. Their submissions will skip the moderation queue.",
+        )
+      } else {
+        toast.success("Removed unmoderated status. Future submissions will be reviewed.")
+      }
+      router.refresh()
+    })
+  }
+
   const toggleSuspend = (member: MemberRow) => {
     const wasSuspended = member.suspendedAt !== null
     startTransition(async () => {
@@ -390,17 +411,9 @@ export function MembersClient({
   }
 
   const renderRoleBadge = (role: SiteMemberRole | null) => {
-    if (role === "memorial_owner") {
-      return (
-        <Badge variant="default" className="bg-primary">
-          <Shield className="h-3 w-3 mr-1" />
-          Memorial Owner
-        </Badge>
-      )
-    }
     if (role === "memorial_admin") {
       return (
-        <Badge variant="default" className="bg-primary/80">
+        <Badge variant="default" className="bg-primary">
           <Shield className="h-3 w-3 mr-1" />
           Memorial Admin
         </Badge>
@@ -441,17 +454,7 @@ export function MembersClient({
         ) : null}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Memorial Owners</CardTitle>
-            <Shield className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{ownerCount}</div>
-            <p className="text-xs text-muted-foreground">Full control of this memorial</p>
-          </CardContent>
-        </Card>
+      <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Memorial Admins</CardTitle>
@@ -459,7 +462,7 @@ export function MembersClient({
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{adminCount}</div>
-            <p className="text-xs text-muted-foreground">Delegated administrators</p>
+            <p className="text-xs text-muted-foreground">Full control of this memorial</p>
           </CardContent>
         </Card>
         <Card>
@@ -480,7 +483,7 @@ export function MembersClient({
           <CardContent>
             <div className="text-2xl font-bold">{totalUsers}</div>
             <p className="text-xs text-muted-foreground">
-              {visitorCount} visitor{visitorCount === 1 ? "" : "s"} without a role
+              Includes admins, contributors, and visitors
             </p>
           </CardContent>
         </Card>
@@ -552,6 +555,12 @@ export function MembersClient({
                                 Family
                               </Badge>
                             ) : null}
+                            {m.isUnmoderated ? (
+                              <Badge variant="outline" className="border-emerald-500/50 text-emerald-700 dark:text-emerald-400">
+                                <CheckCircle2 className="h-3 w-3 mr-1" />
+                                Unmoderated
+                              </Badge>
+                            ) : null}
                             {m.suspendedAt !== null ? (
                               <Badge
                                 variant="outline"
@@ -611,18 +620,6 @@ export function MembersClient({
                                         Make Memorial Admin
                                       </DropdownMenuItem>
                                     ) : null}
-                                    {m.role !== "memorial_owner" ? (
-                                      <DropdownMenuItem
-                                        disabled={isPending}
-                                        onSelect={(e) => {
-                                          e.preventDefault()
-                                          changeRole(m, "memorial_owner", "Promoted to Memorial Owner.")
-                                        }}
-                                      >
-                                        <Shield className="h-4 w-4 mr-2" />
-                                        Make Memorial Owner
-                                      </DropdownMenuItem>
-                                    ) : null}
                                     <DropdownMenuSeparator />
                                   </>
                                 ) : null}
@@ -642,6 +639,25 @@ export function MembersClient({
                                     <>
                                       <Heart className="h-4 w-4 mr-2" />
                                       Mark as family
+                                    </>
+                                  )}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  disabled={isPending}
+                                  onSelect={(e) => {
+                                    e.preventDefault()
+                                    toggleUnmoderated(m)
+                                  }}
+                                >
+                                  {m.isUnmoderated ? (
+                                    <>
+                                      <X className="h-4 w-4 mr-2" />
+                                      Unmark unmoderated
+                                    </>
+                                  ) : (
+                                    <>
+                                      <CheckCircle2 className="h-4 w-4 mr-2" />
+                                      Mark as unmoderated
                                     </>
                                   )}
                                 </DropdownMenuItem>
@@ -795,7 +811,6 @@ export function MembersClient({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="memorial_owner">Memorial Owner</SelectItem>
                   <SelectItem value="memorial_admin">Memorial Admin</SelectItem>
                   <SelectItem value="contributor">Contributor</SelectItem>
                 </SelectContent>

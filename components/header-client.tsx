@@ -9,6 +9,7 @@ import { FeedbackDialog } from "@/components/feedback/feedback-dialog"
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { createClient } from "@/lib/supabase/client"
 import { GoldFlourish } from "@/components/gold-flourish"
+import { EchoesMark } from "@/components/branding/echoes-mark"
 import { toggleEmailNotifications } from "@/app/actions/settings"
 import { toast } from "sonner"
 
@@ -158,22 +159,21 @@ export function HeaderClient({
     </>
   )
 
-  const isHomePage = pathname === "/"
-
   return (
     <header className="sticky top-0 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 relative">
       <div className="container mx-auto px-4">
         <div className="relative flex h-16 w-full items-center justify-between">
-          {/* Site title - shown on all pages except tenant memorial home */}
-          {isHomePage && hasSiteContext ? (
-            <div />
-          ) : (
-            <Link href={withSiteQuery("/")} className="text-lg font-semibold text-primary hover:text-primary/80 transition-colors">
+          <Link
+            href={withSiteQuery("/")}
+            className="inline-flex items-center gap-2 text-lg font-semibold text-primary hover:text-primary/80 transition-colors"
+          >
+            <EchoesMark size={22} plain className="shrink-0 text-primary/80" />
+            <span>
               {hasSiteContext
                 ? brandLabel
                 : (siteName?.trim() || "OurEchoes.org")}
-            </Link>
-          )}
+            </span>
+          </Link>
           {userData && userData.pendingContributionsCount > 0 && (
             <div className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 px-4">
               <Link

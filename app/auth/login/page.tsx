@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { FieldGroup, Field, FieldLabel, FieldError } from "@/components/ui/field"
 import { GoldFlourish, LeafDivider } from "@/components/gold-flourish"
+import { EchoesMark } from "@/components/branding/echoes-mark"
 import { Spinner } from "@/components/ui/spinner"
 import { Mail, CheckCircle, ArrowLeft, KeyRound, Eye, EyeOff } from "lucide-react"
 import { checkEmailRegistered, signUpNewVisitorInstant } from "@/app/auth/actions"
@@ -556,7 +557,7 @@ function LoginForm() {
     <Card className="border-gold/20 shadow-lg">
       <CardHeader className="text-center">
         <div className="mx-auto mb-3 w-14 h-14 rounded-full bg-muted flex items-center justify-center">
-          <Mail className="w-7 h-7 text-muted-foreground" />
+          <EchoesMark size={32} plain className="text-primary/80" />
         </div>
         <CardTitle className="text-2xl text-primary">Sign in</CardTitle>
         <CardDescription>

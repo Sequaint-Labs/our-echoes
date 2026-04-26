@@ -1,6 +1,7 @@
 import { CookiePreferencesLink } from "@/components/analytics/cookie-preferences-link"
 import { DignitySupportPrompt } from "@/components/support/dignity-support-prompt"
 import { GoldFlourish } from "@/components/gold-flourish"
+import { EchoesMark } from "@/components/branding/echoes-mark"
 import { getOriginStorySettings } from "@/lib/platform-settings/origin-story"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
 import Link from "next/link"
@@ -18,6 +19,7 @@ export async function Footer() {
             <DignitySupportPrompt content={originStory} siteSlug={siteContext.site?.slug ?? null} />
           </div>
           <div className="flex flex-col items-center text-center gap-4">
+            <EchoesMark size={26} plain className="text-primary/40" />
             <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-muted-foreground">
               <Link href="/acceptable-use" className="hover:text-primary">
                 Acceptable Use

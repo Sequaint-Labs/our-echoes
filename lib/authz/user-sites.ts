@@ -21,7 +21,7 @@ export type AccessibleSitesResult = {
   memorialMemberships: UserSiteMembership[]
 }
 
-const MANAGE_ROLES: MemorialRole[] = ["memorial_owner", "memorial_admin"]
+const MANAGE_ROLES: MemorialRole[] = ["memorial_admin"]
 
 function relationMissing(error: unknown, name: string): boolean {
   if (!error || typeof error !== "object") return false
@@ -36,7 +36,8 @@ function relationMissing(error: unknown, name: string): boolean {
 }
 
 function normalizeMemorialRole(value: string): MemorialRole | null {
-  if (value === "memorial_owner" || value === "memorial_admin" || value === "contributor") {
+  if (value === "memorial_owner") return "memorial_admin"
+  if (value === "memorial_admin" || value === "contributor") {
     return value
   }
   return null
@@ -95,7 +96,7 @@ export async function getAccessibleSitesForUser(
 
 /**
  * Returns the memorial sites where the user can manage content
- * (memorial_owner or memorial_admin).
+ * (memorial_admin).
  */
 export function filterManageableMemorialSites(
   memberships: readonly UserSiteMembership[],

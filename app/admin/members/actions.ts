@@ -12,11 +12,12 @@ import {
   resetSiteMemberPasswordWithDeps,
   sendSiteMemberMagicLinkWithDeps,
   setSiteMemberFamilyWithDeps,
+  setSiteMemberUnmoderatedWithDeps,
   suspendSiteMemberWithDeps,
   updateSiteMemberNameWithDeps,
 } from "./site-member-lifecycle.mjs"
 
-export type SiteMemberRole = "memorial_owner" | "memorial_admin" | "contributor"
+export type SiteMemberRole = "memorial_admin" | "contributor"
 
 export type SiteMemberResult =
   | { ok: true; targetUserId: string; role?: SiteMemberRole; createdTempPassword?: string | null }
@@ -141,6 +142,30 @@ export async function setSiteMemberFamily(
     { authClient: supabase, ...buildDeps() },
     { siteId, targetUserId, isFamily },
   )) as SetFamilyResult
+  if (result.ok) revalidatePath("/admin/members")
+  return result
+}
+
+export type SetUnmoderatedResult =
+  | {
+      ok: true
+      targetUserId: string
+      isUnmoderated: boolean
+      role: SiteMemberRole | null
+      createdMembership: boolean
+    }
+  | { ok: false; error: string }
+
+export async function setSiteMemberUnmoderated(
+  siteId: string,
+  targetUserId: string,
+  isUnmoderated: boolean,
+): Promise<SetUnmoderatedResult> {
+  const supabase = await createClient()
+  const result = (await setSiteMemberUnmoderatedWithDeps(
+    { authClient: supabase, ...buildDeps() },
+    { siteId, targetUserId, isUnmoderated },
+  )) as SetUnmoderatedResult
   if (result.ok) revalidatePath("/admin/members")
   return result
 }

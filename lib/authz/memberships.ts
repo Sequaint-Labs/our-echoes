@@ -21,7 +21,13 @@ function normalizePlatformRole(value: string): PlatformRole | null {
 }
 
 function normalizeMemorialRole(value: string): MemorialRole | null {
-  if (value === "memorial_owner" || value === "memorial_admin" || value === "contributor") {
+  // Tolerate the legacy `memorial_owner` literal for the brief window where a
+  // freshly-deployed build can run against a not-yet-migrated database. Once
+  // 20260427100000_collapse_memorial_owner_and_add_unmoderated.sql lands no
+  // such rows exist, but normalising defensively keeps tests + dev mirrors
+  // working.
+  if (value === "memorial_owner") return "memorial_admin"
+  if (value === "memorial_admin" || value === "contributor") {
     return value
   }
   return null

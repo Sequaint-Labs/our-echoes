@@ -35,9 +35,8 @@ export default async function DangerZonePage({ searchParams }: Props) {
     getSiteRolesForUser(supabase, user.id, site.id),
   ])
   const isPlatformAdmin = platformRoles.length > 0
-  const isOwner = memorialRoles.includes("memorial_owner")
   const isAdmin = memorialRoles.includes("memorial_admin")
-  if (!isPlatformAdmin && !isOwner && !isAdmin) {
+  if (!isPlatformAdmin && !isAdmin) {
     redirect("/admin")
   }
 
@@ -99,7 +98,7 @@ export default async function DangerZonePage({ searchParams }: Props) {
           deletedAt: site.deleted_at,
           scheduledPurgeAt: site.scheduled_purge_at,
         }}
-        canDelete={isOwner || isPlatformAdmin}
+        canDelete={isAdmin || isPlatformAdmin}
         counts={{ media, messages, members }}
       />
     </div>

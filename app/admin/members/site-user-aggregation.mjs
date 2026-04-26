@@ -1,22 +1,27 @@
 // Pure-ESM aggregation for the per-site members admin screen.
 //
 // Combines explicit `site_memberships` rows with anyone who has authored
-// `media`, `messages`, or `comments` for the active site so Memorial Owners
+// `media`, `messages`, or `comments` for the active site so Memorial Admins
 // can manage every user that has engaged with their memorial -- not just the
 // users with a role row.
 //
 // All inputs are raw arrays; the function performs no I/O. Callers are
 // expected to have already filtered each array by `site_id`.
 
-const VALID_ROLES = new Set(["memorial_owner", "memorial_admin", "contributor"])
+const VALID_ROLES = new Set(["memorial_admin", "contributor"])
 
 const ROLE_RANK = {
-  memorial_owner: 0,
-  memorial_admin: 1,
-  contributor: 2,
+  memorial_admin: 0,
+  contributor: 1,
 }
 
 export function normalizeMemorialRole(value) {
+  // Tolerate the legacy `memorial_owner` literal: the
+  // 20260427100000_collapse_memorial_owner_and_add_unmoderated migration
+  // rewrites all stored rows to `memorial_admin`, but a freshly-deployed
+  // build can run briefly against a not-yet-migrated database. Treat any
+  // such row as a Memorial Admin so the UI doesn't drop them.
+  if (value === "memorial_owner") return "memorial_admin"
   return VALID_ROLES.has(value) ? value : null
 }
 
@@ -29,13 +34,12 @@ function nameOrEmail(profile) {
  * Build the sorted MemberRow list for the members admin screen.
  *
  * @param {object} input
- * @param {Array<{user_id: string|null, role: string, is_family?: boolean|null}>} input.memberships - rows from site_memberships for the active site
- * @param {Array<{user_id: string|null}>} input.media   - media rows for the active site
- * @param {Array<{user_id: string|null}>} input.messages - messages rows for the active site
- * @param {Array<{user_id: string|null}>} input.comments - comments rows for the active site
+ * @param {Array<{user_id: string|null, role: string, is_family?: boolean|null, is_unmoderated?: boolean|null, suspended_at?: string|null}>} input.memberships
+ * @param {Array<{user_id: string|null}>} input.media
+ * @param {Array<{user_id: string|null}>} input.messages
+ * @param {Array<{user_id: string|null}>} input.comments
  * @param {Array<{id: string, full_name: string|null, email: string|null, created_at?: string|null}>} input.profiles
  * @param {string|null} input.currentUserId
- * @returns {Array<{userId: string, fullName: string|null, email: string|null, role: ("memorial_owner"|"memorial_admin"|"contributor"|null), isFamily: boolean, counts: {media: number, messages: number, comments: number}, joinedAt: string|null, isCurrentUser: boolean}>}
  */
 export function buildSiteMemberRows({
   memberships = [],
@@ -47,6 +51,7 @@ export function buildSiteMemberRows({
 } = {}) {
   const roleByUser = new Map()
   const familyByUser = new Map()
+  const unmoderatedByUser = new Map()
   const suspendedAtByUser = new Map()
   for (const m of memberships) {
     if (!m || typeof m.user_id !== "string") continue
@@ -54,6 +59,7 @@ export function buildSiteMemberRows({
     if (!role) continue
     roleByUser.set(m.user_id, role)
     familyByUser.set(m.user_id, m.is_family === true)
+    unmoderatedByUser.set(m.user_id, m.is_unmoderated === true)
     suspendedAtByUser.set(m.user_id, typeof m.suspended_at === "string" ? m.suspended_at : null)
   }
 
@@ -91,6 +97,7 @@ export function buildSiteMemberRows({
       email: profile?.email ?? null,
       role,
       isFamily: familyByUser.get(userId) === true,
+      isUnmoderated: unmoderatedByUser.get(userId) === true,
       suspendedAt: suspendedAtByUser.get(userId) ?? null,
       counts: { ...c },
       joinedAt: profile?.created_at ?? null,

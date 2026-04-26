@@ -163,7 +163,6 @@ export default async function AdminLayout({
     ? memorialMemberships.find((m) => m.slug === tenantHostSlug)
     : undefined
   const memorialRoleRank: Record<MemorialRole, number> = {
-    memorial_owner: 3,
     memorial_admin: 2,
     contributor: 1,
   }

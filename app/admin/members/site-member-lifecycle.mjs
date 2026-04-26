@@ -3,34 +3,35 @@
 // it without next/headers.
 //
 // Authorization rules (enforced server-side; UI affordances mirror these):
-// - Caller must be Memorial Owner of the target site, OR a Platform
+// - Caller must be Memorial Admin of the target site, OR a Platform
 //   Owner/Admin (active, not suspended).
 // - For add / role-change / remove: caller cannot modify their own membership
-//   on this site, and cannot remove or demote the last remaining Memorial Owner.
+//   on this site, and cannot remove or demote the last remaining Memorial Admin.
 // - For rename / reset-password / magic-link: self-targeting is allowed
 //   (an admin can fix their own profile name or send themselves a magic link).
-// - Memorial Owners can assign owner/admin/contributor roles.
-// - Platform managers acting on a site behave like an owner here.
+// - Memorial Admins can assign admin/contributor roles. Memorial Owner is no
+//   longer a role — see ADR-0006 (collapse memorial_owner into memorial_admin).
+// - Platform managers acting on a site behave like an admin here.
 //
 // `unique (site_id, user_id)` constraint means each user has exactly one
 // role per site; we update in place rather than insert duplicates.
 
 import { randomBytes } from "node:crypto"
 
-const VALID_ROLES = new Set(["memorial_owner", "memorial_admin", "contributor"])
+const VALID_ROLES = new Set(["memorial_admin", "contributor"])
 
 const ERROR_MESSAGES = {
   not_authenticated: "You must be signed in.",
-  forbidden: "Only the Memorial Owner or a Platform Admin can manage memorial members.",
+  forbidden: "Only a Memorial Admin or a Platform Admin can manage memorial members.",
   invalid_target: "A target user id is required.",
   invalid_email: "A valid email is required.",
-  invalid_role: "Role must be memorial_owner, memorial_admin, or contributor.",
+  invalid_role: "Role must be memorial_admin or contributor.",
   invalid_site: "A target site id is required.",
   invalid_name: "Name must be 200 characters or fewer.",
   self_target: "You cannot modify your own membership on this site.",
   not_a_member: "That user is not a member of this site.",
   already_member: "That user is already a member of this site with that role.",
-  last_owner: "Cannot remove or demote the last remaining Memorial Owner.",
+  last_admin: "Cannot remove or demote the last remaining Memorial Admin.",
   service_unavailable: "Server is missing Supabase service role credentials.",
   supabase_error: "Failed to update memorial membership.",
   no_email: "Could not find an email for that user.",
@@ -120,12 +121,12 @@ async function getCallerSiteRole(adminClient, siteId, userId) {
   return data?.role ? normalizeRole(String(data.role)) : null
 }
 
-async function countActiveOwners(adminClient, siteId) {
+async function countActiveAdmins(adminClient, siteId) {
   const { count, error } = await adminClient
     .from("site_memberships")
     .select("user_id", { count: "exact", head: true })
     .eq("site_id", siteId)
-    .eq("role", "memorial_owner")
+    .eq("role", "memorial_admin")
   if (error) {
     if (relationMissing(error, "site_memberships")) return 0
     throw error
@@ -146,8 +147,8 @@ async function authorizeCaller({ authClient, adminClient, siteId }) {
   if (!isPlatformManager) {
     siteRole = await getCallerSiteRole(adminClient, siteId, user.id)
   }
-  const isOwner = isPlatformManager || siteRole === "memorial_owner"
-  if (!isOwner) {
+  const isAdmin = isPlatformManager || siteRole === "memorial_admin"
+  if (!isAdmin) {
     return { ok: false, error: memberLifecycleErrorMessage("forbidden") }
   }
   return { ok: true, callerId: user.id, isPlatformManager, siteRole }
@@ -285,11 +286,12 @@ export async function addOrUpdateSiteMemberWithDeps(deps, input) {
     return { ok: false, error: memberLifecycleErrorMessage("already_member") }
   }
 
-  // Demoting last owner is blocked.
-  if (existingRow && existingRow.role === "memorial_owner" && role !== "memorial_owner") {
-    const ownerCount = await countActiveOwners(admin, siteId)
-    if (ownerCount <= 1) {
-      return { ok: false, error: memberLifecycleErrorMessage("last_owner") }
+  // Demoting last admin is blocked: every memorial must keep at least one
+  // Memorial Admin so it doesn't get orphaned.
+  if (existingRow && existingRow.role === "memorial_admin" && role !== "memorial_admin") {
+    const adminCount = await countActiveAdmins(admin, siteId)
+    if (adminCount <= 1) {
+      return { ok: false, error: memberLifecycleErrorMessage("last_admin") }
     }
   }
 
@@ -358,10 +360,10 @@ export async function removeSiteMemberWithDeps(deps, input) {
     .maybeSingle()
   if (!target.data) return { ok: false, error: memberLifecycleErrorMessage("not_a_member") }
 
-  if (target.data.role === "memorial_owner") {
-    const ownerCount = await countActiveOwners(admin, siteId)
-    if (ownerCount <= 1) {
-      return { ok: false, error: memberLifecycleErrorMessage("last_owner") }
+  if (target.data.role === "memorial_admin") {
+    const adminCount = await countActiveAdmins(admin, siteId)
+    if (adminCount <= 1) {
+      return { ok: false, error: memberLifecycleErrorMessage("last_admin") }
     }
   }
 
@@ -685,6 +687,103 @@ export async function setSiteMemberFamilyWithDeps(deps, input) {
 
   const role = createdMembership ? "contributor" : normalizeRole(String(existing?.role ?? "")) ?? null
   return { ok: true, targetUserId, isFamily, role, createdMembership }
+}
+
+// Per-memorial "unmoderated" flag. Independent of role and family: any user
+// can be flagged unmoderated on a site so their submitted media / messages /
+// comments auto-publish (status='approved') instead of going to the
+// moderation queue. Mirrors the family-flag pattern: Visitors (no membership
+// row) are auto-promoted to a contributor membership so the flag has
+// somewhere to live; unmarking on a Visitor is a no-op.
+export async function setSiteMemberUnmoderatedWithDeps(deps, input) {
+  const { authClient, adminClientFactory } = deps
+  const siteId = typeof input.siteId === "string" ? input.siteId.trim() : ""
+  const targetUserId = typeof input.targetUserId === "string" ? input.targetUserId.trim() : ""
+  const isUnmoderated = input.isUnmoderated === true
+  if (!siteId) return { ok: false, error: memberLifecycleErrorMessage("invalid_site") }
+  if (!targetUserId) return { ok: false, error: memberLifecycleErrorMessage("invalid_target") }
+
+  let admin
+  try {
+    admin = adminClientFactory()
+  } catch {
+    return { ok: false, error: memberLifecycleErrorMessage("service_unavailable") }
+  }
+
+  const auth = await authorizeCaller({ authClient, adminClient: admin, siteId })
+  if (!auth.ok) return auth
+
+  const existing = await assertTargetIsMember(admin, siteId, targetUserId)
+
+  let createdMembership = false
+  if (!existing) {
+    if (!isUnmoderated) {
+      return {
+        ok: true,
+        targetUserId,
+        isUnmoderated: false,
+        role: null,
+        createdMembership: false,
+      }
+    }
+    const insertRes = await admin
+      .from("site_memberships")
+      .insert({
+        site_id: siteId,
+        user_id: targetUserId,
+        role: "contributor",
+        is_unmoderated: true,
+        granted_by: auth.callerId,
+      })
+    if (insertRes.error) {
+      return { ok: false, error: memberLifecycleErrorMessage("supabase_error", insertRes.error.message) }
+    }
+    createdMembership = true
+
+    await tryLog(deps, {
+      userId: auth.callerId,
+      action: "memorial_member_added",
+      targetType: "profile",
+      targetId: targetUserId,
+      siteId,
+      details: {
+        actorUserId: auth.callerId,
+        targetUserId,
+        siteId,
+        role: "contributor",
+        reason: "auto_promote_for_unmoderated_flag",
+      },
+    })
+  } else {
+    const updateRes = await admin
+      .from("site_memberships")
+      .update({ is_unmoderated: isUnmoderated })
+      .eq("site_id", siteId)
+      .eq("user_id", targetUserId)
+    if (updateRes.error) {
+      return { ok: false, error: memberLifecycleErrorMessage("supabase_error", updateRes.error.message) }
+    }
+  }
+
+  await tryLog(deps, {
+    userId: auth.callerId,
+    action: "memorial_member_unmoderated_set",
+    targetType: "profile",
+    targetId: targetUserId,
+    siteId,
+    details: {
+      actorUserId: auth.callerId,
+      targetUserId,
+      siteId,
+      isUnmoderated,
+      createdMembership,
+    },
+  })
+
+  const role = createdMembership
+    ? "contributor"
+    : normalizeRole(String(existing?.role ?? "")) ?? null
+  return { ok: true, targetUserId, isUnmoderated, role, createdMembership }
 }
 
 // Per-memorial suspend / reinstate. Suspending a member sets
