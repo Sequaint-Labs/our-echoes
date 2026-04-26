@@ -38,6 +38,17 @@ export async function Footer() {
             <p className="text-xs font-semibold text-muted-foreground/80">
               Abuse is not tolerated and may result in immediate account suspension.
             </p>
+            <p className="text-xs text-muted-foreground/70">
+              Made by{" "}
+              <a
+                href="https://www.sequaint.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-muted-foreground hover:text-primary"
+              >
+                Sequaint Labs
+              </a>
+            </p>
           </div>
         </div>
       </div>
