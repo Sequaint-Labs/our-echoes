@@ -100,6 +100,8 @@ export type ActivityAction =
   | "memorial_member_password_reset"
   | "memorial_member_magic_link_sent"
   | "memorial_member_family_set"
+  | "memorial_member_suspended"
+  | "memorial_member_reinstated"
   | "memorial_owner_transferred"
   | "memorial_basics_updated"
   | "memorial_slug_changed"

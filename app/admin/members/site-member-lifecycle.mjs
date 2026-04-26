@@ -34,6 +34,9 @@ const ERROR_MESSAGES = {
   service_unavailable: "Server is missing Supabase service role credentials.",
   supabase_error: "Failed to update memorial membership.",
   no_email: "Could not find an email for that user.",
+  already_suspended: "That user is already suspended on this site.",
+  already_active: "That user is not currently suspended on this site.",
+  cannot_suspend_self: "You cannot suspend your own membership on this site.",
 }
 
 export function memberLifecycleErrorMessage(code, detail) {
@@ -682,4 +685,138 @@ export async function setSiteMemberFamilyWithDeps(deps, input) {
 
   const role = createdMembership ? "contributor" : normalizeRole(String(existing?.role ?? "")) ?? null
   return { ok: true, targetUserId, isFamily, role, createdMembership }
+}
+
+// Per-memorial suspend / reinstate. Suspending a member sets
+// `suspended_at = now()` so RLS denies their inserts on this site
+// (media/messages/comments). Visitors (no membership row) are auto-promoted
+// to a `contributor` membership row first so the suspension has somewhere to
+// live -- mirrors the family-flag promotion pattern. Reinstating clears the
+// timestamp.
+export async function suspendSiteMemberWithDeps(deps, input) {
+  return setSiteMemberSuspensionInternal(deps, input, /*suspend*/ true)
+}
+
+export async function reinstateSiteMemberWithDeps(deps, input) {
+  return setSiteMemberSuspensionInternal(deps, input, /*suspend*/ false)
+}
+
+async function setSiteMemberSuspensionInternal(deps, input, suspend) {
+  const { authClient, adminClientFactory } = deps
+  const siteId = typeof input.siteId === "string" ? input.siteId.trim() : ""
+  const targetUserId = typeof input.targetUserId === "string" ? input.targetUserId.trim() : ""
+  if (!siteId) return { ok: false, error: memberLifecycleErrorMessage("invalid_site") }
+  if (!targetUserId) return { ok: false, error: memberLifecycleErrorMessage("invalid_target") }
+
+  let admin
+  try {
+    admin = adminClientFactory()
+  } catch {
+    return { ok: false, error: memberLifecycleErrorMessage("service_unavailable") }
+  }
+
+  const auth = await authorizeCaller({ authClient, adminClient: admin, siteId })
+  if (!auth.ok) return auth
+
+  if (auth.callerId === targetUserId) {
+    return { ok: false, error: memberLifecycleErrorMessage("cannot_suspend_self") }
+  }
+
+  const existing = await assertTargetIsMember(admin, siteId, targetUserId)
+
+  let createdMembership = false
+  let previousRole = existing ? normalizeRole(String(existing.role)) : null
+
+  if (!suspend) {
+    if (!existing) {
+      // Visitor + reinstate: nothing to clear.
+      return { ok: false, error: memberLifecycleErrorMessage("already_active") }
+    }
+    const { data: row, error: selErr } = await admin
+      .from("site_memberships")
+      .select("suspended_at, role")
+      .eq("site_id", siteId)
+      .eq("user_id", targetUserId)
+      .maybeSingle()
+    if (selErr) {
+      return { ok: false, error: memberLifecycleErrorMessage("supabase_error", selErr.message) }
+    }
+    if (!row || !row.suspended_at) {
+      return { ok: false, error: memberLifecycleErrorMessage("already_active") }
+    }
+    const { error: updateErr } = await admin
+      .from("site_memberships")
+      .update({ suspended_at: null })
+      .eq("site_id", siteId)
+      .eq("user_id", targetUserId)
+    if (updateErr) {
+      return { ok: false, error: memberLifecycleErrorMessage("supabase_error", updateErr.message) }
+    }
+    previousRole = normalizeRole(String(row.role)) ?? previousRole
+  } else {
+    // Suspending.
+    if (!existing) {
+      // Visitor: auto-create a contributor membership marked suspended so the
+      // suspension is enforceable if they later author content.
+      const { error: insertErr } = await admin
+        .from("site_memberships")
+        .insert({
+          site_id: siteId,
+          user_id: targetUserId,
+          role: "contributor",
+          suspended_at: new Date().toISOString(),
+          granted_by: auth.callerId,
+        })
+      if (insertErr) {
+        return { ok: false, error: memberLifecycleErrorMessage("supabase_error", insertErr.message) }
+      }
+      createdMembership = true
+      previousRole = "contributor"
+    } else {
+      const { data: row, error: selErr } = await admin
+        .from("site_memberships")
+        .select("suspended_at, role")
+        .eq("site_id", siteId)
+        .eq("user_id", targetUserId)
+        .maybeSingle()
+      if (selErr) {
+        return { ok: false, error: memberLifecycleErrorMessage("supabase_error", selErr.message) }
+      }
+      if (row && row.suspended_at) {
+        return { ok: false, error: memberLifecycleErrorMessage("already_suspended") }
+      }
+      const { error: updateErr } = await admin
+        .from("site_memberships")
+        .update({ suspended_at: new Date().toISOString() })
+        .eq("site_id", siteId)
+        .eq("user_id", targetUserId)
+      if (updateErr) {
+        return { ok: false, error: memberLifecycleErrorMessage("supabase_error", updateErr.message) }
+      }
+      previousRole = normalizeRole(String(row?.role ?? "")) ?? previousRole
+    }
+  }
+
+  await tryLog(deps, {
+    userId: auth.callerId,
+    action: suspend ? "memorial_member_suspended" : "memorial_member_reinstated",
+    targetType: "profile",
+    targetId: targetUserId,
+    siteId,
+    details: {
+      actorUserId: auth.callerId,
+      targetUserId,
+      siteId,
+      role: previousRole,
+      autoCreatedMembership: createdMembership,
+    },
+  })
+
+  return {
+    ok: true,
+    targetUserId,
+    suspended: suspend,
+    role: previousRole,
+    autoCreatedMembership: createdMembership,
+  }
 }

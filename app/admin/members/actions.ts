@@ -7,10 +7,12 @@ import { createClient } from "@/lib/supabase/server"
 import { logActivity } from "@/lib/activity-log"
 import {
   addOrUpdateSiteMemberWithDeps,
+  reinstateSiteMemberWithDeps,
   removeSiteMemberWithDeps,
   resetSiteMemberPasswordWithDeps,
   sendSiteMemberMagicLinkWithDeps,
   setSiteMemberFamilyWithDeps,
+  suspendSiteMemberWithDeps,
   updateSiteMemberNameWithDeps,
 } from "./site-member-lifecycle.mjs"
 
@@ -139,6 +141,42 @@ export async function setSiteMemberFamily(
     { authClient: supabase, ...buildDeps() },
     { siteId, targetUserId, isFamily },
   )) as SetFamilyResult
+  if (result.ok) revalidatePath("/admin/members")
+  return result
+}
+
+export type SuspendSiteMemberResult =
+  | {
+      ok: true
+      targetUserId: string
+      suspended: boolean
+      role: SiteMemberRole | null
+      autoCreatedMembership: boolean
+    }
+  | { ok: false; error: string }
+
+export async function suspendSiteMember(
+  siteId: string,
+  targetUserId: string,
+): Promise<SuspendSiteMemberResult> {
+  const supabase = await createClient()
+  const result = (await suspendSiteMemberWithDeps(
+    { authClient: supabase, ...buildDeps() },
+    { siteId, targetUserId },
+  )) as SuspendSiteMemberResult
+  if (result.ok) revalidatePath("/admin/members")
+  return result
+}
+
+export async function reinstateSiteMember(
+  siteId: string,
+  targetUserId: string,
+): Promise<SuspendSiteMemberResult> {
+  const supabase = await createClient()
+  const result = (await reinstateSiteMemberWithDeps(
+    { authClient: supabase, ...buildDeps() },
+    { siteId, targetUserId },
+  )) as SuspendSiteMemberResult
   if (result.ok) revalidatePath("/admin/members")
   return result
 }

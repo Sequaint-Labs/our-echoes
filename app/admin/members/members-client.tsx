@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import {
+  Ban,
   Copy,
   Eye,
   Heart,
@@ -51,6 +52,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
@@ -74,13 +76,16 @@ import {
 import {
   addSiteMember,
   changeSiteMemberRole,
+  reinstateSiteMember,
   removeSiteMember,
   resetSiteMemberPassword,
   sendSiteMemberMagicLink,
   setSiteMemberFamily,
+  suspendSiteMember,
   updateSiteMemberName,
   type SiteMemberRole,
 } from "./actions"
+import { deleteUser, previewUserDeletion } from "@/app/platform-admin/users/actions"
 
 export type MemberContentCounts = {
   media: number
@@ -94,6 +99,7 @@ export type MemberRow = {
   email: string | null
   role: SiteMemberRole | null
   isFamily: boolean
+  suspendedAt: string | null
   counts: MemberContentCounts
   joinedAt: string | null
   isCurrentUser: boolean
@@ -104,6 +110,7 @@ export type MembersClientProps = {
   siteName: string
   members: MemberRow[]
   canManage: boolean
+  canDeleteUser?: boolean
 }
 
 const ROLE_LABEL: Record<SiteMemberRole, string> = {
@@ -125,7 +132,13 @@ function formatJoined(value: string | null): string {
   return format(d, "MMM d, yyyy")
 }
 
-export function MembersClient({ siteId, siteName, members, canManage }: MembersClientProps) {
+export function MembersClient({
+  siteId,
+  siteName,
+  members,
+  canManage,
+  canDeleteUser = false,
+}: MembersClientProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [search, setSearch] = useState("")
@@ -139,6 +152,8 @@ export function MembersClient({ siteId, siteName, members, canManage }: MembersC
   const [editNameTarget, setEditNameTarget] = useState<MemberRow | null>(null)
   const [editNameValue, setEditNameValue] = useState("")
   const [resetTarget, setResetTarget] = useState<MemberRow | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<MemberRow | null>(null)
+  const [deleteConfirmEmail, setDeleteConfirmEmail] = useState("")
 
   const ownerCount = members.filter((m) => m.role === "memorial_owner").length
   const adminCount = members.filter((m) => m.role === "memorial_admin").length
@@ -277,6 +292,69 @@ export function MembersClient({ siteId, siteName, members, canManage }: MembersC
       } else {
         toast.success("Removed family status.")
       }
+      router.refresh()
+    })
+  }
+
+  const toggleSuspend = (member: MemberRow) => {
+    const wasSuspended = member.suspendedAt !== null
+    startTransition(async () => {
+      const result = wasSuspended
+        ? await reinstateSiteMember(siteId, member.userId)
+        : await suspendSiteMember(siteId, member.userId)
+      if (!result.ok) {
+        toast.error(result.error)
+        return
+      }
+      if (wasSuspended) {
+        toast.success("Member reinstated.")
+      } else {
+        toast.success(
+          result.autoCreatedMembership
+            ? "Suspended. They were also added as a Contributor so the suspension could be enforced."
+            : "Member suspended.",
+        )
+      }
+      router.refresh()
+    })
+  }
+
+  const openDeleteUser = (member: MemberRow) => {
+    setDeleteTarget(member)
+    setDeleteConfirmEmail("")
+  }
+
+  const confirmDeleteUser = () => {
+    if (!deleteTarget) return
+    const target = deleteTarget
+    const email = (target.email ?? "").trim().toLowerCase()
+    if (!email) {
+      toast.error("This user has no email on file; cannot delete safely.")
+      return
+    }
+    if (deleteConfirmEmail.trim().toLowerCase() !== email) {
+      toast.error("Email confirmation does not match.")
+      return
+    }
+    startTransition(async () => {
+      // Re-check eligibility server-side; the preview surfaces last-owner / self
+      // / forbidden errors before we issue the destructive call.
+      const preview = await previewUserDeletion(target.userId)
+      if (!preview.ok) {
+        toast.error(preview.error)
+        return
+      }
+      const result = await deleteUser({
+        targetUserId: target.userId,
+        confirmEmail: email,
+      })
+      if (!result.ok) {
+        toast.error(result.error)
+        return
+      }
+      toast.success("User account deleted.")
+      setDeleteTarget(null)
+      setDeleteConfirmEmail("")
       router.refresh()
     })
   }
@@ -455,6 +533,15 @@ export function MembersClient({ siteId, siteName, members, canManage }: MembersC
                                 Family
                               </Badge>
                             ) : null}
+                            {m.suspendedAt !== null ? (
+                              <Badge
+                                variant="outline"
+                                className="border-destructive/50 text-destructive"
+                              >
+                                <Ban className="h-3 w-3 mr-1" />
+                                Suspended
+                              </Badge>
+                            ) : null}
                           </div>
                         </TableCell>
                         <TableCell className="text-center">
@@ -474,6 +561,11 @@ export function MembersClient({ siteId, siteName, members, canManage }: MembersC
                                 </Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
+                                {m.isCurrentUser ? (
+                                  <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                                    Limited actions on your own account
+                                  </DropdownMenuLabel>
+                                ) : null}
                                 {!m.isCurrentUser ? (
                                   <>
                                     {m.role !== "contributor" ? (
@@ -562,6 +654,30 @@ export function MembersClient({ siteId, siteName, members, canManage }: MembersC
                                   <KeyRound className="mr-2 h-4 w-4" />
                                   Reset password
                                 </DropdownMenuItem>
+                                {!m.isCurrentUser ? (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                      disabled={isPending}
+                                      onSelect={(e) => {
+                                        e.preventDefault()
+                                        toggleSuspend(m)
+                                      }}
+                                    >
+                                      {m.suspendedAt !== null ? (
+                                        <>
+                                          <Heart className="mr-2 h-4 w-4" />
+                                          Reinstate on this memorial
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Ban className="mr-2 h-4 w-4" />
+                                          Suspend on this memorial
+                                        </>
+                                      )}
+                                    </DropdownMenuItem>
+                                  </>
+                                ) : null}
                                 {!m.isCurrentUser && m.role !== null ? (
                                   <>
                                     <DropdownMenuSeparator />
@@ -574,6 +690,27 @@ export function MembersClient({ siteId, siteName, members, canManage }: MembersC
                                     >
                                       <Trash2 className="mr-2 h-4 w-4" />
                                       Remove from this memorial
+                                    </DropdownMenuItem>
+                                  </>
+                                ) : null}
+                                {canDeleteUser && !m.isCurrentUser ? (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                      className="text-destructive focus:text-destructive"
+                                      disabled={isPending || !m.email}
+                                      onSelect={(e) => {
+                                        e.preventDefault()
+                                        openDeleteUser(m)
+                                      }}
+                                      title={
+                                        !m.email
+                                          ? "User has no email on record; cannot safely delete."
+                                          : "Permanently delete this user account from the entire platform"
+                                      }
+                                    >
+                                      <Trash2 className="mr-2 h-4 w-4" />
+                                      Delete user account (platform-wide)
                                     </DropdownMenuItem>
                                   </>
                                 ) : null}
@@ -768,6 +905,74 @@ export function MembersClient({ siteId, siteName, members, canManage }: MembersC
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteTarget(null)
+            setDeleteConfirmEmail("")
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="text-destructive">Delete user account?</DialogTitle>
+            <DialogDescription>
+              This will permanently delete{" "}
+              <span className="font-medium">
+                {deleteTarget?.fullName ?? deleteTarget?.email ?? "this user"}
+              </span>
+              &apos;s account across the entire platform, along with their memberships
+              and any reactions. They will lose access to every memorial they belong to.
+              Their authored media, messages, and comments will remain but become
+              anonymous. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="delete-user-confirm">
+              Type{" "}
+              <span className="font-mono text-foreground">
+                {deleteTarget?.email ?? ""}
+              </span>{" "}
+              to confirm.
+            </Label>
+            <Input
+              id="delete-user-confirm"
+              type="email"
+              autoComplete="off"
+              value={deleteConfirmEmail}
+              onChange={(e) => setDeleteConfirmEmail(e.target.value)}
+              placeholder={deleteTarget?.email ?? ""}
+              disabled={isPending}
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setDeleteTarget(null)
+                setDeleteConfirmEmail("")
+              }}
+              disabled={isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={confirmDeleteUser}
+              disabled={
+                isPending
+                || !deleteTarget?.email
+                || deleteConfirmEmail.trim().toLowerCase()
+                  !== (deleteTarget?.email ?? "").trim().toLowerCase()
+              }
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete account permanently
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog
         open={removeTarget !== null}

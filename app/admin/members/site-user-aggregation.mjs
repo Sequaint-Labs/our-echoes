@@ -47,12 +47,14 @@ export function buildSiteMemberRows({
 } = {}) {
   const roleByUser = new Map()
   const familyByUser = new Map()
+  const suspendedAtByUser = new Map()
   for (const m of memberships) {
     if (!m || typeof m.user_id !== "string") continue
     const role = normalizeMemorialRole(m.role)
     if (!role) continue
     roleByUser.set(m.user_id, role)
     familyByUser.set(m.user_id, m.is_family === true)
+    suspendedAtByUser.set(m.user_id, typeof m.suspended_at === "string" ? m.suspended_at : null)
   }
 
   const counts = new Map()
@@ -89,6 +91,7 @@ export function buildSiteMemberRows({
       email: profile?.email ?? null,
       role,
       isFamily: familyByUser.get(userId) === true,
+      suspendedAt: suspendedAtByUser.get(userId) ?? null,
       counts: { ...c },
       joinedAt: profile?.created_at ?? null,
       isCurrentUser: currentUserId !== null && userId === currentUserId,
