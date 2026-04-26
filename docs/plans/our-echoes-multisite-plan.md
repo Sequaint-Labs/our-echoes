@@ -63,6 +63,9 @@ This file mirrors `/Users/bryannelson/.cursor/plans/our_echoes_multisite_09421be
   - [ ] Phase 12 - Compliance, security, testing, and release gates
   - [x] Phase 12a - Site lifecycle: suspend / soft-delete / hard-purge / owner export ([ADR-0013](../adr/0013-site-lifecycle-suspend-delete-export.md)). Follow-up: automated cron for hard-purge once `scheduled_purge_at` elapses.
   - [x] Phase 13 - Platform-admin user deletion + per-site membership management ([ADR-0014](../adr/0014-user-deletion-cascade-and-content-preservation.md)). FK relax to SET NULL on `media`/`messages`/`comments.user_id` preserves authored content; new `[siteId]/page.tsx` exposes add/role-change/remove/transfer with last-Owner protection.
+  - [x] Role consolidation and per-site moderation flags - collapsed `Memorial Owner` into `Memorial Admin`; added `site_memberships.is_unmoderated`, `site_memberships.is_family`, and `site_memberships.suspended_at` flags; submission auto-approval is computed centrally in `lib/contribution-status.ts`. ([ADR-0019](../adr/0019-collapse-memorial-owner-into-admin-and-add-unmoderated-flag.md))
+  - [x] Brand surface (EchoesMark) - canonical brand mark + favicon rolled out across public header/footer, login card, and both admin sidebars; `/admin/site-setup` trimmed to header + Memorial Basics editor.
+  - [ ] Custom domains for memorial sites - tracked in Linear as [ECHO-20](https://linear.app/sequaint-labs/issue/ECHO-20/custom-domains-let-memorial-owners-connect-their-own-domain-to-their). Not yet implemented.
 
 - Incremental update:
   - Phase 5 core wiring now includes active theme resolution in app layout and site-level assignment/pinning controls in memorial setup.

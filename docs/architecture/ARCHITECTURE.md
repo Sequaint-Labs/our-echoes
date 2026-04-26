@@ -192,6 +192,21 @@ Related decision: [ADR-0008](../adr/0008-layout-version-migration-and-support-sc
 
 Related decision: [ADR-0009](../adr/0009-non-stripe-moderation-and-media-reporting-baseline.md)
 
+### Brand Surface (EchoesMark)
+
+- `components/branding/echoes-mark.tsx` is the canonical OurEchoes brand mark and is rendered consistently across:
+  - public **header** (`components/header-client.tsx`) and **footer** (`components/footer.tsx`),
+  - the **login card** (`app/auth/login/page.tsx`),
+  - the **memorial admin sidebar** (`components/admin/admin-sidebar.tsx`),
+  - the **platform admin sidebar** (`components/admin/platform-admin-sidebar.tsx`).
+- The brand link is always shown in the public header (no longer suppressed on tenant homepages).
+- `app/icon.svg` / `app/apple-icon.png` provide the matching favicon and Apple touch icon so the mark also appears in browser tabs and home-screen installs.
+- `app/admin/site-setup` was reduced to a header + Memorial Basics editor; the Upload, Timeline, Messages, and Media-moderation quick-action cards were removed in favor of sidebar navigation to those tools.
+
+### Roadmap (Not Yet Shipped)
+
+- **Custom domains** — letting memorial admins map their own hostname (e.g. `peter.tudhopenelson.com`) to a memorial site is on the roadmap and tracked in Linear as **ECHO-20**. The current platform serves memorials only on `<slug>.ourechoes.org` until that work lands.
+
 ### Admin URL split and host routing
 
 - The admin surface is split between **memorial scope** and **platform scope**:
