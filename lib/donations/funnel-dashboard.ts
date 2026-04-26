@@ -58,6 +58,9 @@ export type DonationSucceededRow = {
   stripeCheckoutSessionId: string | null
   stripePaymentIntentId: string | null
   receiptStatus: string | null
+  refundStatus: "partial" | "full" | null
+  refundedAmountCents: number | null
+  refundedAt: string | null
 }
 
 export type FunnelKpis = {
@@ -66,6 +69,9 @@ export type FunnelKpis = {
   donationsSucceeded: number
   totalRaisedEurCents: number
   startedToSucceededPct: number | null
+  refundedCount: number
+  refundedAmountEurCents: number
+  refundedRatePct: number | null
 }
 
 async function countPageViews(admin: AdminClient, sinceIso: string | null): Promise<number> {
@@ -107,23 +113,78 @@ async function countDonationsByStatus(
   return { count, sumCents }
 }
 
+// Range semantics for refunds: we count refunds whose ORIGINAL CHARGE
+// (donation_intent.completed_at) falls in the selected window — not the
+// time the refund event arrived. This keeps Stage 3 detail rows and the
+// "Refunded" KPI consistent: a refund processed today for a charge from
+// last month does not appear in the current 7d/30d window.
+async function countRefundsByOriginalCharge(
+  admin: AdminClient,
+  sinceIso: string | null,
+): Promise<{ count: number; refundedSumCents: number }> {
+  let q = admin
+    .from("donation_receipts")
+    .select(
+      "refunded_amount, refund_status, currency, donation_intents!inner(status, completed_at)",
+    )
+    .not("refund_status", "is", null)
+  if (sinceIso) {
+    q = q.gte("donation_intents.completed_at", sinceIso)
+  }
+  const { data, error } = await q
+  if (error) throw error
+  let count = 0
+  let sum = 0
+  type RefundRow = {
+    refunded_amount: number | null
+    refund_status: string | null
+    currency: string | null
+    donation_intents:
+      | { status: string; completed_at: string | null }
+      | Array<{ status: string; completed_at: string | null }>
+      | null
+  }
+  for (const row of ((data ?? []) as unknown as RefundRow[])) {
+    if (!row.refund_status) continue
+    const intent = Array.isArray(row.donation_intents)
+      ? row.donation_intents[0] ?? null
+      : row.donation_intents
+    if (intent?.status !== "succeeded") continue
+    count += 1
+    if ((row.currency ?? "eur").toLowerCase() === "eur" && row.refunded_amount) {
+      sum += Number(row.refunded_amount) || 0
+    }
+  }
+  return { count, refundedSumCents: sum }
+}
+
 export async function getFunnelKpis(
   admin: AdminClient,
   sinceIso: string | null,
 ): Promise<FunnelKpis> {
-  const [pageViews, started, succeeded] = await Promise.all([
+  const [pageViews, started, succeeded, refunds] = await Promise.all([
     countPageViews(admin, sinceIso),
     countDonationsByStatus(admin, sinceIso, "any"),
     countDonationsByStatus(admin, sinceIso, "succeeded"),
+    countRefundsByOriginalCharge(admin, sinceIso),
   ])
   const conv =
     started.count > 0 ? Math.round((succeeded.count / started.count) * 1000) / 10 : null
+  // "Total raised (EUR)" is now NET of refunds for the selected window.
+  const netCents = Math.max(0, succeeded.sumCents - refunds.refundedSumCents)
+  const refundedRatePct =
+    succeeded.count > 0
+      ? Math.round((refunds.count / succeeded.count) * 1000) / 10
+      : null
   return {
     pageViews,
     donationsStarted: started.count,
     donationsSucceeded: succeeded.count,
-    totalRaisedEurCents: succeeded.sumCents,
+    totalRaisedEurCents: netCents,
     startedToSucceededPct: conv,
+    refundedCount: refunds.count,
+    refundedAmountEurCents: refunds.refundedSumCents,
+    refundedRatePct,
   }
 }
 
@@ -235,10 +296,12 @@ export async function getDonationSucceededRows(
 ): Promise<{ rows: DonationSucceededRow[]; hasMore: boolean }> {
   const from = (page - 1) * PAGE_SIZE
   const to = from + PAGE_SIZE
+  const receiptCols =
+    "status, refund_status, refunded_amount, refunded_at"
   let q = admin
     .from("donation_intents")
     .select(
-      "id, completed_at, donor_email, amount_cents, currency, stripe_checkout_session_id, stripe_payment_intent_id, donation_receipts!donation_receipts_donation_intent_id_fkey(status)",
+      `id, completed_at, donor_email, amount_cents, currency, stripe_checkout_session_id, stripe_payment_intent_id, donation_receipts!donation_receipts_donation_intent_id_fkey(${receiptCols})`,
     )
     .eq("status", "succeeded")
     .order("completed_at", { ascending: false })
@@ -251,7 +314,7 @@ export async function getDonationSucceededRows(
     let fallback = admin
       .from("donation_intents")
       .select(
-        "id, completed_at, donor_email, amount_cents, currency, stripe_checkout_session_id, stripe_payment_intent_id, donation_receipts(status)",
+        `id, completed_at, donor_email, amount_cents, currency, stripe_checkout_session_id, stripe_payment_intent_id, donation_receipts(${receiptCols})`,
       )
       .eq("status", "succeeded")
       .order("completed_at", { ascending: false })
@@ -264,6 +327,13 @@ export async function getDonationSucceededRows(
   return shapeSucceeded(data)
 }
 
+type RawReceipt = {
+  status: string | null
+  refund_status: "partial" | "full" | null
+  refunded_amount: number | null
+  refunded_at: string | null
+}
+
 function shapeSucceeded(data: unknown): { rows: DonationSucceededRow[]; hasMore: boolean } {
   const raw = (data ?? []) as Array<{
     id: string
@@ -273,14 +343,14 @@ function shapeSucceeded(data: unknown): { rows: DonationSucceededRow[]; hasMore:
     currency: string
     stripe_checkout_session_id: string | null
     stripe_payment_intent_id: string | null
-    donation_receipts: Array<{ status: string }> | { status: string } | null
+    donation_receipts: RawReceipt[] | RawReceipt | null
   }>
   const slice = raw.slice(0, PAGE_SIZE)
   return {
     rows: slice.map((r) => {
-      const receipt = Array.isArray(r.donation_receipts)
+      const receipt = (Array.isArray(r.donation_receipts)
         ? r.donation_receipts[0] ?? null
-        : r.donation_receipts ?? null
+        : r.donation_receipts ?? null) as RawReceipt | null
       return {
         id: r.id,
         completedAt: r.completed_at,
@@ -290,6 +360,10 @@ function shapeSucceeded(data: unknown): { rows: DonationSucceededRow[]; hasMore:
         stripeCheckoutSessionId: r.stripe_checkout_session_id,
         stripePaymentIntentId: r.stripe_payment_intent_id,
         receiptStatus: receipt?.status ?? null,
+        refundStatus: receipt?.refund_status ?? null,
+        refundedAmountCents:
+          typeof receipt?.refunded_amount === "number" ? receipt.refunded_amount : null,
+        refundedAt: receipt?.refunded_at ?? null,
       }
     }),
     hasMore: raw.length > PAGE_SIZE,

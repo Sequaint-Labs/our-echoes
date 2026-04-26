@@ -181,15 +181,25 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
         </Card>
       </div>
 
-      <div className="rounded-md border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-        Started → Succeeded:{" "}
-        <span className="font-semibold text-foreground">{conversionLabel}</span>
-        {kpis.donationsStarted > 0 ? (
-          <span>
-            {" "}
-            ({kpis.donationsSucceeded} of {kpis.donationsStarted})
-          </span>
-        ) : null}
+      <div className="space-y-1 rounded-md border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+        <div>
+          Started → Succeeded:{" "}
+          <span className="font-semibold text-foreground">{conversionLabel}</span>
+          {kpis.donationsStarted > 0 ? (
+            <span>
+              {" "}
+              ({kpis.donationsSucceeded} of {kpis.donationsStarted})
+            </span>
+          ) : null}
+        </div>
+        <div>
+          Refunded:{" "}
+          <span className="font-semibold text-foreground">
+            {formatEur(kpis.refundedAmountEurCents, "eur")}
+          </span>{" "}
+          ({kpis.refundedCount} donation{kpis.refundedCount === 1 ? "" : "s"}
+          {kpis.refundedRatePct === null ? "" : `, ${kpis.refundedRatePct}%`})
+        </div>
       </div>
 
       {/* Stage 1: Page views */}
@@ -304,7 +314,7 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
                     <th className="px-2 py-2 font-medium">Donor email</th>
                     <th className="px-2 py-2 font-medium">Country</th>
                     <th className="px-2 py-2 font-medium">Amount</th>
-                    <th className="px-2 py-2 font-medium">Receipt</th>
+                    <th className="px-2 py-2 font-medium">Status</th>
                     <th className="px-2 py-2 font-medium">Payment intent</th>
                   </tr>
                 </thead>
@@ -316,17 +326,17 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
                       <td className="px-2 py-2 text-muted-foreground">—</td>
                       <td className="px-2 py-2">
                         {formatEur(row.amountCents, row.currency)}
+                        {row.refundStatus && row.refundedAmountCents ? (
+                          <span className="ml-1 text-xs text-muted-foreground">
+                            (refunded {formatEur(row.refundedAmountCents, row.currency)})
+                          </span>
+                        ) : null}
                       </td>
                       <td className="px-2 py-2">
-                        {row.receiptStatus === "sent" ? (
-                          <span className="text-emerald-600">Sent</span>
-                        ) : row.receiptStatus === "ready" ? (
-                          <span className="text-amber-600">Ready</span>
-                        ) : row.receiptStatus === "failed" ? (
-                          <span className="text-destructive">Failed</span>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
+                        <RefundStatusPill
+                          refundStatus={row.refundStatus}
+                          receiptStatus={row.receiptStatus}
+                        />
                       </td>
                       <td className="px-2 py-2 font-mono text-xs">
                         {shortId(row.stripePaymentIntentId)}
@@ -345,6 +355,42 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
         </CardContent>
       </Card>
     </div>
+  )
+}
+
+function RefundStatusPill({
+  refundStatus,
+  receiptStatus,
+}: {
+  refundStatus: "partial" | "full" | null
+  receiptStatus: string | null
+}) {
+  if (refundStatus === "full") {
+    return (
+      <span className="inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-xs font-medium text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+        Refunded
+      </span>
+    )
+  }
+  if (refundStatus === "partial") {
+    return (
+      <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+        Partially refunded
+      </span>
+    )
+  }
+  // No refund — fall back to receipt status to keep the existing signal.
+  if (receiptStatus === "failed") {
+    return (
+      <span className="inline-flex items-center rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">
+        Receipt failed
+      </span>
+    )
+  }
+  return (
+    <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+      Succeeded
+    </span>
   )
 }
 

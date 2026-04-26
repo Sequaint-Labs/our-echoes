@@ -2,6 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import {
   SUPPORTED_DONATION_WEBHOOK_EVENTS,
+  decideRefundStatus,
   processStripeDonationEvent,
 } from "../lib/donations/webhook-processing.mjs"
 import {
@@ -75,6 +76,33 @@ function makeFakeAdmin({ intents = [], receipts = [] } = {}) {
               state.receipts.push({ ...payload })
             }
             return Promise.resolve({ data: null, error: null })
+          },
+          select() {
+            const q = {
+              _filterField: null,
+              _filterValue: null,
+              eq(field, value) {
+                q._filterField = field
+                q._filterValue = value
+                return q
+              },
+              maybeSingle() {
+                const found = state.receipts.find(
+                  (row) => row[q._filterField] === q._filterValue,
+                )
+                return Promise.resolve({ data: found ?? null, error: null })
+              },
+            }
+            return q
+          },
+          update(patch) {
+            return {
+              eq(field, value) {
+                const target = state.receipts.find((row) => row[field] === value)
+                if (target) Object.assign(target, patch)
+                return Promise.resolve({ data: null, error: null })
+              },
+            }
           },
         }
       }
@@ -256,6 +284,167 @@ test("buildWebhookFailureUpdate marks NonRetryableWebhookError as non-retryable"
 // stripe.webhooks.constructEvent before calling our processor. Asserting that
 // signal here keeps a regression net around the App-Router-specific `await
 // request.text()` requirement.
+function chargeRefundedEvent({
+  eventId = "evt_refund",
+  chargeId = "ch_1",
+  paymentIntent = "pi_1",
+  amount = 1000,
+  amountRefunded = 1000,
+  reason = "requested_by_customer",
+} = {}) {
+  return {
+    id: eventId,
+    type: "charge.refunded",
+    data: {
+      object: {
+        id: chargeId,
+        payment_intent: paymentIntent,
+        amount,
+        amount_refunded: amountRefunded,
+        refunds: { data: [{ amount: amountRefunded, reason }] },
+      },
+    },
+  }
+}
+
+function refundUpdatedEvent({
+  eventId = "evt_refund_updated",
+  paymentIntent = "pi_1",
+  chargeId = "ch_1",
+  status = "failed",
+  amount = 1000,
+} = {}) {
+  return {
+    id: eventId,
+    type: "refund.updated",
+    data: {
+      object: {
+        payment_intent: paymentIntent,
+        charge: chargeId,
+        status,
+        amount,
+      },
+    },
+  }
+}
+
+test("decideRefundStatus returns null/partial/full as expected", () => {
+  assert.equal(decideRefundStatus(1000, 0), null)
+  assert.equal(decideRefundStatus(1000, 400), "partial")
+  assert.equal(decideRefundStatus(1000, 1000), "full")
+  // Treat refunded > amount as full (defensive against rounding).
+  assert.equal(decideRefundStatus(1000, 1500), "full")
+  // Non-numeric / negative inputs are treated as zero.
+  assert.equal(decideRefundStatus(1000, -10), null)
+  assert.equal(decideRefundStatus(NaN, 100), "partial")
+  assert.equal(decideRefundStatus(0, 100), "partial")
+})
+
+test("SUPPORTED_DONATION_WEBHOOK_EVENTS includes refund event types", () => {
+  for (const t of ["charge.refunded", "refund.updated"]) {
+    assert.ok(SUPPORTED_DONATION_WEBHOOK_EVENTS.has(t), `missing ${t}`)
+  }
+})
+
+test("processStripeDonationEvent on charge.refunded marks receipt as fully refunded", async () => {
+  const admin = makeFakeAdmin({
+    receipts: [
+      {
+        id: "rec-1",
+        site_id: "site-1",
+        donation_intent_id: "intent-1",
+        amount_cents: 1000,
+        currency: "eur",
+        stripe_payment_intent_id: "pi_1",
+        stripe_charge_id: null,
+        refunded_amount: null,
+        refund_status: null,
+      },
+    ],
+  })
+  const activityCalls = []
+  const result = await processStripeDonationEvent(
+    { admin, logActivity: async (params) => activityCalls.push(params) },
+    chargeRefundedEvent({ amount: 1000, amountRefunded: 1000 }),
+  )
+  assert.equal(result.processed, true)
+  const receipt = admin.state.receipts[0]
+  assert.equal(receipt.refund_status, "full")
+  assert.equal(receipt.refunded_amount, 1000)
+  assert.equal(receipt.refund_reason, "requested_by_customer")
+  assert.equal(receipt.stripe_charge_id, "ch_1")
+  assert.ok(receipt.refunded_at)
+
+  assert.equal(activityCalls.length, 1)
+  assert.equal(activityCalls[0].action, "donation_refunded")
+  assert.ok(!("donor_email" in activityCalls[0].details))
+  assert.equal(activityCalls[0].details.refund_status, "full")
+  assert.equal(activityCalls[0].details.refunded_amount_cents, 1000)
+})
+
+test("processStripeDonationEvent on partial charge.refunded records partial status", async () => {
+  const admin = makeFakeAdmin({
+    receipts: [
+      {
+        id: "rec-1",
+        site_id: "site-1",
+        donation_intent_id: "intent-1",
+        amount_cents: 1000,
+        currency: "eur",
+        stripe_payment_intent_id: "pi_1",
+        stripe_charge_id: null,
+        refunded_amount: null,
+        refund_status: null,
+      },
+    ],
+  })
+  await processStripeDonationEvent(
+    { admin },
+    chargeRefundedEvent({ amount: 1000, amountRefunded: 400 }),
+  )
+  const receipt = admin.state.receipts[0]
+  assert.equal(receipt.refund_status, "partial")
+  assert.equal(receipt.refunded_amount, 400)
+})
+
+test("processStripeDonationEvent on charge.refunded is a no-op when receipt is missing (race with checkout.session.completed)", async () => {
+  const admin = makeFakeAdmin({ receipts: [] })
+  const result = await processStripeDonationEvent(
+    { admin },
+    chargeRefundedEvent(),
+  )
+  assert.equal(result.processed, true)
+  assert.equal(admin.state.receipts.length, 0)
+})
+
+test("processStripeDonationEvent on refund.updated rolls refund state back when refund fails", async () => {
+  const admin = makeFakeAdmin({
+    receipts: [
+      {
+        id: "rec-1",
+        site_id: "site-1",
+        donation_intent_id: "intent-1",
+        amount_cents: 1000,
+        currency: "eur",
+        stripe_payment_intent_id: "pi_1",
+        stripe_charge_id: "ch_1",
+        refunded_amount: 1000,
+        refund_status: "full",
+        refunded_at: "2026-04-26T00:00:00.000Z",
+        refund_reason: "requested_by_customer",
+      },
+    ],
+  })
+  await processStripeDonationEvent(
+    { admin },
+    refundUpdatedEvent({ status: "failed", amount: 1000 }),
+  )
+  const receipt = admin.state.receipts[0]
+  assert.equal(receipt.refund_status, null)
+  assert.equal(receipt.refunded_amount, null)
+  assert.equal(receipt.refunded_at, null)
+})
+
 test("Stripe webhook signature verification is implemented via constructEvent on raw body", async () => {
   const fs = await import("node:fs/promises")
   const source = await fs.readFile(
