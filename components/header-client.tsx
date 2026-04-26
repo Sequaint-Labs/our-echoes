@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { FeedbackDialog } from "@/components/feedback/feedback-dialog"
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { createClient } from "@/lib/supabase/client"
+import { logClientAuthEvent } from "@/lib/auth/log-auth-event"
 import { GoldFlourish } from "@/components/gold-flourish"
 import { EchoesMark } from "@/components/branding/echoes-mark"
 import { toggleEmailNotifications } from "@/app/actions/settings"
@@ -82,6 +83,7 @@ export function HeaderClient({
   }, [pathname])
 
   const handleSignOut = async () => {
+    await logClientAuthEvent("user_logout", { stage: "header" })
     await supabase.auth.signOut()
     setUserData(null)
     window.location.href = "/"

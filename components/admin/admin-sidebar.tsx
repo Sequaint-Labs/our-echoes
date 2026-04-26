@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { createClient } from "@/lib/supabase/client"
+import { logClientAuthEvent } from "@/lib/auth/log-auth-event"
 import { cn } from "@/lib/utils"
 import { EchoesMark } from "@/components/branding/echoes-mark"
 
@@ -98,6 +99,9 @@ function NavLinks({
   }
 
   const handleSignOut = async () => {
+    // Log BEFORE clearing the session so the API can identify the user
+    // from the still-present auth cookie.
+    await logClientAuthEvent("user_logout", { stage: "admin_sidebar" })
     await supabase.auth.signOut()
     window.location.href = "/"
   }

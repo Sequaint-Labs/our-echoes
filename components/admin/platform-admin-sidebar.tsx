@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { createClient } from "@/lib/supabase/client"
+import { logClientAuthEvent } from "@/lib/auth/log-auth-event"
 import { cn } from "@/lib/utils"
 import { EchoesMark } from "@/components/branding/echoes-mark"
 
@@ -65,6 +66,7 @@ function NavLinks({
   const supabase = useMemo(() => createClient(), [])
 
   const handleSignOut = async () => {
+    await logClientAuthEvent("user_logout", { stage: "platform_admin_sidebar" })
     await supabase.auth.signOut()
     window.location.href = "/"
   }

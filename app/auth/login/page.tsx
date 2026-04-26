@@ -28,7 +28,12 @@ function setPostAuthRedirectCookie(path: string) {
 }
 
 async function logPublicAuthEvent(
-  action: "user_signup" | "user_signup_failed" | "user_login_failed",
+  action:
+    | "user_signup"
+    | "user_signup_failed"
+    | "user_login_failed"
+    | "user_login"
+    | "user_logout",
   payload: { email?: string; reason?: string; stage?: string; metadata?: Record<string, unknown> } = {},
 ) {
   try {
@@ -197,6 +202,10 @@ function LoginForm() {
         return
       }
 
+      // Cookie is set by signInWithPassword; await the log so the request
+      // carries it before the upcoming hard navigation tears down this page.
+      await logPublicAuthEvent("user_login", { stage: "signup_instant_signin" })
+
       // Hard navigation: forces a full request that carries the freshly-written
       // auth cookie. router.push() does a soft RSC fetch which can race the
       // cookie write and bounce the user back to /auth/login on protected
@@ -272,6 +281,8 @@ function LoginForm() {
         }
         return
       }
+
+      await logPublicAuthEvent("user_login", { stage: "password_signin" })
 
       router.push(redirectTo)
       router.refresh()
