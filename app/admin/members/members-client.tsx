@@ -146,6 +146,7 @@ export function MembersClient({
   const [inviteEmail, setInviteEmail] = useState("")
   const [inviteFullName, setInviteFullName] = useState("")
   const [inviteRole, setInviteRole] = useState<SiteMemberRole>("contributor")
+  const [inviteDelivery, setInviteDelivery] = useState<"magic_link" | "temp_password">("magic_link")
   const [tempPassword, setTempPassword] = useState<string | null>(null)
   const [tempPasswordEmail, setTempPasswordEmail] = useState<string | null>(null)
   const [removeTarget, setRemoveTarget] = useState<MemberRow | null>(null)
@@ -190,14 +191,32 @@ export function MembersClient({
         toast.error(result.error)
         return
       }
-      toast.success("Member added.")
+      const targetUserId = result.targetUserId
+      const wasCreated = Boolean(result.createdTempPassword)
+
+      if (inviteDelivery === "magic_link") {
+        const linkRes = await sendSiteMemberMagicLink(siteId, targetUserId)
+        if (!linkRes.ok) {
+          toast.error(`Member added but magic link failed: ${linkRes.error}`)
+        } else {
+          toast.success(
+            wasCreated
+              ? `Member added. Magic link sent to ${linkRes.email}.`
+              : `Member added. Sign-in link sent to ${linkRes.email}.`,
+          )
+        }
+      } else {
+        toast.success("Member added.")
+        if (result.createdTempPassword) {
+          setTempPassword(result.createdTempPassword)
+          setTempPasswordEmail(email)
+        }
+      }
+
       setInviteEmail("")
       setInviteFullName("")
+      setInviteDelivery("magic_link")
       setInviteOpen(false)
-      if (result.createdTempPassword) {
-        setTempPassword(result.createdTempPassword)
-        setTempPasswordEmail(email)
-      }
       router.refresh()
     })
   }
@@ -781,6 +800,26 @@ export function MembersClient({
                   <SelectItem value="contributor">Contributor</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="member-delivery">How they sign in</Label>
+              <Select
+                value={inviteDelivery}
+                onValueChange={(v) => setInviteDelivery(v as "magic_link" | "temp_password")}
+                disabled={isPending}
+              >
+                <SelectTrigger id="member-delivery">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="magic_link">Email a magic-link invite</SelectItem>
+                  <SelectItem value="temp_password">Show me a temporary password</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Magic-link invites work for both new and existing members. Pick &quot;temporary
+                password&quot; only if you&apos;ll be sharing credentials over a different channel.
+              </p>
             </div>
           </div>
           <DialogFooter>
