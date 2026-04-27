@@ -138,15 +138,8 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
             <CheckCircle2 className="mt-1 h-6 w-6 flex-shrink-0 text-green-600" />
             <div className="space-y-1">
               <h2 className="text-2xl font-semibold text-primary">
-                Memorial site created
+                {slug}.OurEchoes.org
               </h2>
-              <p className="text-sm text-muted-foreground">
-                Your memorial is reserved at{" "}
-                <span className="font-medium text-foreground">
-                  {slug}.OurEchoes.org
-                </span>
-                .
-              </p>
             </div>
           </div>
         </CardHeader>
@@ -167,7 +160,7 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
                 Memorial Setup.
               </li>
               <li>
-                On the next page you can add a hero image, dates, an &ldquo;about&rdquo; summary,
+                On the next page you can add a front page image, dates, an &ldquo;about&rdquo; summary,
                 gallery photos and timeline events.
               </li>
               <li>

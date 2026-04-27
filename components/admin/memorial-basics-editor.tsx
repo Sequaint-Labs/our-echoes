@@ -227,13 +227,13 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
       <CardHeader>
         <CardTitle>Memorial Basics</CardTitle>
         <CardDescription>
-          Edit the name, dates, hero image, and about summary shown to visitors.
+          Edit the name, dates, front page image, and about summary shown to visitors.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label>Hero image</Label>
+            <Label>Front page image</Label>
             <div className="flex flex-col gap-3 md:flex-row md:items-start">
               <div className="relative h-32 w-32 shrink-0 overflow-hidden rounded-md border bg-secondary">
                 {previewUrl ? (

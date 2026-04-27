@@ -11,6 +11,11 @@ export const metadata = {
 export default async function CreateSitePage(props: PageProps<"/create">) {
   const searchParams = await props.searchParams
   const draft = parseCreateMemorialDraftFromSearchParams(searchParams)
+  const headingName =
+    draft?.knownAs?.trim() || draft?.personName?.trim() || ""
+  const heading = headingName
+    ? `Start creating your memorial for ${headingName}`
+    : "Start creating your memorial"
   const supabase = await createClient()
   const {
     data: { user },
@@ -24,7 +29,7 @@ export default async function CreateSitePage(props: PageProps<"/create">) {
     <div className="py-10 md:py-14">
       <div className="container mx-auto px-4">
         <div className="mx-auto mb-8 max-w-2xl text-center">
-          <h1 className="text-3xl font-semibold text-primary md:text-4xl">Start creating your memorial</h1>
+          <h1 className="text-3xl font-semibold text-primary md:text-4xl">{heading}</h1>
         </div>
         <CreateSiteForm initialDraft={draft} />
       </div>
