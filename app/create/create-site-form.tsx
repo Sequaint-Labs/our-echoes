@@ -17,6 +17,7 @@ import {
   type SlugAvailability,
 } from "./actions"
 import { INITIAL_CREATE_SITE_STATE } from "./create-site-state"
+import { trackCta } from "@/lib/analytics/cta-tracking"
 
 type SlugCheckState =
   | { kind: "idle" }
@@ -38,6 +39,7 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
     if (state.status === "success" && state.siteSlug && state.adminPath) {
       const slug = state.siteSlug
       const adminPath = state.adminPath.split("?")[0] || "/admin/site-setup"
+      trackCta("create_memorial", { site_slug: slug, source: "create_form" })
       if (typeof window !== "undefined") {
         const host = window.location.host
         const isLocalhost = /(^|\.)localhost(:\d+)?$/i.test(host)
@@ -125,7 +127,13 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
         </CardHeader>
       ) : null}
       <CardContent>
-        <form action={formAction} className="space-y-5">
+        <form
+          action={formAction}
+          onSubmit={() =>
+            trackCta("submit_create_memorial", { source: "create_form" })
+          }
+          className="space-y-5"
+        >
           <div className="space-y-2">
             <Label htmlFor="personName">Full name</Label>
             <Input

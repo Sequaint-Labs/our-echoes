@@ -2,6 +2,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
 import { Button } from "@/components/ui/button"
+import { CtaLink } from "@/components/analytics/cta-link"
 import { GoldFlourish } from "@/components/gold-flourish"
 import { HydrangeaDecoration } from "@/components/hydrangea-decoration"
 import { AnimatedMemoryGrid } from "@/components/home/animated-memory-grid"
@@ -210,10 +211,14 @@ export default async function HomePage({ searchParams }: HomePageProps) {
               </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
                 <Button asChild size="lg" className="bg-primary hover:bg-primary/90">
-                  <Link href="/create">
+                  <CtaLink
+                    href="/create"
+                    event="start_create_memorial"
+                    eventProperties={{ source: "home_hero" }}
+                  >
                     <Heart className="mr-2 h-5 w-5" />
                     Create Memorial
-                  </Link>
+                  </CtaLink>
                 </Button>
                 <Button asChild size="lg" variant="outline">
                   <a
