@@ -42,7 +42,7 @@ type NavItem = {
 const navigation: NavItem[] = [
   { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { name: "Memorial Setup", href: "/admin/site-setup", icon: WandSparkles },
-  { name: "Homepage Settings", href: "/admin/homepage-settings", icon: Settings2 },
+  { name: "Site Settings", href: "/admin/site-settings", icon: Settings2 },
   { name: "Approvals", href: "/admin/moderation", icon: ClipboardCheck, matchPaths: APPROVALS_PATHS },
   { name: "Timeline", href: "/admin/timeline", icon: Clock },
   { name: "Members", href: "/admin/members", icon: Users },

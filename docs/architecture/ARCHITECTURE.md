@@ -211,6 +211,31 @@ Related decision: [ADR-0009](../adr/0009-non-stripe-moderation-and-media-reporti
 - `app/icon.svg` / `app/apple-icon.png` provide the matching favicon and Apple touch icon so the mark also appears in browser tabs and home-screen installs.
 - `app/admin/site-setup` was reduced to a header + Memorial Basics editor; the Upload, Timeline, Messages, and Media-moderation quick-action cards were removed in favor of sidebar navigation to those tools.
 
+### Per-Site Color Palette (Phase 16)
+
+- `public.sites.theme JSONB NULL` stores an optional per-site palette. NULL means
+  "use platform default" (the `oklch()` values in `app/globals.css`); otherwise
+  the column holds `{ preset, tokens }` where `preset` is one of `warm-classic`
+  (default), `soft-spring`, `ocean`, `monochrome`, `dusk`, or `custom`, and
+  `tokens` is a closed map of seven hex colors (`primary`, `background`, `card`,
+  `muted`, `border`, `foreground`, `accent`). Tokens are always persisted so a
+  saved palette renders deterministically even if a preset definition is later
+  edited.
+- Pure-ESM core at [`lib/site-theme/palette-core.mjs`](../../lib/site-theme/palette-core.mjs)
+  owns the preset catalog and validation; the server fetcher and CSS-variable
+  injector live in [`lib/site-theme/site-theme.ts`](../../lib/site-theme/site-theme.ts).
+- `app/layout.tsx` injects an inline `<style>:root{ --primary: ...; ...}</style>`
+  block in `<head>` for tenant-surface requests only (`source === "tenant-host"`
+  or `"query-param"` for local dev). Platform routes on `www.ourechoes.org` and
+  `/platform-admin/*` keep the default palette.
+- Admin UI at `/admin/site-settings` (renamed from `/admin/homepage-settings`;
+  the legacy route 307s to the new one) hosts both the existing memorial
+  homepage settings and the new "Color palette" editor (preset cards, per-token
+  color/hex inputs, live preview, contrast hint).
+- Activity actions `site_theme_updated` / `site_theme_reset` record palette
+  changes. Authorization mirrors other admin surfaces: Memorial Admin of the
+  site, Platform Admin, or Platform Owner.
+
 ### Roadmap (Not Yet Shipped)
 
 - **Custom domains** — letting memorial admins map their own hostname (e.g. `peter.tudhopenelson.com`) to a memorial site is on the roadmap and tracked in Linear as **ECHO-20**. The current platform serves memorials only on `<slug>.ourechoes.org` until that work lands.

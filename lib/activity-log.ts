@@ -108,6 +108,8 @@ export type ActivityAction =
   | "memorial_slug_changed"
   | "memorial_published"
   | "memorial_unpublished"
+  | "site_theme_updated"
+  | "site_theme_reset"
   | "donation_succeeded"
   | "donation_refunded"
   | "donation_page_viewed"

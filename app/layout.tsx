@@ -15,6 +15,7 @@ import { getResolvedLayoutVersionForSite } from '@/lib/layouts/layout-version-ca
 import { getMemorialBasics } from '@/lib/site-settings/memorial-basics'
 import { resolveCurrentSite } from '@/lib/tenancy/site-resolver'
 import { getResolvedThemeForSite } from '@/lib/themes/theme-catalog'
+import { applyThemeToHtml, getSiteTheme } from '@/lib/site-theme/site-theme'
 import './globals.css'
 
 const bodoni = Bodoni_Moda({ 
@@ -52,17 +53,31 @@ export default async function RootLayout({
   children: React.ReactNode
 }>) {
   const siteContext = await resolveCurrentSite()
-  const [resolvedTheme, resolvedLayoutVersion, memorialBasics] = await Promise.all([
+  const onTenantSurface =
+    siteContext.source === "tenant-host" || siteContext.source === "query-param"
+  const [resolvedTheme, resolvedLayoutVersion, memorialBasics, sitePalette] = await Promise.all([
     getResolvedThemeForSite(siteContext.site?.id ?? null),
     getResolvedLayoutVersionForSite(siteContext.site?.id ?? null),
     siteContext.site?.id ? getMemorialBasics(siteContext.site.id) : Promise.resolve(null),
+    onTenantSurface && siteContext.site?.id
+      ? getSiteTheme(siteContext.site.id)
+      : Promise.resolve(null),
   ])
+  const paletteStyle = applyThemeToHtml(sitePalette).style
   const memorialPersonName =
     (memorialBasics?.memorialName ?? siteContext.site?.name ?? '').trim()
   const memorialKnownAs = (memorialBasics?.memorialKnownAs ?? '').trim()
 
   return (
     <html lang="en" className={`${bodoni.variable} ${geistMono.variable}`}>
+      <head>
+        {paletteStyle ? (
+          <style
+            data-site-palette={sitePalette?.preset ?? ""}
+            dangerouslySetInnerHTML={{ __html: paletteStyle }}
+          />
+        ) : null}
+      </head>
       <body
         className="font-sans antialiased min-h-screen"
         data-site-id={siteContext.site?.id ?? ''}

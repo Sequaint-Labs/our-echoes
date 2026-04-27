@@ -33,7 +33,7 @@ const ROUTES = [
   "/admin",
   "/admin/site-setup",
   "/admin/members",
-  "/admin/homepage-settings",
+  "/admin/site-settings",
   "/admin/timeline",
   "/admin/danger-zone",
   // /admin/approvals dropped — route does not exist in app/.
