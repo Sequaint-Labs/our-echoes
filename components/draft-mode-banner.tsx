@@ -8,7 +8,7 @@ export function DraftModeBanner({ siteSlug }: { siteSlug: string }) {
       aria-live="polite"
       className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900"
     >
-      <div className="mx-auto flex max-w-5xl flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mx-auto flex max-w-5xl flex-col items-center gap-2 text-center sm:flex-row sm:justify-center">
         <p>
           <span className="font-semibold">Draft mode</span> — only admins can see this site.
           Publish it when you&rsquo;re ready.
