@@ -209,140 +209,138 @@ export function PaletteEditor({ siteId, siteSlug, initialTheme }: PaletteEditorP
           </div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-          {/* Token editor */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-medium">Individual colors</h3>
-              <span
-                className={cn(
-                  "rounded-full border px-2 py-0.5 text-xs",
-                  merged.preset === "custom"
-                    ? "border-primary/40 text-primary"
-                    : "border-border text-muted-foreground",
-                )}
-              >
-                {merged.preset === "custom"
-                  ? "Custom"
-                  : (getPresetById(merged.preset)?.label ?? merged.preset)}
-              </span>
-            </div>
-            <div className="space-y-2">
-              {TOKEN_KEY_LIST.map((key) => {
-                const value = tokens[key]
-                const safe = isValidHexColor(value) ? value : "#000000"
-                return (
-                  <div
-                    key={key}
-                    className="grid grid-cols-[auto_1fr_120px] items-center gap-3 rounded-md border border-border bg-card/40 p-3"
-                  >
-                    <input
-                      type="color"
-                      value={safe}
-                      onChange={(e) => onTokenCommit(key, e.target.value)}
-                      className="h-9 w-9 cursor-pointer rounded border border-border bg-transparent p-0"
-                      aria-label={`${key} color`}
-                    />
-                    <div className="min-w-0">
-                      <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-                        {key}
-                      </Label>
-                      <p className="text-xs text-muted-foreground">{TOKEN_DESCRIPTIONS[key]}</p>
-                    </div>
-                    <Input
-                      type="text"
-                      value={value}
-                      onChange={(e) => onTokenChange(key, e.target.value)}
-                      onBlur={(e) => onTokenCommit(key, e.target.value)}
-                      spellCheck={false}
-                      className="font-mono text-xs"
-                    />
-                  </div>
-                )
-              })}
-            </div>
-            {lowContrast ? (
-              <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-900 dark:text-amber-200">
-                Heads up: foreground vs. background contrast ratio is{" "}
-                {fgBgRatio.toFixed(2)}:1 — below WCAG AA (4.5:1). Body text may be hard to read.
-              </p>
-            ) : null}
-          </div>
-
-          {/* Preview */}
-          <div className="space-y-3">
-            <h3 className="text-sm font-medium">Preview</h3>
+        {/* Preview */}
+        <div className="space-y-3">
+          <h3 className="text-sm font-medium">Preview</h3>
+          <div
+            style={previewVars}
+            className="space-y-3 rounded-lg border p-4"
+            data-palette-preview
+          >
             <div
-              style={previewVars}
-              className="space-y-3 rounded-lg border p-4"
-              data-palette-preview
+              className="rounded-md p-4"
+              style={{
+                backgroundColor: "var(--background)",
+                color: "var(--foreground)",
+                borderColor: "var(--border)",
+                borderWidth: 1,
+                borderStyle: "solid",
+              }}
             >
               <div
-                className="rounded-md p-4"
+                className="rounded-md p-3"
                 style={{
-                  backgroundColor: "var(--background)",
-                  color: "var(--foreground)",
+                  backgroundColor: "var(--card)",
                   borderColor: "var(--border)",
                   borderWidth: 1,
                   borderStyle: "solid",
                 }}
               >
+                <p
+                  className="font-serif text-xl"
+                  style={{ color: "var(--primary)", fontFamily: "var(--font-heading)" }}
+                >
+                  In loving memory
+                </p>
+                <p className="text-sm" style={{ color: "var(--foreground)" }}>
+                  A small preview of how memorial cards, headings, and buttons will appear.
+                </p>
                 <div
-                  className="rounded-md p-3"
+                  className="mt-3 rounded p-2 text-xs"
                   style={{
-                    backgroundColor: "var(--card)",
-                    borderColor: "var(--border)",
-                    borderWidth: 1,
-                    borderStyle: "solid",
+                    backgroundColor: "var(--muted)",
+                    color: "var(--foreground)",
                   }}
                 >
-                  <p
-                    className="font-serif text-xl"
-                    style={{ color: "var(--primary)", fontFamily: "var(--font-heading)" }}
-                  >
-                    In loving memory
-                  </p>
-                  <p className="text-sm" style={{ color: "var(--foreground)" }}>
-                    A small preview of how memorial cards, headings, and buttons will appear.
-                  </p>
-                  <div
-                    className="mt-3 rounded p-2 text-xs"
+                  Quiet, muted background area — used for grouped sections.
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <button
+                    type="button"
+                    className="rounded-md px-3 py-1.5 text-sm"
                     style={{
-                      backgroundColor: "var(--muted)",
-                      color: "var(--foreground)",
+                      backgroundColor: "var(--primary)",
+                      color: "var(--primary-foreground)",
                     }}
+                    tabIndex={-1}
                   >
-                    Quiet, muted background area — used for grouped sections.
-                  </div>
-                  <div className="mt-3 flex gap-2">
-                    <button
-                      type="button"
-                      className="rounded-md px-3 py-1.5 text-sm"
-                      style={{
-                        backgroundColor: "var(--primary)",
-                        color: "var(--primary-foreground)",
-                      }}
-                      tabIndex={-1}
-                    >
-                      Primary action
-                    </button>
-                    <button
-                      type="button"
-                      className="rounded-md border px-3 py-1.5 text-sm"
-                      style={{
-                        borderColor: "var(--accent)",
-                        color: "var(--accent)",
-                        backgroundColor: "transparent",
-                      }}
-                      tabIndex={-1}
-                    >
-                      Accent
-                    </button>
-                  </div>
+                    Primary action
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-md border px-3 py-1.5 text-sm"
+                    style={{
+                      borderColor: "var(--accent)",
+                      color: "var(--accent)",
+                      backgroundColor: "transparent",
+                    }}
+                    tabIndex={-1}
+                  >
+                    Accent
+                  </button>
                 </div>
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Token editor */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-medium">Individual colors</h3>
+            <span
+              className={cn(
+                "rounded-full border px-2 py-0.5 text-xs",
+                merged.preset === "custom"
+                  ? "border-primary/40 text-primary"
+                  : "border-border text-muted-foreground",
+              )}
+            >
+              {merged.preset === "custom"
+                ? "Custom"
+                : (getPresetById(merged.preset)?.label ?? merged.preset)}
+            </span>
+          </div>
+          <div className="space-y-2">
+            {TOKEN_KEY_LIST.map((key) => {
+              const value = tokens[key]
+              const safe = isValidHexColor(value) ? value : "#000000"
+              return (
+                <div
+                  key={key}
+                  className="grid grid-cols-[auto_1fr_120px] items-center gap-3 rounded-md border border-border bg-card/40 p-3"
+                >
+                  <input
+                    type="color"
+                    value={safe}
+                    onChange={(e) => onTokenCommit(key, e.target.value)}
+                    className="h-9 w-9 cursor-pointer rounded border border-border bg-transparent p-0"
+                    aria-label={`${key} color`}
+                  />
+                  <div className="min-w-0">
+                    <Label className="text-xs uppercase tracking-wide text-muted-foreground">
+                      {key}
+                    </Label>
+                    <p className="text-xs text-muted-foreground">{TOKEN_DESCRIPTIONS[key]}</p>
+                  </div>
+                  <Input
+                    type="text"
+                    value={value}
+                    onChange={(e) => onTokenChange(key, e.target.value)}
+                    onBlur={(e) => onTokenCommit(key, e.target.value)}
+                    spellCheck={false}
+                    className="font-mono text-xs"
+                  />
+                </div>
+              )
+            })}
+          </div>
+          {lowContrast ? (
+            <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-900 dark:text-amber-200">
+              Heads up: foreground vs. background contrast ratio is{" "}
+              {fgBgRatio.toFixed(2)}:1 — below WCAG AA (4.5:1). Body text may be hard to read.
+            </p>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 border-t pt-4">
