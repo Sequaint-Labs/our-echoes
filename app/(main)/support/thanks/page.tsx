@@ -2,6 +2,7 @@ import Link from "next/link"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { getStripeClient } from "@/lib/stripe/server"
+import { DonationSuccessTracker } from "./donation-success-tracker"
 
 type ThanksPageProps = {
   searchParams?: Promise<Record<string, string | string[] | undefined>>
@@ -54,6 +55,9 @@ export default async function DonationThanksPage({ searchParams }: ThanksPagePro
   let body = "We received your payment. A Stripe receipt is on its way to your inbox."
   let amountLabel = ""
   let pending = false
+  let amountCents: number | null = null
+  let currency: string | null = null
+  let paymentStatus: string | null = null
 
   if (process.env.STRIPE_SECRET_KEY) {
     try {
@@ -61,9 +65,12 @@ export default async function DonationThanksPage({ searchParams }: ThanksPagePro
       const session = await stripe.checkout.sessions.retrieve(sessionId, {
         expand: ["payment_intent"],
       })
-      amountLabel = formatAmount(session.amount_total ?? null, session.currency ?? null)
-      const paid = session.payment_status === "paid"
-      const unpaid = session.payment_status === "unpaid"
+      amountCents = session.amount_total ?? null
+      currency = session.currency ?? null
+      paymentStatus = session.payment_status ?? null
+      amountLabel = formatAmount(amountCents, currency)
+      const paid = paymentStatus === "paid"
+      const unpaid = paymentStatus === "unpaid"
       if (unpaid) {
         pending = true
         body =
@@ -79,6 +86,12 @@ export default async function DonationThanksPage({ searchParams }: ThanksPagePro
 
   return (
     <div className="py-12">
+      <DonationSuccessTracker
+        sessionId={sessionId}
+        amountCents={amountCents}
+        currency={currency}
+        paymentStatus={paymentStatus}
+      />
       <div className="container mx-auto max-w-2xl px-4">
         <Card className="border-gold/25">
           <CardHeader>
