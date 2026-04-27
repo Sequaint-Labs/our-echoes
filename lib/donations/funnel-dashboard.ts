@@ -43,6 +43,18 @@ export type PageViewRow = {
   path: string | null
 }
 
+export type PageViewFilter = "all" | "authenticated" | "anonymous"
+export type DonationStartedStatusFilter =
+  | "all"
+  | "requires_payment_method"
+  | "requires_confirmation"
+  | "requires_action"
+  | "processing"
+  | "requires_capture"
+  | "canceled"
+  | "succeeded"
+export type DonationSucceededStatusFilter = "all" | "succeeded" | "receipt_failed" | "refunded"
+
 export type DonationStartedRow = {
   id: string
   createdAt: string
@@ -215,6 +227,7 @@ export async function getPageViewRows(
   admin: AdminClient,
   sinceIso: string | null,
   page: number,
+  filter: PageViewFilter = "all",
 ): Promise<{ rows: PageViewRow[]; hasMore: boolean }> {
   const from = (page - 1) * PAGE_SIZE
   const to = from + PAGE_SIZE
@@ -224,6 +237,8 @@ export async function getPageViewRows(
     .eq("action", "donation_page_viewed")
     .order("created_at", { ascending: false })
     .range(from, to)
+  if (filter === "authenticated") q = q.not("user_id", "is", null)
+  if (filter === "anonymous") q = q.is("user_id", null)
   if (sinceIso) q = q.gte("created_at", sinceIso)
   const { data, error } = await q
   if (error) throw error
@@ -251,6 +266,7 @@ export async function getDonationStartedRows(
   sinceIso: string | null,
   page: number,
   includeTestDonations = false,
+  statusFilter: DonationStartedStatusFilter = "all",
 ): Promise<{ rows: DonationStartedRow[]; hasMore: boolean }> {
   const from = (page - 1) * PAGE_SIZE
   const to = from + PAGE_SIZE
@@ -262,6 +278,7 @@ export async function getDonationStartedRows(
     .order("created_at", { ascending: false })
     .range(from, to)
   if (!includeTestDonations) q = q.eq("is_test", false)
+  if (statusFilter !== "all") q = q.eq("status", statusFilter)
   if (sinceIso) q = q.gte("created_at", sinceIso)
   const { data, error } = await q
   if (error) throw error
@@ -298,6 +315,7 @@ export async function getDonationSucceededRows(
   sinceIso: string | null,
   page: number,
   includeTestDonations = false,
+  statusFilter: DonationSucceededStatusFilter = "all",
 ): Promise<{ rows: DonationSucceededRow[]; hasMore: boolean }> {
   const from = (page - 1) * PAGE_SIZE
   const to = from + PAGE_SIZE
@@ -311,6 +329,7 @@ export async function getDonationSucceededRows(
     .eq("status", "succeeded")
     .order("completed_at", { ascending: false })
     .range(from, to)
+  q = applySucceededStatusFilter(q, statusFilter)
   if (!includeTestDonations) q = q.eq("is_test", false)
   if (sinceIso) q = q.gte("completed_at", sinceIso)
   const { data, error } = await q
@@ -325,6 +344,7 @@ export async function getDonationSucceededRows(
       .eq("status", "succeeded")
       .order("completed_at", { ascending: false })
       .range(from, to)
+    fallback = applySucceededStatusFilter(fallback, statusFilter)
     if (!includeTestDonations) fallback = fallback.eq("is_test", false)
     if (sinceIso) fallback = fallback.gte("completed_at", sinceIso)
     const result = await fallback
@@ -332,6 +352,19 @@ export async function getDonationSucceededRows(
     return shapeSucceeded(result.data)
   }
   return shapeSucceeded(data)
+}
+
+function applySucceededStatusFilter<T extends { eq: Function; not: Function }>(
+  query: T,
+  statusFilter: DonationSucceededStatusFilter,
+): T {
+  if (statusFilter === "receipt_failed") {
+    return query.eq("donation_receipts.status", "failed") as T
+  }
+  if (statusFilter === "refunded") {
+    return query.not("donation_receipts.refund_status", "is", null) as T
+  }
+  return query
 }
 
 type RawReceipt = {

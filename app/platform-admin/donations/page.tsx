@@ -13,7 +13,15 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { setDonationTestFlagAction } from "./actions"
 import {
+  buildDonationsHref,
+  parseDonationsPageState,
+  resolveDonationsSearchParams,
+} from "./query-params.mjs"
+import {
   FUNNEL_RANGES,
+  type DonationStartedStatusFilter,
+  type DonationSucceededStatusFilter,
+  type PageViewFilter,
   formatEur,
   getDonationStartedRows,
   getDonationSucceededRows,
@@ -26,7 +34,7 @@ import {
 } from "@/lib/donations/funnel-dashboard"
 
 type DonationsPageProps = {
-  searchParams?: Record<string, string | string[] | undefined>
+  searchParams?: Promise<Record<string, string | string[] | undefined>>
 }
 
 const RANGE_LABEL: Record<FunnelRange, string> = {
@@ -35,6 +43,30 @@ const RANGE_LABEL: Record<FunnelRange, string> = {
   "90d": "90d",
   all: "All time",
 }
+
+const STAGE_1_FILTERS: Array<{ value: PageViewFilter; label: string }> = [
+  { value: "all", label: "All visitors" },
+  { value: "authenticated", label: "Signed in" },
+  { value: "anonymous", label: "Anonymous" },
+]
+
+const STAGE_2_STATUS_FILTERS: Array<{ value: DonationStartedStatusFilter; label: string }> = [
+  { value: "all", label: "All statuses" },
+  { value: "requires_payment_method", label: "Requires payment method" },
+  { value: "requires_confirmation", label: "Requires confirmation" },
+  { value: "requires_action", label: "Requires action" },
+  { value: "processing", label: "Processing" },
+  { value: "requires_capture", label: "Requires capture" },
+  { value: "canceled", label: "Canceled" },
+  { value: "succeeded", label: "Succeeded" },
+]
+
+const STAGE_3_STATUS_FILTERS: Array<{ value: DonationSucceededStatusFilter; label: string }> = [
+  { value: "all", label: "All outcomes" },
+  { value: "succeeded", label: "Succeeded only" },
+  { value: "receipt_failed", label: "Receipt failed" },
+  { value: "refunded", label: "Refunded" },
+]
 
 function fmtTimestamp(value: string | null | undefined): string {
   if (!value) return "—"
@@ -54,38 +86,6 @@ function fmtTimestamp(value: string | null | undefined): string {
 function shortId(id: string | null): string {
   if (!id) return "—"
   return id.length > 18 ? `${id.slice(0, 14)}…${id.slice(-4)}` : id
-}
-
-function parseShowTestDonations(value: string | string[] | undefined): boolean {
-  const v = Array.isArray(value) ? value[0] : value
-  return v === "1" || v === "true"
-}
-
-function pageHrefFor(
-  range: FunnelRange,
-  pageParam: string,
-  page: number,
-  showTestDonations: boolean,
-): string {
-  const params = new URLSearchParams()
-  params.set("range", range)
-  params.set(pageParam, String(page))
-  if (showTestDonations) params.set("show_tests", "1")
-  return `/platform-admin/donations?${params.toString()}`
-}
-
-function rangeHref(range: FunnelRange, showTestDonations: boolean): string {
-  const params = new URLSearchParams()
-  params.set("range", range)
-  if (showTestDonations) params.set("show_tests", "1")
-  return `/platform-admin/donations?${params.toString()}`
-}
-
-function showTestHref(range: FunnelRange, enabled: boolean): string {
-  const params = new URLSearchParams()
-  params.set("range", range)
-  if (enabled) params.set("show_tests", "1")
-  return `/platform-admin/donations?${params.toString()}`
 }
 
 export default async function DonationsFunnelPage({ searchParams }: DonationsPageProps) {
@@ -118,19 +118,33 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
     )
   }
 
-  const range = parseRange(searchParams?.range)
-  const showTestDonations = parseShowTestDonations(searchParams?.show_tests)
+  const params = await resolveDonationsSearchParams(searchParams)
+  const pageState = parseDonationsPageState(params)
+  const range = parseRange(pageState.range)
+  const showTestDonations = pageState.showTests
   const sinceIso = rangeStartIso(range)
 
-  const pvPage = parsePage(searchParams?.pv_page)
-  const startedPage = parsePage(searchParams?.s_page)
-  const succeededPage = parsePage(searchParams?.ok_page)
+  const pvPage = parsePage(String(pageState.pvPage))
+  const startedPage = parsePage(String(pageState.startedPage))
+  const succeededPage = parsePage(String(pageState.succeededPage))
 
   const [kpis, pageViews, started, succeeded] = await Promise.all([
     getFunnelKpis(admin, sinceIso, false),
-    getPageViewRows(admin, sinceIso, pvPage),
-    getDonationStartedRows(admin, sinceIso, startedPage, showTestDonations),
-    getDonationSucceededRows(admin, sinceIso, succeededPage, showTestDonations),
+    getPageViewRows(admin, sinceIso, pvPage, pageState.pvFilter),
+    getDonationStartedRows(
+      admin,
+      sinceIso,
+      startedPage,
+      showTestDonations,
+      pageState.startedStatus,
+    ),
+    getDonationSucceededRows(
+      admin,
+      sinceIso,
+      succeededPage,
+      showTestDonations,
+      pageState.succeededStatus,
+    ),
   ])
 
   const conversionLabel =
@@ -153,11 +167,11 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
               size="sm"
               variant={range === r ? "default" : "outline"}
             >
-              <Link href={rangeHref(r, showTestDonations)}>{RANGE_LABEL[r]}</Link>
+              <Link href={buildDonationsHref(pageState, { range: r })}>{RANGE_LABEL[r]}</Link>
             </Button>
           ))}
           <Button asChild size="sm" variant={showTestDonations ? "secondary" : "outline"}>
-            <Link href={showTestHref(range, !showTestDonations)}>
+            <Link href={buildDonationsHref(pageState, { showTests: !showTestDonations })}>
               {showTestDonations ? "Hide test donations" : "Show test donations"}
             </Link>
           </Button>
@@ -201,7 +215,9 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
               {formatEur(kpis.totalRaisedEurCents, "eur")}
             </p>
             <p className="text-xs text-muted-foreground">Sum of succeeded EUR donations</p>
-            <p className="text-xs text-muted-foreground">Test donations are excluded.</p>
+            <p className="text-xs text-muted-foreground">
+              KPI cards always exclude test donations.
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -236,6 +252,26 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
           </CardDescription>
         </CardHeader>
         <CardContent>
+          <div className="mb-3 flex flex-wrap gap-2">
+            {STAGE_1_FILTERS.map((option) => (
+              <Button
+                key={option.value}
+                asChild
+                size="sm"
+                variant={pageState.pvFilter === option.value ? "default" : "outline"}
+              >
+                <Link
+                  href={buildDonationsHref(
+                    pageState,
+                    { pvFilter: option.value },
+                    ["pvPage"],
+                  )}
+                >
+                  {option.label}
+                </Link>
+              </Button>
+            ))}
+          </div>
           {pageViews.rows.length === 0 ? (
             <p className="text-sm text-muted-foreground">No page views recorded for this range yet.</p>
           ) : (
@@ -263,7 +299,7 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
           <PaginationLinks
             currentPage={pvPage}
             hasMore={pageViews.hasMore}
-            buildHref={(p) => pageHrefFor(range, "pv_page", p, showTestDonations)}
+            buildHref={(p) => buildDonationsHref(pageState, { pvPage: p })}
           />
         </CardContent>
       </Card>
@@ -277,6 +313,26 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
           </CardDescription>
         </CardHeader>
         <CardContent>
+          <div className="mb-3 flex flex-wrap gap-2">
+            {STAGE_2_STATUS_FILTERS.map((option) => (
+              <Button
+                key={option.value}
+                asChild
+                size="sm"
+                variant={pageState.startedStatus === option.value ? "default" : "outline"}
+              >
+                <Link
+                  href={buildDonationsHref(
+                    pageState,
+                    { startedStatus: option.value },
+                    ["startedPage"],
+                  )}
+                >
+                  {option.label}
+                </Link>
+              </Button>
+            ))}
+          </div>
           {started.rows.length === 0 ? (
             <p className="text-sm text-muted-foreground">No donations have been started yet.</p>
           ) : (
@@ -334,7 +390,7 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
           <PaginationLinks
             currentPage={startedPage}
             hasMore={started.hasMore}
-            buildHref={(p) => pageHrefFor(range, "s_page", p, showTestDonations)}
+            buildHref={(p) => buildDonationsHref(pageState, { startedPage: p })}
           />
         </CardContent>
       </Card>
@@ -348,6 +404,26 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
           </CardDescription>
         </CardHeader>
         <CardContent>
+          <div className="mb-3 flex flex-wrap gap-2">
+            {STAGE_3_STATUS_FILTERS.map((option) => (
+              <Button
+                key={option.value}
+                asChild
+                size="sm"
+                variant={pageState.succeededStatus === option.value ? "default" : "outline"}
+              >
+                <Link
+                  href={buildDonationsHref(
+                    pageState,
+                    { succeededStatus: option.value },
+                    ["succeededPage"],
+                  )}
+                >
+                  {option.label}
+                </Link>
+              </Button>
+            ))}
+          </div>
           {succeeded.rows.length === 0 ? (
             <p className="text-sm text-muted-foreground">No succeeded donations recorded for this range yet.</p>
           ) : (
@@ -415,7 +491,7 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
           <PaginationLinks
             currentPage={succeededPage}
             hasMore={succeeded.hasMore}
-            buildHref={(p) => pageHrefFor(range, "ok_page", p, showTestDonations)}
+            buildHref={(p) => buildDonationsHref(pageState, { succeededPage: p })}
           />
         </CardContent>
       </Card>

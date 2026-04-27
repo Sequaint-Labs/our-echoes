@@ -43,6 +43,16 @@ test("summarizeRefundRows excludes test refunds by default", () => {
   assert.equal(result.refundedSumCents, 500)
 })
 
+test("summarizeRefundRows can include test refunds when requested", () => {
+  const rows = [
+    { refunded_amount: 500, refund_status: "partial", currency: "eur", is_test: false },
+    { refunded_amount: 700, refund_status: "full", currency: "eur", is_test: true },
+  ]
+  const result = summarizeRefundRows(rows, true)
+  assert.equal(result.count, 2)
+  assert.equal(result.refundedSumCents, 1200)
+})
+
 test("buildFunnelKpisFromSummaries computes conversion and net raised", () => {
   const kpis = buildFunnelKpisFromSummaries({
     pageViews: 10,
