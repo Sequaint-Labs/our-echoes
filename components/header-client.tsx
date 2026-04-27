@@ -25,12 +25,14 @@ interface HeaderClientProps {
   initialUserData: HeaderUserData | null
   initialSiteSlug?: string | null
   initialSiteName?: string | null
+  initialSupabaseAvailable?: boolean
 }
 
 export function HeaderClient({
   initialUserData,
   initialSiteSlug = null,
   initialSiteName = null,
+  initialSupabaseAvailable = true,
 }: HeaderClientProps) {
   const pathname = usePathname()
   const router = useRouter()
@@ -39,11 +41,14 @@ export function HeaderClient({
   const [siteSlug, setSiteSlug] = useState<string | null>(initialSiteSlug)
   const [siteName, setSiteName] = useState<string | null>(initialSiteName)
   const [isOpen, setIsOpen] = useState(false)
-  const [supabase] = useState(() => createClient())
+  const supabaseAvailable = initialSupabaseAvailable
+  const [supabase] = useState(() => supabaseAvailable ? createClient() : null)
   const [isPending, startTransition] = useTransition()
 
   // Listen for auth state changes (sign out, sign in from another tab)
   useEffect(() => {
+    if (!supabase) return
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") {
         setUserData(null)
@@ -67,6 +72,8 @@ export function HeaderClient({
   }, [pathname])
 
   const handleSignOut = async () => {
+    if (!supabase) return
+
     await supabase.auth.signOut()
     setUserData(null)
     window.location.href = "/"
@@ -217,18 +224,20 @@ export function HeaderClient({
                         Admin Panel
                       </Link>
                     )}
-                    <FeedbackDialog
-                      onOpenChange={(open) => { if (!open) closeMenu() }}
-                      trigger={
-                        <button
-                          type="button"
-                          className={`${navItemBase} flex w-full items-center gap-2 text-left ${navItemInactive}`}
-                        >
-                          <MessageSquarePlus className="h-4 w-4 shrink-0" />
-                          Send Feedback
-                        </button>
-                      }
-                    />
+                    {supabaseAvailable && (
+                      <FeedbackDialog
+                        onOpenChange={(open) => { if (!open) closeMenu() }}
+                        trigger={
+                          <button
+                            type="button"
+                            className={`${navItemBase} flex w-full items-center gap-2 text-left ${navItemInactive}`}
+                          >
+                            <MessageSquarePlus className="h-4 w-4 shrink-0" />
+                            Send Feedback
+                          </button>
+                        }
+                      />
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -257,18 +266,20 @@ export function HeaderClient({
                     >
                       Sign In
                     </Link>
-                    <FeedbackDialog
-                      onOpenChange={(open) => { if (!open) closeMenu() }}
-                      trigger={
-                        <button
-                          type="button"
-                          className={`${navItemBase} flex w-full items-center gap-2 text-left ${navItemInactive}`}
-                        >
-                          <MessageSquarePlus className="h-4 w-4 shrink-0" />
-                          Send Feedback
-                        </button>
-                      }
-                    />
+                    {supabaseAvailable && (
+                      <FeedbackDialog
+                        onOpenChange={(open) => { if (!open) closeMenu() }}
+                        trigger={
+                          <button
+                            type="button"
+                            className={`${navItemBase} flex w-full items-center gap-2 text-left ${navItemInactive}`}
+                          >
+                            <MessageSquarePlus className="h-4 w-4 shrink-0" />
+                            Send Feedback
+                          </button>
+                        }
+                      />
+                    )}
                   </div>
                 )}
               </div>

@@ -1,11 +1,23 @@
 import { hasPlatformManagementRole } from "@/lib/authz/memberships"
+import { hasSupabasePublicEnv } from "@/lib/supabase/config"
 import { createClient } from "@/lib/supabase/server"
 import { HeaderClient, type HeaderUserData } from "@/components/header-client"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
 
 export async function HeaderWrapper() {
-  const supabase = await createClient()
   const siteContext = await resolveCurrentSite()
+  if (!hasSupabasePublicEnv()) {
+    return (
+      <HeaderClient
+        initialUserData={null}
+        initialSiteSlug={siteContext.site?.slug ?? null}
+        initialSiteName={siteContext.site?.name ?? null}
+        initialSupabaseAvailable={false}
+      />
+    )
+  }
+
+  const supabase = await createClient()
   
   const { data: { user } } = await supabase.auth.getUser()
   
@@ -46,6 +58,7 @@ export async function HeaderWrapper() {
       initialUserData={userData}
       initialSiteSlug={siteContext.site?.slug ?? null}
       initialSiteName={siteContext.site?.name ?? null}
+      initialSupabaseAvailable={true}
     />
   )
 }

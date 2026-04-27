@@ -1,6 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
-import { getSupabaseCookieOptions } from './config'
+import { getSupabaseCookieOptions, hasSupabasePublicEnv } from './config'
 
 /**
  * Especially important if using Fluid compute: Don't put this client in a
@@ -10,6 +10,10 @@ import { getSupabaseCookieOptions } from './config'
 export async function createClient() {
   const cookieStore = await cookies()
   const isSecure = process.env.NODE_ENV === 'production'
+
+  if (!hasSupabasePublicEnv()) {
+    throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY')
+  }
 
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
