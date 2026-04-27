@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { redirect } from "next/navigation"
+import { Palette } from "lucide-react"
 import { MemorialBasicsEditor } from "@/components/admin/memorial-basics-editor"
 import { PublishStateCard } from "@/components/admin/publish-state-card"
 import { Card, CardContent } from "@/components/ui/card"
@@ -79,6 +80,28 @@ export default async function SiteSetupPage(props: PageProps<"/admin/site-setup"
         siteSlug={siteContext.site.slug}
         initial={memorialBasics}
       />
+
+      <Card className="border-gold/25 bg-muted/30">
+        <CardContent className="flex items-start gap-3 p-4 text-sm">
+          <Palette className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+          <div className="space-y-1">
+            <p className="font-medium text-foreground">
+              Make it feel personal — choose your colors
+            </p>
+            <p className="text-muted-foreground">
+              Pick a preset palette or fine-tune individual colors for {memorialName}&apos;s
+              memorial in{" "}
+              <Link
+                href={`/admin/site-settings?site=${siteContext.site.slug}`}
+                className="font-medium text-primary underline underline-offset-4"
+              >
+                Site Settings
+              </Link>
+              .
+            </p>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   )
 }
