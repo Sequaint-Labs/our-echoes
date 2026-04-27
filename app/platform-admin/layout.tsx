@@ -80,7 +80,7 @@ export default async function PlatformAdminLayout({
                         href={`https://${site.slug}.ourechoes.org/admin`}
                         className="font-medium text-primary underline underline-offset-4"
                       >
-                        {site.memorialName} ({site.slug}.ourechoes.org/admin)
+                        {site.memorialName} ({site.slug}.OurEchoes.org/admin)
                       </Link>
                     </li>
                   ))}

@@ -31,7 +31,7 @@ export default async function MembersPage() {
       <Card>
         <CardContent className="p-6 text-sm text-muted-foreground">
           No active site. Open this page from a memorial subdomain (e.g.{" "}
-          <span className="font-mono">name.ourechoes.org/admin/members</span>) or with{" "}
+          <span className="font-mono">name.OurEchoes.org/admin/members</span>) or with{" "}
           <span className="font-mono">?site=&lt;slug&gt;</span> in local dev.
         </CardContent>
       </Card>

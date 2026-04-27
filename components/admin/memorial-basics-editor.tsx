@@ -94,7 +94,7 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
       return (
         <p className="flex items-center gap-1.5 text-xs text-green-700">
           <Check className="h-3 w-3" />
-          {slug}.ourechoes.org is available
+          {slug}.OurEchoes.org is available
         </p>
       )
     }
@@ -102,7 +102,7 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
       return (
         <p className="flex items-center gap-1.5 text-xs text-destructive">
           <X className="h-3 w-3" />
-          {slug}.ourechoes.org is already taken
+          {slug}.OurEchoes.org is already taken
         </p>
       )
     }
@@ -200,7 +200,7 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
 
       if (result.slugChanged && result.newSlug) {
         toast.success(
-          `Subdomain changed to ${result.newSlug}.ourechoes.org. Redirecting...`,
+          `Subdomain changed to ${result.newSlug}.OurEchoes.org. Redirecting...`,
         )
         const newSlug = result.newSlug
         if (typeof window !== "undefined") {
@@ -317,7 +317,7 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
                 className="min-w-0 flex-1 bg-transparent px-3 py-2 text-base outline-none md:text-sm"
               />
               <span className="flex select-none items-center bg-muted px-3 text-sm text-muted-foreground border-l border-input">
-                .ourechoes.org
+                .OurEchoes.org
               </span>
             </div>
             {slugStatusContent}

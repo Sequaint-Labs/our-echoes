@@ -108,7 +108,7 @@ export default async function PlatformSiteDetailPage({
           {memorialName}
         </h1>
         <p className="text-muted-foreground font-mono text-sm">
-          {summary.slug}.ourechoes.org
+          {summary.slug}.OurEchoes.org
         </p>
         {summary.name && summary.name !== memorialName ? (
           <p className="text-xs text-muted-foreground">

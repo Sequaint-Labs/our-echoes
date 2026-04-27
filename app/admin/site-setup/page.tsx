@@ -65,7 +65,7 @@ export default async function SiteSetupPage(props: PageProps<"/admin/site-setup"
         <h1 className="text-2xl font-semibold text-primary md:text-3xl">Memorial Setup</h1>
         <p className="text-muted-foreground">
           Memorial: <span className="font-medium">{memorialName}</span> (
-          <span className="font-mono">{siteContext.site.slug}.ourechoes.org</span>)
+          <span className="font-mono">{siteContext.site.slug}.OurEchoes.org</span>)
         </p>
       </div>
 

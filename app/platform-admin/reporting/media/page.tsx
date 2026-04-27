@@ -147,7 +147,7 @@ export default async function MediaReportingPage({ searchParams }: MediaReportin
                     <tr key={row.siteId} className="border-b">
                       <td className="px-2 py-2">
                         <div className="font-medium">{row.siteName}</div>
-                        <div className="text-xs text-muted-foreground">{row.siteSlug}.ourechoes.org</div>
+                        <div className="text-xs text-muted-foreground">{row.siteSlug}.OurEchoes.org</div>
                       </td>
                       <td className="px-2 py-2">{row.photoUploads}</td>
                       <td className="px-2 py-2">{row.videoUploads}</td>

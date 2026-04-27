@@ -106,7 +106,7 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
       return (
         <p className="flex items-center gap-1.5 text-xs text-green-700">
           <Check className="h-3 w-3" />
-          {slug}.ourechoes.org is available
+          {slug}.OurEchoes.org is available
         </p>
       )
     }
@@ -114,7 +114,7 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
       return (
         <p className="flex items-center gap-1.5 text-xs text-destructive">
           <X className="h-3 w-3" />
-          {slug}.ourechoes.org is already taken
+          {slug}.OurEchoes.org is already taken
         </p>
       )
     }
@@ -143,7 +143,7 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
               <p className="text-sm text-muted-foreground">
                 Your memorial is reserved at{" "}
                 <span className="font-medium text-foreground">
-                  {slug}.ourechoes.org
+                  {slug}.OurEchoes.org
                 </span>
                 .
               </p>
@@ -157,7 +157,7 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
               <li>
                 You&apos;ll be taken to the Memorial Setup page on{" "}
                 <span className="font-medium text-foreground">
-                  {slug}.ourechoes.org
+                  {slug}.OurEchoes.org
                 </span>
                 . That subdomain is now your private workspace for this memorial.
               </li>
@@ -194,7 +194,7 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
           </div>
 
           <p className="text-xs text-muted-foreground">
-            Tip: bookmark <span className="font-mono">{slug}.ourechoes.org/admin</span> so you
+            Tip: bookmark <span className="font-mono">{slug}.OurEchoes.org/admin</span> so you
             can come back to manage this memorial any time.
           </p>
         </CardContent>
@@ -263,12 +263,12 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
                 className="min-w-0 flex-1 bg-transparent px-3 py-2 text-base outline-none md:text-sm"
               />
               <span className="flex select-none items-center bg-muted px-3 text-sm text-muted-foreground border-l border-input">
-                .ourechoes.org
+                .OurEchoes.org
               </span>
             </div>
             {slugStatusContent ?? (
               <p className="text-xs text-muted-foreground">
-                Example: <span className="font-medium">name.ourechoes.org</span>
+                Example: <span className="font-medium">name.OurEchoes.org</span>
               </p>
             )}
           </div>

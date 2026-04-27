@@ -253,7 +253,7 @@ export function PlatformSitesClient({ rows }: { rows: PlatformSiteRow[] }) {
                         {row.name ?? <span className="italic">(unset)</span>}
                       </td>
                       <td className="py-3 pr-4 font-mono text-xs text-muted-foreground">
-                        {row.slug}.ourechoes.org
+                        {row.slug}.OurEchoes.org
                       </td>
                       <td className="py-3 pr-4 text-xs">
                         <div className="flex flex-col gap-1">

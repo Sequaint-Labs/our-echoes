@@ -147,7 +147,7 @@ function NavLinks({
             </p>
           ) : null}
           <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
-            {effectiveSlug}.ourechoes.org
+            {effectiveSlug}.OurEchoes.org
           </p>
           {!tenantHostSlug ? (
             <p className="mt-0.5 text-[11px] text-muted-foreground">via ?site= (local dev)</p>

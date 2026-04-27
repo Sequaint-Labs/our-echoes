@@ -17,7 +17,7 @@ export default async function TimelineEditorPage(props: PageProps<"/admin/timeli
       <Card>
         <CardContent className="p-6 text-sm text-muted-foreground">
           No active site. Open this page from a memorial subdomain (e.g.{" "}
-          <span className="font-mono">name.ourechoes.org/admin/timeline</span>) or with{" "}
+          <span className="font-mono">name.OurEchoes.org/admin/timeline</span>) or with{" "}
           <span className="font-mono">?site=&lt;slug&gt;</span> in local dev.{" "}
           <Link href="/admin" className="text-primary underline">Back to admin</Link>.
         </CardContent>

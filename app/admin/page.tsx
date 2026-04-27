@@ -161,7 +161,7 @@ export default async function AdminDashboardPage({ searchParams }: AdminDashboar
               Memorial: <span className="font-medium">{memorialName}</span>
             </p>
             <p className="text-xs text-muted-foreground mt-1">
-              Host: <span className="font-mono">{siteContext.site.slug}.ourechoes.org</span>
+              Host: <span className="font-mono">{siteContext.site.slug}.OurEchoes.org</span>
             </p>
           </>
         ) : (
