@@ -243,35 +243,46 @@ export async function createMemorialSiteAction(
     if (eventTypesError) throw eventTypesError
 
     const today = new Date()
-    const fallbackBirth = `${today.getFullYear() - 70}-01-01`
-    const fallbackDeath = `${today.getFullYear()}-01-01`
+    const todayIso = today.toISOString().slice(0, 10)
 
-    const timelineRows = [
-      {
+    const timelineRows: Array<{
+      site_id: string
+      title: string
+      description: string
+      event_date: string
+      display_order: number
+      event_type: string
+    }> = []
+
+    let displayOrder = 1
+    if (birthDateInput) {
+      timelineRows.push({
         site_id: siteId,
         title: `${personNameInput} was born`,
         description: "A new life and story began.",
-        event_date: birthDateInput || fallbackBirth,
-        display_order: 1,
+        event_date: birthDateInput,
+        display_order: displayOrder++,
         event_type: "birth",
-      },
-      {
-        site_id: siteId,
-        title: "Life moments and memories",
-        description: "Add milestones, travels, and memorable family moments here.",
-        event_date: birthDateInput || fallbackBirth,
-        display_order: 2,
-        event_type: "milestone",
-      },
-      {
+      })
+    }
+    timelineRows.push({
+      site_id: siteId,
+      title: "Life moments and memories",
+      description: "Add milestones, travels, and memorable family moments here.",
+      event_date: birthDateInput || todayIso,
+      display_order: displayOrder++,
+      event_type: "milestone",
+    })
+    if (deathDateInput) {
+      timelineRows.push({
         site_id: siteId,
         title: `${personNameInput} passed away`,
         description: "A final chapter that lives on through shared memories.",
-        event_date: deathDateInput || fallbackDeath,
-        display_order: 3,
+        event_date: deathDateInput,
+        display_order: displayOrder++,
         event_type: "death",
-      },
-    ]
+      })
+    }
 
     const { error: timelineError } = await admin
       .from("timeline_events")

@@ -30,6 +30,7 @@ type ThemeTokens = {
   border: string
   foreground: string
   accent: string
+  gold: string
 }
 type Theme = { preset: string; tokens: ThemeTokens }
 import {
@@ -254,6 +255,14 @@ export function PaletteEditor({ siteId, siteSlug, initialTheme }: PaletteEditorP
                 >
                   Quiet, muted background area — used for grouped sections.
                 </div>
+                <div
+                  aria-hidden
+                  className="mt-3 h-px"
+                  style={{
+                    background:
+                      "linear-gradient(90deg, transparent, var(--gold), transparent)",
+                  }}
+                />
                 <div className="mt-3 flex gap-2">
                   <button
                     type="button"

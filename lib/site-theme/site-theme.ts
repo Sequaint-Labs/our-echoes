@@ -16,6 +16,7 @@ export type SiteTheme = {
     border: string
     foreground: string
     accent: string
+    gold: string
   }
 }
 
