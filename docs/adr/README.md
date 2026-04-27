@@ -17,7 +17,7 @@ Keep ADRs short, practical, and linked to the architecture source of truth.
 - File name format: `NNNN-short-kebab-case-title.md`
 - Numbering: increment by 1 (0001, 0002, ...)
 - Allowed status values: `Proposed`, `Accepted`, `Superseded`, `Deprecated`
-- Canonical role terms: `Platform Owner`, `Platform Admin`, `Memorial Owner`, `Memorial Admin`, `Contributor`, `Visitor`
+- Canonical role terms: `Platform Owner`, `Platform Admin`, `Memorial Admin`, `Contributor`, `Visitor` (see ADR-0019; `Memorial Owner` is retired)
 
 ## ADR Index
 
@@ -34,6 +34,18 @@ Keep ADRs short, practical, and linked to the architecture source of truth.
 | 0008 | Layout version migration and support scaffolding MVP | Accepted | 2026-04-26 | [ADR](0008-layout-version-migration-and-support-scaffolding.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
 | 0009 | Non-Stripe moderation and media reporting baseline | Accepted | 2026-04-26 | [ADR](0009-non-stripe-moderation-and-media-reporting-baseline.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
 | 0010 | Pre-auth create intake and auth redirect cookie | Accepted | 2026-04-26 | [ADR](0010-pre-auth-create-intake-and-auth-redirect-cookie.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
+| 0011 | Admin URL split and host routing | Accepted | 2026-04-26 | [ADR](0011-admin-url-split-and-host-routing.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
+| 0012 | Analytics with Google Consent Mode v2 (anonymous-before-consent) | Accepted | 2026-04-26 | [ADR](0012-analytics-and-consent-mode.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
+| 0013 | Site lifecycle - suspend, soft-delete, hard-purge, owner export | Accepted | 2026-04-26 | [ADR](0013-site-lifecycle-suspend-delete-export.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
+| 0014 | User deletion cascade policy and content preservation | Accepted | 2026-04-26 | [ADR](0014-user-deletion-cascade-and-content-preservation.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
+| 0015 | Memorial subdomain rename from Memorial Basics editor | Accepted | 2026-04-26 | [ADR](0015-memorial-subdomain-rename.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
+| 0016 | Cross-subdomain auth cookie scope | Accepted | 2026-04-26 | [ADR](0016-cross-subdomain-auth-cookie-scope.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
+| 0017 | Origin Story is a platform-global record | Accepted | 2026-04-26 | [ADR](0017-origin-story-is-platform-global.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
+| 0018 | Unified "Manage Admins" screen | Accepted | 2026-04-26 | [ADR](0018-unified-manage-admins-screen.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
+| 0019 | Collapse Memorial Owner into Memorial Admin and add per-site `is_unmoderated` flag | Accepted | 2026-04-27 | [ADR](0019-collapse-memorial-owner-into-admin-and-add-unmoderated-flag.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
+| 0020 | One-time EUR donation flow via Stripe Checkout | Accepted | 2026-04-26 | [ADR](0020-stripe-donation-flow.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
+| 0021 | Memorial publish / unpublish (draft mode) | Accepted | 2026-04-27 | [ADR](0021-memorial-publish-unpublish.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
+| 0022 | Canonical platform host is `www.ourechoes.org` | Accepted | 2026-04-26 | [ADR](0022-canonical-host-is-www.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
 
 
 ## Lightweight Rules

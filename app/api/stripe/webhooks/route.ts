@@ -1,23 +1,23 @@
 import { NextResponse } from "next/server"
 import type Stripe from "stripe"
 import {
-  NonRetryableWebhookError,
   buildWebhookFailureUpdate,
   buildWebhookProcessingUpdate,
   buildWebhookSuccessUpdate,
   isNonRetryableWebhookError,
 } from "@/lib/donations/donation-workflow.mjs"
 import {
-  getDonationIntentByCheckoutSessionId,
-  getDonationIntentById,
+  SUPPORTED_DONATION_WEBHOOK_EVENTS,
+  processStripeDonationEvent,
+} from "@/lib/donations/webhook-processing.mjs"
+import {
   getWebhookEventByStripeId,
-  updateDonationIntentById,
   updateWebhookEventById,
-  upsertDonationReceipt,
   upsertWebhookEvent,
 } from "@/lib/donations/store"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { getStripeClient, getStripeWebhookSecret } from "@/lib/stripe/server"
+import { logActivity } from "@/lib/activity-log"
 
 export const runtime = "nodejs"
 
@@ -34,81 +34,10 @@ function asStringRecord(input: unknown): Record<string, string> {
   )
 }
 
-function extractMetadata(event: Stripe.Event): Record<string, string> {
-  if (event.type === "checkout.session.completed") {
-    return asStringRecord((event.data.object as Stripe.Checkout.Session).metadata)
-  }
-  return {}
-}
-
 function getSiteIdFromEvent(event: Stripe.Event): string | null {
-  const metadata = extractMetadata(event)
+  const obj = event.data.object as { metadata?: Record<string, unknown> } | null
+  const metadata = asStringRecord(obj?.metadata ?? {})
   return metadata.site_id ?? null
-}
-
-async function processCheckoutSessionCompleted(
-  admin: ReturnType<typeof createAdminClient>,
-  event: Stripe.Event,
-): Promise<void> {
-  const session = event.data.object as Stripe.Checkout.Session
-  const metadata = extractMetadata(event)
-  const donationIntentIdFromMetadata = metadata.donation_intent_id ?? null
-  const intent = donationIntentIdFromMetadata
-    ? await getDonationIntentById(admin, donationIntentIdFromMetadata)
-    : await getDonationIntentByCheckoutSessionId(admin, session.id)
-
-  if (!intent) {
-    throw new NonRetryableWebhookError("Donation intent could not be found for checkout completion event.")
-  }
-
-  const nowIso = new Date().toISOString()
-  const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : null
-
-  await updateDonationIntentById(admin, intent.id, {
-    status: "succeeded",
-    stripe_product_id: metadata.stripe_product_id ?? intent.stripe_product_id,
-    stripe_default_price_id: metadata.stripe_default_price_id ?? intent.stripe_default_price_id,
-    stripe_checkout_session_id: session.id,
-    stripe_payment_intent_id: paymentIntentId,
-    completed_at: nowIso,
-    failure_code: null,
-    failure_message: null,
-    updated_at: nowIso,
-    metadata: {
-      webhook_event_id: event.id,
-      webhook_event_type: event.type,
-      payment_status: session.payment_status ?? null,
-    },
-  })
-
-  await upsertDonationReceipt(admin, {
-    site_id: intent.site_id,
-    donation_intent_id: intent.id,
-    stripe_event_id: event.id,
-    stripe_charge_id: null,
-    stripe_payment_intent_id: paymentIntentId,
-    amount_cents: session.amount_total ?? intent.amount_cents,
-    currency: session.currency ?? intent.currency,
-    donor_email: session.customer_details?.email ?? intent.donor_email,
-    receipt_url: null,
-    status: "ready",
-    metadata: {
-      stripe_product_id: metadata.stripe_product_id ?? intent.stripe_product_id,
-      stripe_default_price_id: metadata.stripe_default_price_id ?? intent.stripe_default_price_id,
-      stripe_checkout_session_id: session.id,
-      payment_status: session.payment_status ?? null,
-    },
-    updated_at: nowIso,
-  })
-}
-
-async function handleDonationWebhookEvent(
-  admin: ReturnType<typeof createAdminClient>,
-  event: Stripe.Event,
-): Promise<void> {
-  if (event.type === "checkout.session.completed") {
-    await processCheckoutSessionCompleted(admin, event)
-  }
 }
 
 export async function POST(request: Request) {
@@ -117,19 +46,29 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "missing_signature" }, { status: 400 })
   }
 
+  if (!process.env.STRIPE_SECRET_KEY || !process.env.STRIPE_WEBHOOK_SECRET) {
+    console.error("[Stripe Webhook] Stripe env vars are not configured.")
+    return NextResponse.json(
+      { ok: false, error: "stripe_not_configured" },
+      { status: 503 },
+    )
+  }
+
   let admin: ReturnType<typeof createAdminClient>
   try {
     admin = createAdminClient()
   } catch {
     return NextResponse.json(
       { ok: false, error: "service_role_not_configured" },
-      { status: 500 },
+      { status: 503 },
     )
   }
 
+  // App Router requires reading the raw body for signature verification.
+  const rawBody = await request.text()
+
   let event: Stripe.Event
   try {
-    const rawBody = await request.text()
     event = getStripeClient().webhooks.constructEvent(
       rawBody,
       signature,
@@ -165,17 +104,19 @@ export async function POST(request: Request) {
   })
 
   try {
-    if (event.type === "checkout.session.completed") {
-      await handleDonationWebhookEvent(admin, event)
+    let processed = false
+    let ignored = true
+    if (SUPPORTED_DONATION_WEBHOOK_EVENTS.has(event.type)) {
+      const result = await processStripeDonationEvent(
+        { admin, logActivity },
+        event as unknown as { id: string; type: string; data: { object: unknown } },
+      )
+      processed = result.processed
+      ignored = result.ignored
     }
     const successPatch = buildWebhookSuccessUpdate(new Date().toISOString())
     await updateWebhookEventById(admin, webhookRecord.id, successPatch)
-    return NextResponse.json({
-      ok: true,
-      processed: event.type === "checkout.session.completed",
-      ignored: event.type !== "checkout.session.completed",
-      eventId: event.id,
-    })
+    return NextResponse.json({ ok: true, processed, ignored, eventId: event.id })
   } catch (error) {
     const failurePatch = buildWebhookFailureUpdate(error, new Date().toISOString())
     await updateWebhookEventById(admin, webhookRecord.id, failurePatch)

@@ -1,4 +1,4 @@
-# Linear Bootstrap for Our Echoes
+# Linear Bootstrap for OurEchoes.org
 
 This document bootstraps Linear tracking from the current in-repo execution state.
 
@@ -9,7 +9,7 @@ Source references:
 
 ## What this seed creates
 
-- Team: `Our Echoes` (key: `OE`)
+- Team: `OurEchoes.org` (key: `OE`)
 - Projects:
   - `Core Multisite Foundation`
   - `Memorial Experience and Donations`
@@ -57,7 +57,7 @@ node scripts/ops/seed-linear.mjs
 Optional overrides:
 
 ```bash
-node scripts/ops/seed-linear.mjs --team-name="Our Echoes" --team-key="OE"
+node scripts/ops/seed-linear.mjs --team-name="OurEchoes.org" --team-key="OE"
 ```
 
 ## Notes

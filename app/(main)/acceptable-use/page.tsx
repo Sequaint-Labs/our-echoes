@@ -1,8 +1,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
 export const metadata = {
-  title: "Acceptable Use & Community Policy | Our Echoes",
-  description: "Community standards and moderation rules for Our Echoes memorial spaces.",
+  title: "Acceptable Use & Community Policy | OurEchoes.org",
+  description: "Community standards and moderation rules for OurEchoes.org memorial spaces.",
 }
 
 export default function AcceptableUsePage() {
@@ -17,7 +17,7 @@ export default function AcceptableUsePage() {
             <section className="space-y-2">
               <h2 className="text-lg font-semibold text-foreground">Purpose of the platform</h2>
               <p>
-                Our Echoes exists to preserve memory, support grieving families, and host respectful tribute content.
+                OurEchoes.org exists to preserve memory, support grieving families, and host respectful tribute content.
                 Members and visitors must engage with dignity and compassion.
               </p>
             </section>

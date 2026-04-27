@@ -5,10 +5,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import {
-  INITIAL_THEME_ASSIGNMENT_STATE,
-  updateSiteThemeAssignmentAction,
-} from "@/app/admin/actions/theme-assignment"
+import { updateSiteThemeAssignmentAction } from "@/app/admin/actions/theme-assignment"
+import { INITIAL_THEME_ASSIGNMENT_STATE } from "@/app/admin/actions/theme-assignment-state"
 import type { ThemeCatalogItem } from "@/lib/themes/theme-catalog"
 
 type ThemeAssignmentEditorProps = {

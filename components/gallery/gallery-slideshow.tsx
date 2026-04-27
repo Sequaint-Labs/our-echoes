@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
+import { getAuthorDisplayName } from "@/lib/users/display-name"
 
 interface MediaItem {
   id: string
@@ -25,7 +26,7 @@ interface MediaItem {
   photo_date: string | null
   location: string | null
   is_date_approximate: boolean | null
-  profiles: { full_name: string } | null
+  profiles: { full_name: string | null } | null
 }
 
 interface GallerySlideshowProps {
@@ -143,10 +144,7 @@ export function GallerySlideshow({ media, isOpen, onClose, startIndex = 0 }: Gal
 
   if (!isOpen || photos.length === 0) return null
 
-  const getAuthorName = (item: MediaItem) => {
-    const name = item.profiles?.full_name?.trim()
-    return name && name.length > 0 ? name : "Anonymous"
-  }
+  const getAuthorName = (item: MediaItem) => getAuthorDisplayName(item.profiles)
 
   return (
     <div className="fixed inset-0 z-50 bg-black">
@@ -160,7 +158,7 @@ export function GallerySlideshow({ media, isOpen, onClose, startIndex = 0 }: Gal
         >
           <Image
             src={currentPhoto.file_url}
-            alt={currentPhoto.description || "Memory of Peter"}
+            alt={currentPhoto.description || "Shared memory"}
             fill
             className="object-contain"
             priority

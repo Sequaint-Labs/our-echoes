@@ -1,12 +1,14 @@
+import { CookiePreferencesLink } from "@/components/analytics/cookie-preferences-link"
 import { DignitySupportPrompt } from "@/components/support/dignity-support-prompt"
 import { GoldFlourish } from "@/components/gold-flourish"
-import { getOriginStoryContent } from "@/lib/origin-story/content"
+import { EchoesMark } from "@/components/branding/echoes-mark"
+import { getOriginStorySettings } from "@/lib/platform-settings/origin-story"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
 import Link from "next/link"
 
 export async function Footer() {
   const siteContext = await resolveCurrentSite()
-  const originStory = await getOriginStoryContent(siteContext.site?.id ?? null)
+  const originStory = await getOriginStorySettings()
 
   return (
     <footer className="mt-auto">
@@ -17,6 +19,7 @@ export async function Footer() {
             <DignitySupportPrompt content={originStory} siteSlug={siteContext.site?.slug ?? null} />
           </div>
           <div className="flex flex-col items-center text-center gap-4">
+            <EchoesMark size={26} plain className="text-primary/40" />
             <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-muted-foreground">
               <Link href="/acceptable-use" className="hover:text-primary">
                 Acceptable Use
@@ -27,14 +30,21 @@ export async function Footer() {
               <Link href="/terms-of-service" className="hover:text-primary">
                 Terms of Service
               </Link>
+              <Link href="/support" className="hover:text-primary">
+                Support OurEchoes.org
+              </Link>
+              <CookiePreferencesLink />
             </div>
-            <p className="text-xs text-muted-foreground/80">
-              Abuse is not tolerated and may result in immediate account suspension.
-            </p>
-            <p className="text-xs text-muted-foreground/60">
-              {siteContext.site
-                ? "A tribute by Elaine, Bryan, Nadine, and John. Made with love."
-                : "Our Echoes helps families create free, respectful memorial spaces."}
+            <p className="text-xs text-muted-foreground/70">
+              Made by{" "}
+              <a
+                href="https://www.sequaint.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-muted-foreground hover:text-primary"
+              >
+                Sequaint Labs
+              </a>
             </p>
           </div>
         </div>

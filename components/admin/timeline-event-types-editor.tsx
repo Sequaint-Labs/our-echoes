@@ -97,10 +97,11 @@ function getClientErrorMeta(error: unknown): ClientErrorMeta {
 }
 
 interface TimelineEventTypesEditorProps {
+  siteId: string
   onEventTypesChanged?: () => void | Promise<void>
 }
 
-export function TimelineEventTypesEditor({ onEventTypesChanged }: TimelineEventTypesEditorProps) {
+export function TimelineEventTypesEditor({ siteId, onEventTypesChanged }: TimelineEventTypesEditorProps) {
   const [eventTypes, setEventTypes] = useState<EventType[]>([])
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -117,6 +118,7 @@ export function TimelineEventTypesEditor({ onEventTypesChanged }: TimelineEventT
     const primary = await supabase
       .from("timeline_event_types")
       .select("id, slug, label, color, sort_order")
+      .eq("site_id", siteId)
       .order("sort_order", { ascending: true })
 
     if (!primary.error && primary.data) {
@@ -139,6 +141,7 @@ export function TimelineEventTypesEditor({ onEventTypesChanged }: TimelineEventT
     const fallback = await supabase
       .from("timeline_event_types")
       .select("id, value, label, bg_color, display_order")
+      .eq("site_id", siteId)
       .order("display_order", { ascending: true })
 
     if (fallback.error) {
@@ -170,7 +173,7 @@ export function TimelineEventTypesEditor({ onEventTypesChanged }: TimelineEventT
   useEffect(() => {
     fetchEventTypes()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [siteId])
 
   const openCreateDialog = () => {
     setEditingType(null)
@@ -219,6 +222,7 @@ export function TimelineEventTypesEditor({ onEventTypesChanged }: TimelineEventT
         .from("timeline_event_types")
         .update(updatePayload)
         .eq("id", editingType.id)
+        .eq("site_id", siteId)
 
       if (error) {
         const message = formatClientError(error)
@@ -252,7 +256,7 @@ export function TimelineEventTypesEditor({ onEventTypesChanged }: TimelineEventT
 
       const { error } = await supabase
         .from("timeline_event_types")
-        .insert(insertPayload)
+        .insert({ ...insertPayload, site_id: siteId })
 
       if (error) {
         if (error.code === "23505") {
@@ -287,6 +291,7 @@ export function TimelineEventTypesEditor({ onEventTypesChanged }: TimelineEventT
       .from("timeline_event_types")
       .delete()
       .eq("id", typeToDelete.id)
+      .eq("site_id", siteId)
 
     if (error) {
       const message = formatClientError(error)

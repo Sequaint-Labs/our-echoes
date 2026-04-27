@@ -9,6 +9,7 @@ import { CommentSection } from "@/components/comments/comment-section"
 import { HeartButton } from "@/components/hearts/heart-button"
 import type { HeartData } from "@/app/actions/hearts"
 import { toast } from "sonner"
+import { getAuthorDisplayName, isDeletedAuthor } from "@/lib/users/display-name"
 
 // Convert URLs in text to clickable links
 function linkifyText(text: string): React.ReactNode[] {
@@ -40,8 +41,8 @@ interface Message {
   content: string
   visibility: "public" | "family_only"
   created_at: string
-  user_id: string
-  profiles: { full_name: string } | null
+  user_id: string | null
+  profiles: { full_name: string | null } | null
 }
 
 interface MessageCardProps {
@@ -97,7 +98,11 @@ export function MessageCard({ message, heartData, commentCount }: MessageCardPro
           </div>
         </div>
         <p className="text-sm text-muted-foreground">
-          by {message.profiles?.full_name || "Anonymous"} &bull;{" "}
+          by{" "}
+          <span className={isDeletedAuthor(message.profiles) ? "italic text-muted-foreground" : undefined}>
+            {getAuthorDisplayName(message.profiles)}
+          </span>{" "}
+          &bull;{" "}
           {new Date(message.created_at).toLocaleDateString("en-GB", {
             day: "numeric",
             month: "long",

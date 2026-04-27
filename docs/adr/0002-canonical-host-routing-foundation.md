@@ -9,7 +9,7 @@
 
 ## Context
 
-Our Echoes is moving from a single-site memorial application to a multisite platform with tenant hosts under `*.ourechoes.org`.
+OurEchoes.org is moving from a single-site memorial application to a multisite platform with tenant hosts under `*.ourechoes.org`.
 Before adding tenant schema and database resolution, the platform needs deterministic host routing rules and safe tenant slug guard rails.
 
 ## Decision

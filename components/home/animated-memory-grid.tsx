@@ -2,8 +2,22 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import Link from "next/link"
-import { Play } from "lucide-react"
+import { ImageOff, Play } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { DELETED_USER_DISPLAY_NAME } from "@/lib/users/display-name"
+
+const LEGACY_BROKEN_URLS = new Set([
+  "/peter-nelson-hero.png",
+  "/memorial-hero-placeholder.svg",
+])
+
+function isUsableImageUrl(url: string | null | undefined): boolean {
+  if (!url) return false
+  const trimmed = url.trim()
+  if (!trimmed) return false
+  if (LEGACY_BROKEN_URLS.has(trimmed)) return false
+  return true
+}
 
 const INITIAL_VISIBLE_CARDS = 4
 const REVEAL_BATCH_SIZE = 1
@@ -50,6 +64,15 @@ export function AnimatedMemoryGrid({
   )
   const [flippingIndex, setFlippingIndex] = useState<number | null>(null)
   const [isFlippingIn, setIsFlippingIn] = useState(false)
+  const [brokenIds, setBrokenIds] = useState<Set<string>>(new Set())
+  const markBroken = useCallback((id: string) => {
+    setBrokenIds((prev) => {
+      if (prev.has(id)) return prev
+      const next = new Set(prev)
+      next.add(id)
+      return next
+    })
+  }, [])
   const displayedMemoriesRef = useRef(displayedMemories)
   const revealTimerRef = useRef<number | null>(null)
   
@@ -170,17 +193,34 @@ export function AnimatedMemoryGrid({
           }}
         >
           <div className="relative min-h-0 flex-1 bg-muted">
-            {item.kind === "media" && item.media_type === "photo" && (
-              <img
-                src={item.thumbnail_url || item.file_url}
-                alt={item.preview}
-                loading={index < 2 ? "eager" : "lazy"}
-                decoding="async"
-                fetchPriority={index === 0 ? "high" : "auto"}
-                className="object-cover transition-transform group-hover:scale-105"
-                style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
-              />
-            )}
+            {item.kind === "media" && item.media_type === "photo" && (() => {
+              const previewSrc = item.thumbnail_url || item.file_url
+              const isBroken = !isUsableImageUrl(previewSrc) || brokenIds.has(item.id)
+              if (isBroken) {
+                return (
+                  <div
+                    className="flex h-full flex-col items-center justify-center gap-1 bg-secondary/60 p-2 text-muted-foreground"
+                    role="img"
+                    aria-label="No photo uploaded yet"
+                  >
+                    <ImageOff className="h-8 w-8 opacity-70" aria-hidden />
+                    <span className="text-[10px] font-medium uppercase tracking-wide">No photo</span>
+                  </div>
+                )
+              }
+              return (
+                <img
+                  src={previewSrc}
+                  alt={item.preview}
+                  loading={index < 2 ? "eager" : "lazy"}
+                  decoding="async"
+                  fetchPriority={index === 0 ? "high" : "auto"}
+                  onError={() => markBroken(item.id)}
+                  className="object-cover transition-transform group-hover:scale-105"
+                  style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
+                />
+              )
+            })()}
             {item.kind === "media" && item.media_type === "video" && (
               <div className="flex h-full flex-col items-center justify-center gap-1 bg-secondary/80 p-2 text-muted-foreground">
                 <Play className="h-8 w-8 text-primary opacity-90" aria-hidden />
@@ -199,7 +239,13 @@ export function AnimatedMemoryGrid({
             )}
           </div>
           <div className="shrink-0 border-t border-gold/15 bg-card px-2 py-1.5">
-            <p className="truncate text-[11px] font-medium text-primary sm:text-xs">
+            <p
+              className={
+                item.authorName === DELETED_USER_DISPLAY_NAME
+                  ? "truncate text-[11px] italic text-muted-foreground sm:text-xs"
+                  : "truncate text-[11px] font-medium text-primary sm:text-xs"
+              }
+            >
               {item.authorName}
             </p>
           </div>

@@ -5,10 +5,10 @@ import { Button } from "@/components/ui/button"
 import { GoldFlourish } from "@/components/gold-flourish"
 import { HydrangeaDecoration } from "@/components/hydrangea-decoration"
 import { AnimatedMemoryGrid } from "@/components/home/animated-memory-grid"
-import { OriginStoryModule } from "@/components/origin-story/origin-story-module"
-import { getOriginStoryContent } from "@/lib/origin-story/content"
-import { Camera, MessageSquare, Clock, Heart, Users } from "lucide-react"
+import { Camera, MessageSquare, Clock, Heart, Users, UserRound, ExternalLink } from "lucide-react"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
+import { formatMemorialDateRange, getMemorialBasics } from "@/lib/site-settings/memorial-basics"
+import { getAuthorDisplayName } from "@/lib/users/display-name"
 
 const RECENT_MEMORIES_MAX = 8
 const RECENT_MEMORIES_POOL = 24
@@ -60,8 +60,7 @@ const normalizeProfile = (profiles: ProfileRelation): { full_name: string | null
 }
 
 function profileName(profiles: { full_name: string | null } | null): string {
-  const n = profiles?.full_name?.trim()
-  return n && n.length > 0 ? n : "Anonymous"
+  return getAuthorDisplayName(profiles)
 }
 
 function truncatePreview(text: string, maxLen: number): string {
@@ -71,7 +70,7 @@ function truncatePreview(text: string, maxLen: number): string {
 }
 
 function mediaCardAlt(mediaType: "photo" | "video", authorName: string): string {
-  const by = authorName.trim() || "Anonymous"
+  const by = authorName.trim() || getAuthorDisplayName(null)
   return mediaType === "video" ? `Video shared by ${by}` : `Photo shared by ${by}`
 }
 
@@ -197,23 +196,19 @@ type HomePageProps = {
 export default async function HomePage({ searchParams }: HomePageProps) {
   const siteContext = await resolveCurrentSite(searchParams)
   if (!siteContext.site) {
-    const originStory = await getOriginStoryContent(null)
     return (
-      <div className="relative">
+      <div className="relative flex min-h-[calc(100vh-24rem)] items-center justify-center">
         <HydrangeaDecoration />
-        <section className="relative overflow-hidden py-14 md:py-16">
+        <section className="relative w-full overflow-hidden py-6 md:py-8">
           <div className="container mx-auto px-4">
             <div className="mx-auto max-w-4xl text-center">
-              <p className="mb-2 text-sm font-medium uppercase tracking-wide text-primary/70">
-                Our Echoes Platform
-              </p>
               <h1 className="text-3xl font-semibold text-primary md:text-5xl">
                 Create a memorial site in minutes
               </h1>
-              <p className="mx-auto mt-4 max-w-2xl text-muted-foreground">
+              <p className="mx-auto mt-3 max-w-2xl text-muted-foreground">
                 Start from the platform template, personalize it for your loved one, and share memories with family and friends.
               </p>
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
                 <Button asChild size="lg" className="bg-primary hover:bg-primary/90">
                   <Link href="/create">
                     <Heart className="mr-2 h-5 w-5" />
@@ -221,32 +216,17 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                   </Link>
                 </Button>
                 <Button asChild size="lg" variant="outline">
-                  <Link href="/?site=legacy">
-                    <Camera className="mr-2 h-5 w-5" />
-                    Preview Template (legacy)
-                  </Link>
-                </Button>
-              </div>
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
-                <Button asChild variant="outline">
-                  <Link href="/our-story">
-                    <Users className="mr-2 h-4 w-4" />
-                    Read Our Story
-                  </Link>
-                </Button>
-                <Button asChild variant="outline">
-                  <Link href="/support">
-                    <MessageSquare className="mr-2 h-4 w-4" />
-                    Support This Mission
-                  </Link>
+                  <a
+                    href="https://peter.tudhopenelson.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <ExternalLink className="mr-2 h-5 w-5" />
+                    See an example
+                  </a>
                 </Button>
               </div>
             </div>
-          </div>
-        </section>
-        <section className="py-8 md:py-10">
-          <div className="container mx-auto max-w-4xl px-4">
-            <OriginStoryModule content={originStory} siteSlug={null} />
           </div>
         </section>
       </div>
@@ -255,12 +235,23 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
   const siteId = siteContext.site.id
   const siteQuery = `?site=${siteContext.site.slug}`
-  const [mediaRows, messageRows, flipSettings, originStory] = await Promise.all([
+  const [mediaRows, messageRows, flipSettings, basics] = await Promise.all([
     getRecentMediaForFeed(siteId),
     getRecentMessagesForFeed(siteId),
     getFlipSettings(siteId),
-    getOriginStoryContent(siteId),
+    getMemorialBasics(siteId),
   ])
+  const personName = basics.memorialName ?? siteContext.site.name
+  const LEGACY_HERO_PLACEHOLDERS = new Set([
+    "/memorial-hero-placeholder.svg",
+    "/peter-nelson-hero.png",
+  ])
+  const rawHeroUrl = (basics.heroImageUrl ?? "").trim()
+  const heroImageUrl =
+    rawHeroUrl && !LEGACY_HERO_PLACEHOLDERS.has(rawHeroUrl) ? rawHeroUrl : null
+  const dateRange = formatMemorialDateRange(basics)
+  const firstName = (personName ?? "").trim().split(/\s+/)[0] || "them"
+  const heroQuote = basics.heroQuote
   const allMemories = buildRecentMemoriesFeed(mediaRows, messageRows)
   const { initial: recentMemories, pool: memoriesPool } = splitMemoriesPool(allMemories)
   const hasGalleryContent = mediaRows.length > 0
@@ -279,30 +270,47 @@ export default async function HomePage({ searchParams }: HomePageProps) {
               Celebrating the Life of
             </p>
             <h1 className="text-3xl md:text-5xl lg:text-6xl font-sans font-bold text-primary mb-0 text-balance">
-              Peter Norman Tudhope Nelson
+              {personName}
             </h1>
 
             {/* Portrait: inner block keeps badge overlapping oval; outer wrapper adds space only above/below the cluster */}
             <div className="flex w-full flex-col items-center pt-[40px] pb-[40px]">
               <div className="relative">
                 <div
-                  className="w-56 h-72 md:w-72 md:h-96 overflow-hidden border-4 border-gold/30 shadow-xl"
+                  className="w-56 h-72 md:w-72 md:h-96 overflow-hidden border-4 border-gold/30 shadow-xl bg-secondary/40"
                   style={{ borderRadius: "50% / 40%" }}
                 >
-                  <Image
-                    src="/peter-nelson-hero.png"
-                    alt="Peter Norman Tudhope Nelson"
-                    width={728}
-                    height={911}
-                    className="object-cover object-center h-full w-full py-0"
-                    priority
-                  />
+                  {heroImageUrl ? (
+                    <Image
+                      src={heroImageUrl}
+                      alt={personName}
+                      width={728}
+                      height={911}
+                      className="object-cover object-center h-full w-full py-0"
+                      priority
+                      unoptimized
+                    />
+                  ) : (
+                    <div
+                      className="flex h-full w-full items-center justify-center"
+                      role="img"
+                      aria-label={`No portrait uploaded yet for ${personName}`}
+                    >
+                      <UserRound
+                        className="w-32 h-32 md:w-40 md:h-40 text-gold/50"
+                        strokeWidth={1.25}
+                        aria-hidden="true"
+                      />
+                    </div>
+                  )}
                 </div>
-                <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-background px-6 py-1.5 rounded-full border border-gold/30 shadow-md">
-                  <span className="text-sm font-medium text-muted-foreground whitespace-nowrap">
-                    14 June 1952 - 24 March 2026
-                  </span>
-                </div>
+                {dateRange ? (
+                  <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-background px-6 py-1.5 rounded-full border border-gold/30 shadow-md">
+                    <span className="text-sm font-medium text-muted-foreground whitespace-nowrap">
+                      {dateRange}
+                    </span>
+                  </div>
+                ) : null}
               </div>
             </div>
 
@@ -335,18 +343,17 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
       <GoldFlourish />
 
-      {/* Quote — gold rules on top and bottom of the band (pseudo-elements so both edges match and cannot stack under siblings) */}
+      {heroQuote ? (
       <section aria-label="Memorial quote">
         <div
           className="relative bg-secondary/50 py-8 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-gold before:to-transparent after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-gold after:to-transparent"
         >
           <div className="container mx-auto px-4">
             <div className="flex flex-col items-center text-center">
-              <blockquote className="max-w-2xl text-lg md:text-xl italic text-muted-foreground px-4 mb-6">
-                &ldquo;Build me a son whose heart will be clear, whose goal will be high; a son who will master himself before he seeks to master other men; one who will learn to laugh, yet never forget how to weep; one who will reach into the future, yet never forget the past.&rdquo;
+              <blockquote className="max-w-2xl text-lg md:text-xl italic text-muted-foreground px-4 mb-6 whitespace-pre-line">
+                &ldquo;{heroQuote}&rdquo;
               </blockquote>
 
-              {/* Life Timeline and About Peter links */}
               <div className="flex flex-row gap-3">
                 <Button asChild variant="outline" size="sm" className="bg-background/80">
                   <Link href={`/timeline${siteQuery}`}>
@@ -357,7 +364,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                 <Button asChild variant="outline" size="sm" className="bg-background/80">
                   <Link href={`/about${siteQuery}`}>
                     <Users className="w-4 h-4 mr-2" />
-                    About Peter
+                    About {firstName}
                   </Link>
                 </Button>
               </div>
@@ -365,12 +372,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           </div>
         </div>
       </section>
-
-      <section className="py-8 md:py-10">
-        <div className="container mx-auto px-4 max-w-4xl">
-          <OriginStoryModule content={originStory} siteSlug={siteContext.site?.slug ?? null} />
-        </div>
-      </section>
+      ) : null}
 
       {/* Recent memories: up to 8 square cards, newest first (media + messages) */}
       {recentMemories.length > 0 && (

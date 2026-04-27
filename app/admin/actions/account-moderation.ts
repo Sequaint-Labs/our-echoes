@@ -92,8 +92,8 @@ export async function suspendAccountAction(formData: FormData): Promise<void> {
     console.error("Failed to write moderation action:", actionError)
   }
 
-  revalidatePath("/admin/moderation/accounts")
-  revalidatePath("/admin/users")
+  revalidatePath("/platform-admin/moderation/accounts")
+  revalidatePath("/platform-admin/users")
 }
 
 export async function reactivateAccountAction(formData: FormData): Promise<void> {
@@ -135,6 +135,6 @@ export async function reactivateAccountAction(formData: FormData): Promise<void>
     console.error("Failed to write moderation action:", actionError)
   }
 
-  revalidatePath("/admin/moderation/accounts")
-  revalidatePath("/admin/users")
+  revalidatePath("/platform-admin/moderation/accounts")
+  revalidatePath("/platform-admin/users")
 }

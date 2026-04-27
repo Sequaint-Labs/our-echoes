@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { PronounsField } from "@/components/forms/pronouns-field"
 import {
   buildCreateMemorialDraftPath,
   type CreateMemorialIntakeDraft,
@@ -27,7 +28,7 @@ export function PreAuthCreateIntake({ initialDraft }: PreAuthCreateIntakeProps) 
   )
 
   const [personName, setPersonName] = useState(defaults.personName)
-  const [relation, setRelation] = useState(defaults.relation)
+  const [knownAs, setKnownAs] = useState(defaults.knownAs)
   const [pronouns, setPronouns] = useState(defaults.pronouns)
   const [birthDate, setBirthDate] = useState(defaults.birthDate)
   const [deathDate, setDeathDate] = useState(defaults.deathDate)
@@ -42,7 +43,7 @@ export function PreAuthCreateIntake({ initialDraft }: PreAuthCreateIntakeProps) 
 
     const redirectPath = buildCreateMemorialDraftPath({
       personName: normalizedName,
-      relation: relation.trim(),
+      knownAs: knownAs.trim(),
       pronouns: pronouns.trim(),
       birthDate: birthDate.trim(),
       deathDate: deathDate.trim(),
@@ -57,7 +58,7 @@ export function PreAuthCreateIntake({ initialDraft }: PreAuthCreateIntakeProps) 
       <CardHeader>
         <CardTitle>A note from Bryan</CardTitle>
         <CardDescription>
-          I built Our Echoes to make it simple to create a thoughtful memorial space, then hand it to family and friends
+          I built OurEchoes.org to make it simple to create a thoughtful memorial space, then hand it to family and friends
           to keep the story alive together.
         </CardDescription>
       </CardHeader>
@@ -79,25 +80,19 @@ export function PreAuthCreateIntake({ initialDraft }: PreAuthCreateIntakeProps) 
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="relation">Your relation (optional)</Label>
+            <Label htmlFor="knownAs">Known as (optional)</Label>
             <Input
-              id="relation"
-              name="relation"
-              placeholder="Father, friend, partner..."
-              value={relation}
-              onChange={(event) => setRelation(event.target.value)}
+              id="knownAs"
+              name="knownAs"
+              placeholder=""
+              value={knownAs}
+              onChange={(event) => setKnownAs(event.target.value)}
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="pronouns">Pronouns (optional)</Label>
-            <Input
-              id="pronouns"
-              name="pronouns"
-              placeholder="she/her, he/him, they/them"
-              value={pronouns}
-              onChange={(event) => setPronouns(event.target.value)}
-            />
-          </div>
+          <PronounsField
+            initialValue={defaults.pronouns}
+            onValueChange={setPronouns}
+          />
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
@@ -106,7 +101,7 @@ export function PreAuthCreateIntake({ initialDraft }: PreAuthCreateIntakeProps) 
             <Input
               id="birthDate"
               name="birthDate"
-              placeholder="1952-06-14"
+              type="date"
               value={birthDate}
               onChange={(event) => setBirthDate(event.target.value)}
             />
@@ -116,7 +111,7 @@ export function PreAuthCreateIntake({ initialDraft }: PreAuthCreateIntakeProps) 
             <Input
               id="deathDate"
               name="deathDate"
-              placeholder="2026-03-24"
+              type="date"
               value={deathDate}
               onChange={(event) => setDeathDate(event.target.value)}
             />

@@ -77,13 +77,51 @@ export type ActivityAction =
   | "profile_update"
   | "settings_change"
   | "admin_action"
+  | "platform_admin_password_set"
+  | "platform_admin_added"
+  | "platform_admin_suspended"
+  | "platform_admin_reinstated"
+  | "platform_admin_removed"
+  | "platform_user_name_updated"
+  | "platform_origin_story_updated"
+  | "site_suspended"
+  | "site_reinstated"
+  | "site_soft_deleted"
+  | "site_reinstated_from_delete"
+  | "site_hard_purged"
+  | "site_data_exported"
+  | "site_deletion_requested"
+  | "site_deletion_canceled"
+  | "user_deleted"
+  | "memorial_member_added"
+  | "memorial_member_role_changed"
+  | "memorial_member_removed"
+  | "memorial_member_name_updated"
+  | "memorial_member_password_reset"
+  | "memorial_member_magic_link_sent"
+  | "memorial_member_family_set"
+  | "memorial_member_unmoderated_set"
+  | "memorial_member_suspended"
+  | "memorial_member_reinstated"
+  | "memorial_owner_transferred"
+  | "memorial_basics_updated"
+  | "memorial_slug_changed"
+  | "memorial_published"
+  | "memorial_unpublished"
+  | "donation_succeeded"
+  | "donation_refunded"
+  | "donation_page_viewed"
 
 export interface ActivityLogParams {
   userId?: string | null
   userName?: string | null
   action: ActivityAction
-  targetType?: "media" | "message" | "comment" | "profile" | "heart" | "auth" | "system" | null
+  targetType?: "media" | "message" | "comment" | "profile" | "heart" | "auth" | "system" | "site" | null
   targetId?: string | null
+  // Optional site scope. When omitted (e.g. for platform-level events such as
+  // site_hard_purged), the row is inserted with site_id = NULL so it survives
+  // ON DELETE CASCADE on public.sites.
+  siteId?: string | null
   details?: Record<string, unknown> | null
   ipAddress?: string | null
   userAgent?: string | null
@@ -105,6 +143,7 @@ export async function logActivity(params: ActivityLogParams) {
           action: params.action,
           target_type: params.targetType || null,
           target_id: params.targetId || null,
+          site_id: params.siteId ?? null,
           details: sanitizeDetails(params.details),
           ip_address: params.ipAddress || null,
           user_agent: params.userAgent || null,

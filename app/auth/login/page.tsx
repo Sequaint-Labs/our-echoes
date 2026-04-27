@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition, Suspense } from "react"
+import { useEffect, useState, useTransition, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -8,14 +8,18 @@ import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { FieldGroup, Field, FieldLabel, FieldError } from "@/components/ui/field"
 import { GoldFlourish, LeafDivider } from "@/components/gold-flourish"
+import { EchoesMark } from "@/components/branding/echoes-mark"
 import { Spinner } from "@/components/ui/spinner"
 import { Mail, CheckCircle, ArrowLeft, KeyRound, Eye, EyeOff } from "lucide-react"
-import { checkEmailRegistered } from "@/app/auth/actions"
+import { checkEmailRegistered, signUpNewVisitorInstant } from "@/app/auth/actions"
 import { createClient } from "@/lib/supabase/client"
 import { getAuthSiteOrigin, getEmailAuthCallbackUrl, normalizePostAuthPath } from "@/lib/site-url"
 
-type Step = "email" | "name" | "sent" | "password"
+type Step = "email" | "name" | "sent" | "password" | "signup_fallback"
 const POST_AUTH_REDIRECT_COOKIE = "ourechoes_post_auth_next"
+// Must match SIGNUP_INSTANT_ERRORS.already_registered in app/auth/signup-instant.mjs
+const SIGNUP_ALREADY_REGISTERED_ERROR =
+  "An account with that email already exists. Please sign in."
 
 function setPostAuthRedirectCookie(path: string) {
   if (typeof document === "undefined") return
@@ -24,7 +28,12 @@ function setPostAuthRedirectCookie(path: string) {
 }
 
 async function logPublicAuthEvent(
-  action: "user_signup" | "user_signup_failed" | "user_login_failed",
+  action:
+    | "user_signup"
+    | "user_signup_failed"
+    | "user_login_failed"
+    | "user_login"
+    | "user_logout",
   payload: { email?: string; reason?: string; stage?: string; metadata?: Record<string, unknown> } = {},
 ) {
   try {
@@ -50,6 +59,23 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; fullName?: string; password?: string }>({})
   const [isPending, startTransition] = useTransition()
+
+  // Reset to a fresh email-entry view when the page is restored from the
+  // browser back/forward cache. Without this, a user who hit "Continue" on
+  // one host, then navigated to /auth/login on a sibling host (e.g. moved
+  // from apex to a tenant subdomain) would see a stale "Check Your Email"
+  // screen even though no new magic link was sent.
+  useEffect(() => {
+    function handlePageShow(e: PageTransitionEvent) {
+      if (e.persisted) {
+        setStep("email")
+        setPassword("")
+        setFieldErrors({})
+      }
+    }
+    window.addEventListener("pageshow", handlePageShow)
+    return () => window.removeEventListener("pageshow", handlePageShow)
+  }, [])
 
   // ── Step 1: email submission ──────────────────────────────────────────────
   function handleEmailSubmit(e: React.FormEvent) {
@@ -118,32 +144,108 @@ function LoginForm() {
 
     startTransition(async () => {
       const trimmedEmail = email.trim().toLowerCase()
+      const trimmedName = fullName.trim()
+
+      const signupResult = await signUpNewVisitorInstant({
+        email: trimmedEmail,
+        fullName: trimmedName,
+      })
+
+      if (!signupResult.ok) {
+        // If the email turns out to already be registered (e.g. the user got
+        // half-way through a previous signup before navigation failed), don't
+        // dead-end them on the name screen — fall through to a magic link so
+        // they can recover their just-created account.
+        if (signupResult.error === SIGNUP_ALREADY_REGISTERED_ERROR) {
+          const supabase = createClient()
+          setPostAuthRedirectCookie(redirectTo)
+          const emailRedirectTo = getEmailAuthCallbackUrl(getAuthSiteOrigin(), "/")
+          const { error: otpError } = await supabase.auth.signInWithOtp({
+            email: trimmedEmail,
+            options: { shouldCreateUser: false, emailRedirectTo },
+          })
+          if (otpError) {
+            void logPublicAuthEvent("user_login_failed", {
+              email: trimmedEmail,
+              reason: otpError.message,
+              stage: "name_step_recovery_otp",
+            })
+            setFieldErrors({ fullName: otpError.message })
+            return
+          }
+          setStep("sent")
+          return
+        }
+        // Server logs user_signup_failed where appropriate; this branch covers
+        // validation + admin API failures.
+        setFieldErrors({ fullName: signupResult.error })
+        return
+      }
+
+      // Use the one-shot temp password to sign in via the browser Supabase
+      // client so @supabase/ssr writes the session cookie correctly.
+      const supabase = createClient()
+      setPostAuthRedirectCookie(redirectTo)
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: signupResult.email,
+        password: signupResult.password,
+      })
+
+      if (signInError) {
+        void logPublicAuthEvent("user_signup_failed", {
+          email: trimmedEmail,
+          reason: signInError.message,
+          stage: "signup_instant_signin",
+        })
+        // Account exists; offer a magic-link fallback so the user is unblocked.
+        setStep("signup_fallback")
+        return
+      }
+
+      // Cookie is set by signInWithPassword; await the log so the request
+      // carries it before the upcoming hard navigation tears down this page.
+      await logPublicAuthEvent("user_login", { stage: "signup_instant_signin" })
+
+      // Hard navigation: forces a full request that carries the freshly-written
+      // auth cookie. router.push() does a soft RSC fetch which can race the
+      // cookie write and bounce the user back to /auth/login on protected
+      // routes (e.g. /contribute).
+      if (typeof window !== "undefined") {
+        window.location.assign(redirectTo)
+      } else {
+        router.push(redirectTo)
+        router.refresh()
+      }
+    })
+  }
+
+  // Fallback: instant signup succeeded server-side but the browser sign-in
+  // failed. Send a magic link so the user can complete sign-in via email.
+  function handleSignupFallbackMagicLink() {
+    setFieldErrors({})
+    startTransition(async () => {
+      const trimmedEmail = email.trim().toLowerCase()
       const supabase = createClient()
       setPostAuthRedirectCookie(redirectTo)
       const emailRedirectTo = getEmailAuthCallbackUrl(getAuthSiteOrigin(), "/")
       const { error } = await supabase.auth.signInWithOtp({
         email: trimmedEmail,
         options: {
-          shouldCreateUser: true,
+          shouldCreateUser: false,
           emailRedirectTo,
-          data: { full_name: fullName.trim() },
         },
       })
 
       if (error) {
-        void logPublicAuthEvent("user_signup_failed", {
+        void logPublicAuthEvent("user_login_failed", {
           email: trimmedEmail,
           reason: error.message,
-          stage: "signup_magiclink_send",
+          stage: "signup_fallback_otp_send",
         })
         setFieldErrors({ fullName: error.message })
         return
       }
 
-      void logPublicAuthEvent("user_signup", {
-        email: trimmedEmail,
-        stage: "signup_magiclink_sent",
-      })
       setStep("sent")
     })
   }
@@ -180,6 +282,8 @@ function LoginForm() {
         return
       }
 
+      await logPublicAuthEvent("user_login", { stage: "password_signin" })
+
       router.push(redirectTo)
       router.refresh()
     })
@@ -201,25 +305,71 @@ function LoginForm() {
           <LeafDivider className="py-3" />
         </CardHeader>
 
-        <CardContent className="space-y-4 text-center">
-          <p className="text-sm text-muted-foreground">
-            Click the link in your email to sign in. You can close this tab.
-          </p>
-          <p className="text-xs text-muted-foreground">
-            If you don&apos;t see it, check your spam folder.
-          </p>
+        <CardContent className="space-y-4">
+          <div className="text-center space-y-1">
+            <p className="text-sm text-muted-foreground">
+              Click the link in your email to sign in. You can close this tab.
+            </p>
+            <p className="text-xs text-muted-foreground">
+              If you don&apos;t see it, check your spam folder.
+            </p>
+          </div>
+
+          <div className="relative my-2">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t border-border" />
+            </div>
+            <div className="relative flex justify-center">
+              <span className="bg-card px-2 text-xs uppercase tracking-wider text-muted-foreground">
+                Or sign in with password
+              </span>
+            </div>
+          </div>
+
+          <form onSubmit={handlePasswordSubmit}>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="password">Password</FieldLabel>
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="Enter your password"
+                    value={password}
+                    onChange={(e) => { setPassword(e.target.value); setFieldErrors({}) }}
+                    className="bg-background pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                {fieldErrors.password && <FieldError>{fieldErrors.password}</FieldError>}
+              </Field>
+              <Button
+                type="submit"
+                variant="outline"
+                className="w-full"
+                disabled={isPending}
+              >
+                {isPending ? <Spinner className="mr-2" /> : <KeyRound className="w-4 h-4 mr-2" />}
+                {isPending ? "Signing in…" : "Sign in with password"}
+              </Button>
+            </FieldGroup>
+          </form>
         </CardContent>
 
         <GoldFlourish />
         <CardFooter className="flex flex-col gap-2 text-center text-sm pt-4">
-          <button
-            type="button"
-            onClick={() => { setStep("password"); setPassword(""); setFieldErrors({}) }}
-            className="inline-flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors"
+          <Link
+            href={`/auth/reset-password?email=${encodeURIComponent(email)}`}
+            className="text-muted-foreground hover:text-primary transition-colors"
           >
-            <KeyRound className="w-3 h-3" />
-            Sign in with password instead
-          </button>
+            Forgot password?
+          </Link>
           <button
             type="button"
             onClick={() => { setStep("email"); setFieldErrors({}) }}
@@ -229,7 +379,7 @@ function LoginForm() {
             Use a different email
           </button>
           <Link href="/" className="text-muted-foreground hover:text-primary transition-colors">
-            Return to Memorial
+            Go back
           </Link>
         </CardFooter>
       </Card>
@@ -316,6 +466,47 @@ function LoginForm() {
     )
   }
 
+  // ── Step: signup fallback (instant signin failed after account creation) ──
+  if (step === "signup_fallback") {
+    return (
+      <Card className="border-gold/20 shadow-lg">
+        <CardHeader className="text-center">
+          <CardTitle className="text-2xl text-primary">Almost there</CardTitle>
+          <CardDescription className="text-base mt-2">
+            We couldn&apos;t sign you in automatically. Please request a magic link to finish signing in.
+          </CardDescription>
+          <p className="font-medium text-foreground mt-1">{email}</p>
+          <LeafDivider className="py-2" />
+        </CardHeader>
+        <CardContent>
+          <Button
+            type="button"
+            onClick={handleSignupFallbackMagicLink}
+            className="w-full bg-primary hover:bg-primary/90"
+            disabled={isPending}
+          >
+            {isPending ? <Spinner className="mr-2" /> : <Mail className="w-4 h-4 mr-2" />}
+            {isPending ? "Sending…" : "Send magic link"}
+          </Button>
+          {fieldErrors.fullName && (
+            <p className="mt-3 text-sm text-destructive text-center">{fieldErrors.fullName}</p>
+          )}
+        </CardContent>
+        <GoldFlourish />
+        <CardFooter className="flex flex-col gap-2 text-center text-sm pt-4">
+          <button
+            type="button"
+            onClick={() => { setStep("email"); setFieldErrors({}) }}
+            className="inline-flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors"
+          >
+            <ArrowLeft className="w-3 h-3" />
+            Use a different email
+          </button>
+        </CardFooter>
+      </Card>
+    )
+  }
+
   // ── Step: name (new users only) ───────────────────────────────────────────
   if (step === "name") {
     return (
@@ -377,11 +568,11 @@ function LoginForm() {
     <Card className="border-gold/20 shadow-lg">
       <CardHeader className="text-center">
         <div className="mx-auto mb-3 w-14 h-14 rounded-full bg-muted flex items-center justify-center">
-          <Mail className="w-7 h-7 text-muted-foreground" />
+          <EchoesMark size={32} plain className="text-primary/80" />
         </div>
-        <CardTitle className="text-2xl text-primary">Welcome</CardTitle>
+        <CardTitle className="text-2xl text-primary">Sign in</CardTitle>
         <CardDescription>
-          Sign in to continue to your memorial setup
+          New visitors are signed in instantly. Returning visitors will receive an email to complete signin.
         </CardDescription>
         <LeafDivider className="py-2" />
       </CardHeader>
@@ -415,11 +606,8 @@ function LoginForm() {
       </CardContent>
       <GoldFlourish />
       <CardFooter className="flex flex-col gap-2 text-center text-sm pt-4">
-        <p className="text-muted-foreground text-xs">
-          New visitors are signed in instantly &mdash; no password needed
-        </p>
         <Link href="/" className="text-muted-foreground hover:text-primary transition-colors">
-          Return to Memorial
+          Go back
         </Link>
       </CardFooter>
     </Card>

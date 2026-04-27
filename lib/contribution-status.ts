@@ -4,8 +4,18 @@ import type { MemorialRole } from "@/lib/authz/roles"
 export type ContributionModerationStatus = "pending" | "approved"
 
 /**
- * Site admins and family members skip the moderation queue for their own
- * uploads, edits, and comments.
+ * Compute the moderation status that should apply to a piece of content
+ * authored by `userId` against the active site `siteId`.
+ *
+ * Bypass rules (any one is enough -> "approved"):
+ * 1. The caller has `is_unmoderated = true` on this site (per-user flag).
+ * 2. The caller has `is_family = true` on this site.
+ * 3. The caller has `role = 'memorial_admin'` on this site.
+ *
+ * Otherwise -> "pending" (queued for moderation review).
+ *
+ * Falls back to legacy `profiles.is_admin` / `profiles.is_family` flags for
+ * pre-multisite databases or when no site context is available.
  */
 export async function moderationStatusForUser(
   supabase: SupabaseClient,
@@ -15,15 +25,19 @@ export async function moderationStatusForUser(
   if (siteId) {
     const { data: memberships, error } = await supabase
       .from("site_memberships")
-      .select("role")
+      .select("role, is_family, is_unmoderated")
       .eq("user_id", userId)
       .eq("site_id", siteId)
 
     if (!error && memberships) {
-      const elevatedRoles: MemorialRole[] = ["memorial_owner", "memorial_admin"]
-      const canBypass = memberships.some((membership) =>
-        elevatedRoles.includes(membership.role as MemorialRole),
-      )
+      const elevatedRoles: MemorialRole[] = ["memorial_admin"]
+      const canBypass = memberships.some((m) => {
+        if (m.is_unmoderated === true) return true
+        if (m.is_family === true) return true
+        const normalizedRole =
+          m.role === "memorial_owner" ? "memorial_admin" : (m.role as string)
+        return elevatedRoles.includes(normalizedRole as MemorialRole)
+      })
       if (canBypass) return "approved"
     }
   }

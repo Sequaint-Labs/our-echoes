@@ -2,7 +2,7 @@
 
 This file is the single architecture source of truth for this repository.
 Agents and contributors should treat it as the current map of how the system is organized.
-Updated by: Codex 5.3 (agent) on 2026-04-26.
+Updated by: Claude Opus 4.7 (agent) on 2026-04-26.
 
 ## Scope
 
@@ -18,10 +18,15 @@ Use this role vocabulary consistently across architecture docs, ADRs, and plans:
 
 - Platform Owner - Owns platform policy and long-term direction.
 - Platform Admin - Has global administrative access across memorial sites.
-- Memorial Owner - Primary owner of one memorial site.
-- Memorial Admin - Delegated admin for one memorial site.
+- Memorial Admin - Manages one memorial site (owners and admins were collapsed into this single role; see ADR-0019).
 - Contributor - Can contribute content according to site permissions.
 - Visitor - Public read-only viewer.
+
+Per-site membership flags ride alongside roles (not roles themselves):
+`is_family`, `is_unmoderated` (ADR-0019), and `suspended_at`. Any of `memorial_admin`,
+`is_family = true`, or `is_unmoderated = true` on the active site causes a member's
+submitted media/messages/comments to land with `status = 'approved'`; otherwise they
+land with `status = 'pending'`. Computation lives in `lib/contribution-status.ts`.
 
 ## Canonical References
 
@@ -34,15 +39,41 @@ Use this role vocabulary consistently across architecture docs, ADRs, and plans:
 
 The repository currently contains:
 
-- Baseline memorial web app cloned from `reference/peter-nelson-memorial` into the repository root (`app/`, `components/`, `lib/`, `middleware.ts`, and supporting config).
+- Baseline memorial web app cloned from `reference/peter-nelson-memorial` into the repository root (`app/`, `components/`, `lib/`, `proxy.ts` (Next.js 16 proxy file convention; renamed from `middleware.ts`), and supporting config).
 - `reference/` retained as source comparison material for clone-and-adapt migration work.
 - `docs/architecture/` for architecture source of truth.
 - `docs/adr/` for decision records and index.
 - `docs/memory/` for notable decision and event memory.
 
+### Site Naming: Internal Label vs. User-Facing Memorial Name
+
+- `public.sites.name` is an **internal label** set once at memorial creation
+  (`app/create/actions.ts`) and never edited by user-facing UI. It is retained as
+  a stable operational identifier for platform-admin tooling, audit logs, and
+  exports. Treat it as a slug-adjacent ops field.
+- The **user-facing memorial name** is stored in `public.site_settings` under
+  `key='memorial_name'` and edited from the Memorial Basics editor at
+  `/admin/site-setup`. The public site, About page, emails, and the entire
+  admin shell read this value via `getMemorialBasics(siteId)` in
+  [`lib/site-settings/memorial-basics.ts`](../../lib/site-settings/memorial-basics.ts).
+- All user-visible labels in `/admin/*` and `/platform-admin/*` (headers,
+  breadcrumbs, sidebar "Active memorial", picker cards, danger-zone titles)
+  resolve through the pure helper
+  [`memorialDisplayName`](../../lib/site-display/memorial-display-name.ts)
+  with the fallback chain `memorialName → sites.name → slug → "Memorial"`.
+  The platform-admin sites table surfaces both: a primary "Memorial" column
+  for what visitors see, and an "Internal label" column for ops staff
+  identification.
+
 ### Request Routing Baseline (Phase 1-2)
 
-- Canonical platform domain is `ourechoes.org`.
+- Canonical platform domain is `ourechoes.org`; the canonical platform **host**
+  for outbound URLs is `www.ourechoes.org` (see ADR-0022). The bare apex 307s
+  to www at the edge, which silently breaks Stripe webhooks and other
+  no-follow-redirect integrations, so any code that constructs an absolute
+  platform URL goes through [`lib/env/site-origin.ts`](../../lib/env/site-origin.ts)
+  (`getSiteOrigin()` / `getSiteHost()`). Tenant subdomains
+  (`<slug>.ourechoes.org`) are unaffected and continue to use the bare apex.
 - Platform routes are served on `ourechoes.org` and `www.ourechoes.org`.
 - Legacy `ourechoes.com` and `www.ourechoes.com` are permanently redirected to canonical `.org`.
 - `*.ourechoes.org` is treated as tenant host context when slug passes guard rails.
@@ -56,7 +87,9 @@ Related decision: [ADR-0002](../adr/0002-canonical-host-routing-foundation.md)
 - Tenant model now introduces `sites`, `site_memberships`, and `platform_memberships` as canonical access-control anchors.
 - Canonical role mapping is enforced with dedicated enums:
   - Platform tier: `platform_owner`, `platform_admin`
-  - Memorial tier: `memorial_owner`, `memorial_admin`, `contributor`
+  - Memorial tier: `memorial_admin`, `contributor` (the legacy `memorial_owner` enum value
+    remains for backward compatibility, but a `CHECK` constraint blocks new inserts; see
+    ADR-0019).
   - Visitor remains behavior-based public read access.
 - Tenant-scoped tables carry `site_id` to ensure explicit site boundaries for content and operational records.
 - RLS policy posture is deny-by-default with explicit policies per table and explicit role checks by site/platform scope.
@@ -70,7 +103,7 @@ Related decision: [ADR-0003](../adr/0003-tenant-role-model-and-rls-foundation.md
 
 - Platform route `/create` now provisions a new site from a template baseline:
   - pre-auth first step captures memorial-person draft details (starting with remembered name) before signup/sign-in,
-  - creates `sites` and initial `site_memberships` (`memorial_owner`),
+  - creates `sites` and initial `site_memberships` (`memorial_admin`; ADR-0019),
   - seeds starter records for timeline event types, timeline events, messages, media, and site settings.
 - Pre-auth create draft data now survives authentication and repopulates post-auth create setup inputs.
 - A request-aware site resolver now binds app behavior to tenant host context first, then query fallback (`?site=<slug>`) for local and platform-surface testing.
@@ -99,6 +132,23 @@ Related decision: [ADR-0005](../adr/0005-theme-catalog-scaffolding.md)
 
 Related decision: [ADR-0006](../adr/0006-posthog-foundation.md)
 
+### Analytics & Consent (GA4 + GTM + PostHog with Consent Mode v2)
+
+- Visitor analytics now run under an EU-first, anonymous-before-consent baseline:
+  - **Google Tag Manager** container `GTM-N88J8PK4` (override via `NEXT_PUBLIC_GTM_ID`) loads **Google Analytics 4** measurement `G-VYVDZF3Q0M` (override via `NEXT_PUBLIC_GA_ID`).
+  - The previous direct `@next/third-parties/google` GA4 tag is removed; GTM is the single owner of GA4 loading.
+  - Google Consent Mode v2 defaults are emitted in `<head>` before the GTM loader: `analytics_storage`, `ad_storage`, `ad_user_data`, `ad_personalization` all `denied`; `functionality_storage` and `security_storage` `granted`; `url_passthrough` and `ads_data_redaction` enabled so Google tags fire only as cookieless / redacted pings until the visitor consents.
+  - The GTM `<noscript>` iframe is rendered at the top of `<body>`.
+- A consent UI surface (`components/analytics/consent-provider.tsx`, `consent-banner.tsx`, `consent-preferences-dialog.tsx`, `cookie-preferences-link.tsx`) manages state via React context. Visitor choice is persisted in a first-party `oe_consent` cookie (Path=/, Max-Age=180 days, SameSite=Lax, Secure in production) and mirrored to `localStorage`. Re-prompt fires after 180 days or when the schema version changes.
+- PostHog is gated on consent:
+  - Pre-consent: initialized with `persistence: 'memory'`, `disable_persistence: true`, `disable_session_recording: true`, `disable_surveys: true`, no identify call → no `ph_*` cookies are written.
+  - On consent: `posthog.set_config({...})` switches to `localStorage+cookie` persistence and re-enables session recording / surveys, then `posthog.opt_in_capturing()` is called (no SDK re-init).
+  - On revoke: `posthog.opt_out_capturing()` + `posthog.reset()` clear stored ids and stop capture.
+- "Cookie preferences" lives in the global footer and re-opens the preferences dialog at any time.
+- Privacy policy (`app/(main)/privacy-policy/page.tsx`) discloses GA4 (via GTM) and PostHog as named providers, the cookieless / memory-only pre-consent posture, the legitimate-interest legal basis pre-consent and consent-based legal basis post-consent, and the right to withdraw via the footer control.
+
+Related decision: [ADR-0012](../adr/0012-analytics-and-consent-mode.md)
+
 ### Theme Assignment Runtime and Origin-Story Governance (Phase 5/6 MVP)
 
 - Theme catalog is now consumed in runtime app flows:
@@ -109,10 +159,10 @@ Related decision: [ADR-0006](../adr/0006-posthog-foundation.md)
   - homepage module with visibility controls (`off/light/full`),
   - dedicated `/our-story` route for full narrative,
   - lightweight onboarding reference in `/create`.
-- Origin-story copy is now CMS/settings-backed via `site_settings` keys and editable through platform-governed admin controls.
+- Origin-story copy is a single platform-global record stored in `public.platform_settings` (key/value with `updated_by` attribution; RLS allows public reads but restricts writes to active Platform Owner / Platform Admin). It is rendered ONLY on the canonical (apex/www) homepage — tenant memorial homepages no longer render the origin-story module.
 - Role boundaries are explicit: Platform Owner/Platform Admin can govern origin-story copy and visibility; memorial-scoped management can assign/pin themes only for their site.
 
-Related decision: [ADR-0007](../adr/0007-theme-runtime-and-origin-story-governance-mvp.md)
+Related decisions: [ADR-0007](../adr/0007-theme-runtime-and-origin-story-governance-mvp.md), [ADR-0017](../adr/0017-origin-story-is-platform-global.md)
 
 ### Layout Version Migration and Dignity-First Support Scaffolding (Phase 5/6/7 MVP)
 
@@ -127,19 +177,21 @@ Related decision: [ADR-0007](../adr/0007-theme-runtime-and-origin-story-governan
   - one-step rollback to previous assigned version.
 - Role boundaries are preserved:
   - Platform Owner/Platform Admin can manage all layout versions.
-  - Memorial Owner/Memorial Admin can opt into published versions for their site and rollback within site scope.
+  - Memorial Admin can opt into published versions for their site and rollback within site scope.
 - Origin-story donation visibility now propagates into non-intrusive support surfaces:
   - footer support prompt,
   - dedicated `/support` page.
 - Support prompt governance now includes placement mode control (`off`, `footer_only`, `footer_and_page`) so Platform Owner/Platform Admin can tune surface intensity without code changes.
-- Donation UX remains scaffold-only in this phase: messaging and placements are implemented without introducing payment architecture.
+- Donation UX is now live (one-time EUR donations to OurEchoes.org via Stripe Checkout): the `/support` page hosts a real donation form (preset amounts + custom amount + optional donor name/email/message), the footer carries a discreet "Support OurEchoes.org" link, and `/support/thanks` reads the Checkout Session straight from Stripe. Webhook (`/api/stripe/webhooks`) is idempotent through `donation_webhook_events`, handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `payment_intent.payment_failed`, `charge.refunded`, and `refund.updated`, and emits PII-free `donation_succeeded` / `donation_refunded` activity log entries.
+- Donations funnel dashboard at `/platform-admin/donations` (Platform Owner / Platform Admin only) shows three stages — page views, donations started, donations succeeded — with KPI cards for the selected window (7d / 30d / 90d / all-time), a Started → Succeeded conversion line, and 50-row paginated detail tables per stage. The "Total raised (EUR)" KPI is **net of refunds**; a "Refunded" mini-stat under the conversion line shows the refunded amount, refunded count, and refund rate (refunded / succeeded). Stage 3 rows render a status pill (`Succeeded` / `Partially refunded` / `Refunded`) and inline `(refunded €X.XX)` next to the original amount. Range semantics for refunds: refunds are bucketed by their **original charge** date (`donation_intents.completed_at`), not by the refund event time — so a refund processed today for a charge from last month does not appear in the current 7d/30d window. The dashboard reads `donation_intents` and `donation_receipts` directly via the service-role admin client and counts page views from `activity_logs` rows with action `donation_page_viewed`. Stage 1 is instrumented with a tiny client tracker on `/support` that POSTs to `/api/activity/log/page-view` (Option B; avoids RSC re-render double-counting). Country is displayed as `—` until a follow-up persists `customer_details.address.country` from the Stripe webhook.
+- Refund persistence: `public.donation_receipts` carries `refunded_amount` (cents), `refunded_at`, `refund_reason`, and `refund_status` (`partial` / `full` / NULL). The webhook resolves the receipt by `stripe_payment_intent_id` (falling back to `stripe_charge_id`); on a race with `checkout.session.completed` (receipt not yet inserted) the handler is a no-op so Stripe can retry. `refund.updated` with `failed` / `canceled` rolls the receipt's refund columns back to NULL when the recorded refund matches.
 
-Related decision: [ADR-0008](../adr/0008-layout-version-migration-and-support-scaffolding.md)
+Related decisions: [ADR-0008](../adr/0008-layout-version-migration-and-support-scaffolding.md), [ADR-0020](../adr/0020-stripe-donation-flow.md)
 
 ### Moderation and Media Reporting Baseline (Phase 9/10 Non-Stripe)
 
-- Moderation operations now include clearer platform operator pathways from `/admin/moderation` to account moderation, policy docs, logs, and reporting.
-- Platform admin media reporting is now available at `/admin/reporting/media` with date-window controls and per-site/global counts for:
+- Moderation operations now include clearer platform operator pathways from `/admin/moderation` (memorial scope) to account moderation, policy docs, logs, and reporting under `/platform-admin/*`.
+- Platform admin media reporting is now available at `/platform-admin/reporting/media` with date-window controls and per-site/global counts for:
   - photo uploads,
   - video uploads,
   - upload failures (`media_upload_failed` activity events).
@@ -147,6 +199,130 @@ Related decision: [ADR-0008](../adr/0008-layout-version-migration-and-support-sc
 - Root and supporting surfaces continue platform-first behavior unless a memorial site is explicitly targeted.
 
 Related decision: [ADR-0009](../adr/0009-non-stripe-moderation-and-media-reporting-baseline.md)
+
+### Brand Surface (EchoesMark)
+
+- `components/branding/echoes-mark.tsx` is the canonical OurEchoes brand mark and is rendered consistently across:
+  - public **header** (`components/header-client.tsx`) and **footer** (`components/footer.tsx`),
+  - the **login card** (`app/auth/login/page.tsx`),
+  - the **memorial admin sidebar** (`components/admin/admin-sidebar.tsx`),
+  - the **platform admin sidebar** (`components/admin/platform-admin-sidebar.tsx`).
+- The brand link is always shown in the public header (no longer suppressed on tenant homepages).
+- `app/icon.svg` / `app/apple-icon.png` provide the matching favicon and Apple touch icon so the mark also appears in browser tabs and home-screen installs.
+- `app/admin/site-setup` was reduced to a header + Memorial Basics editor; the Upload, Timeline, Messages, and Media-moderation quick-action cards were removed in favor of sidebar navigation to those tools.
+
+### Roadmap (Not Yet Shipped)
+
+- **Custom domains** — letting memorial admins map their own hostname (e.g. `peter.tudhopenelson.com`) to a memorial site is on the roadmap and tracked in Linear as **ECHO-20**. The current platform serves memorials only on `<slug>.ourechoes.org` until that work lands.
+
+### Admin URL split and host routing
+
+- The admin surface is split between **memorial scope** and **platform scope**:
+  - `/admin/*` is the **Memorial Admin** shell. It runs on tenant hosts (`<slug>.ourechoes.org` in production; `<slug>.localhost:3000` in development). Authorization is `hasMemorialManagementRole(userId, siteId)` for the resolved tenant site, with Platform Owner/Platform Admin allowed as a fallback.
+  - `/platform-admin/*` is the **Platform Admin** shell. It runs on the canonical platform host (`ourechoes.org` in production; `localhost:3000` in development). Authorization is `hasPlatformManagementRole(userId)`.
+- Host routing (`lib/tenancy/host-routing.ts`) recognizes `*.localhost` as tenant subdomains in development and never redirects local hosts to the canonical production URL. The bare hosts `localhost`, `127.0.0.1`, and `::1` always resolve to platform scope.
+- Layout-level redirects keep the surfaces ergonomic:
+  - Platform admin loading `/admin` on the canonical host is redirected to `/platform-admin`.
+  - Memorial-only users loading `/admin` on the canonical host see a friendly notice with subdomain links.
+  - Platform admin loading `/platform-admin` on a tenant host is redirected back to `https://ourechoes.org/platform-admin`; non-platform users see a "no platform access" notice.
+
+### Platform User Management and Password Reset
+
+- Platform-scope `/platform-admin/admins` ("Manage Admins") is the canonical surface for Platform Owner / Platform Admin user administration. The legacy `/platform-admin/users` route now serves a redirect to `/platform-admin/admins`. (See [ADR-0018](../adr/0018-unified-manage-admins-screen.md).)
+  - Single screen unifies platform-role lifecycle (Add / Suspend / Reinstate / Remove platform admin) and per-memorial-site membership management (Add / Change role / Remove on any memorial site, bypassing the per-memorial Memorial Admin authorization that scopes `/admin/members`).
+  - Server-component listing reads `auth.admin.listUsers` joined with `profiles`, `platform_memberships`, and `site_memberships` via the service-role client; the service-role client is never exposed to the browser. The same page also loads the active `sites` catalog (with `memorialDisplayName` resolution) so the "Manage site memberships" dialog has a picker without an extra round-trip.
+  - Cross-site mutations are issued through thin Server Actions in `app/platform-admin/admins/actions.ts` that wrap the existing pure-ESM helpers in `app/platform-admin/sites/site-membership-lifecycle.mjs` (`addSiteMemberWithDeps`, `changeSiteMemberRoleWithDeps`, `removeSiteMemberWithDeps`). Those helpers already authorize Platform Owner / Platform Admin (active, not suspended) and emit activity events with `details.initiatedBy = "platform"` so platform-driven and per-memorial changes stay distinguishable in `activity_logs`.
+  - Each row exposes a dropdown menu with: Edit name, Manage site memberships, Set password, Make platform admin / Suspend / Reinstate / Remove platform admin (contextually shown), Delete user.
+- `setUserPassword` enforces server-side authorization with `hasPlatformManagementRole` (no trust in client-supplied roles), validates 8–72 character passwords, calls `auth.admin.updateUserById`, and emits a `platform_admin_password_set` activity event with actor + target user ids only — plaintext passwords are never logged or persisted.
+- Platform admin lifecycle (`addPlatformAdmin`, `suspendPlatformAdmin`, `reinstatePlatformAdmin`, `removePlatformAdmin`):
+  - `platform_memberships.suspended_at` (Phase 11 migration) marks a row inactive; `hasPlatformManagementRole` and related authz helpers ignore suspended rows.
+  - Server-side guards: callers cannot modify their own platform membership; the last active Platform Owner cannot be suspended or removed; only Platform Owners can manage other Platform Owners.
+  - Adding by email creates the auth user with a temporary password if not present and surfaces it for one-time handoff in the dialog.
+  - All actions emit `platform_admin_added` / `platform_admin_suspended` / `platform_admin_reinstated` / `platform_admin_removed` activity events with actor + target ids only.
+- Self-password change uses `/auth/update-password`; `setUserPassword` rejects self-targeting.
+- One-off Platform Admin provisioning is automated by `scripts/ops/provision-platform-admin.mjs`, with a Supabase Dashboard SQL fallback documented in [docs/ops/memorial-admin-handoff.md](../ops/memorial-admin-handoff.md).
+
+## Site Lifecycle (Phase 12)
+
+- `public.sites` carries dedicated lifecycle columns alongside `is_active` (which retains its
+  directory-listing semantics):
+  - `suspended_at`, `suspension_reason`, `suspended_by` — Platform Owner / Platform Admin can take a
+    site offline without destroying data; reversible via Reinstate.
+  - `deleted_at`, `scheduled_purge_at`, `deletion_requested_by` — two-phase delete. Phase 1 hides the
+    site immediately; Phase 2 hard-purges the `sites` row and lets `ON DELETE CASCADE` remove every
+    site-scoped table row. Storage objects in `memorial-media` are removed by the application using
+    the service-role admin client before the row is deleted (paths derived from `media.file_url` and
+    `media.thumbnail_url`).
+- Phase 15 (ADR-0021) adds `published_at TIMESTAMPTZ NULL` to `public.sites`. NULL means draft /
+  unpublished (admin-only); non-null means published. Lifecycle precedence is
+  `deleted > suspended > unpublished > active`. Memorial Admins (and Platform Admins / Owners)
+  toggle the state from a "Publish status" card on `/admin/site-setup`; visitors of an
+  unpublished tenant host see a polite "memorial is being prepared" placeholder while admins see
+  the full site plus a "Draft mode" banner with a "Publish now" CTA.
+- Visibility is enforced at the database boundary by the `public.site_is_publicly_available(uuid)`
+  RLS helper (`is_active && !suspended_at && !deleted_at && published_at IS NOT NULL`). Visitor SELECT policies on `sites`,
+  `media`, `messages`, `comments`, `timeline_events`, `timeline_event_types`, `site_settings`, and
+  `hearts` gate on this helper. Visitor INSERTs to `site_analytics` are blocked when
+  the site is unavailable. Members and Platform Admins keep access via role-based branches.
+- Application surfaces:
+  - `/platform-admin/sites` shows status pills (Active / Suspended / Pending deletion) and a row-level
+    kebab menu with Suspend / Reinstate / Soft delete / Cancel deletion / Purge now (typed-slug
+    confirm).
+  - `/admin/danger-zone` (Memorial Admin) provides Export all site data and
+    Memorial-Admin-only Delete this memorial with a 3-step modal (warning → attestations → typed
+    slug) plus a grace-period countdown and Cancel deletion button.
+  - The `(main)` route layout renders a polite "memorial unavailable" page when a tenant host
+    resolves to a suspended site and the viewer is not a Platform Admin or member; a deleted host
+    triggers `notFound()`.
+- Pure-ESM cores are split between `app/platform-admin/sites/site-lifecycle.mjs` (platform actions)
+  and `app/admin/danger-zone/site-self-service.mjs` (Memorial Admin self-service + export prep).
+  Cascade catalog and 7-day default grace period live in `lib/site-lifecycle/cascade.mjs`.
+- Exports are served as a JSZip archive containing `manifest.json`, NDJSON files per exported table
+  under `tables/`, and original media files under `media/`. The exported set is intentionally
+  narrower than the cascade set (no activity logs, email logs, or analytics) to avoid
+  leaking other users' data. Archives are uploaded to a private `site-exports` bucket and surfaced
+  as a 1-hour signed URL. There is a 5 GiB sanity cap.
+- Audit trail: every action emits one of `site_suspended`, `site_reinstated`, `site_soft_deleted`,
+  `site_reinstated_from_delete`, `site_deletion_requested`, `site_deletion_canceled`,
+  `site_data_exported`, `site_hard_purged`, `memorial_published`, `memorial_unpublished`.
+  `activity_logs.site_id` was relaxed to nullable so the
+  `site_hard_purged` row survives the cascade and remains queryable for platform forensics.
+- Authorization matrix (server-side; UI affordances mirror these):
+  | Action | Platform Owner | Platform Admin | Memorial Admin | Contributor |
+  | ------ | :------------: | :------------: | :------------: | :---------: |
+  | Suspend / Reinstate | yes | yes | no | no |
+  | Soft delete (with grace) | yes | yes | yes (own site) | no |
+  | Cancel deletion | yes | yes | yes (own site) | no |
+  | Hard purge | yes | yes | no | no |
+  | Export site data | yes | yes | yes (own site) | no |
+- Follow-up: an automated cron / scheduled function to run `hardPurgeSiteWithDeps` when
+  `scheduled_purge_at` elapses is not yet shipped. Today Platform Admins press Purge now manually.
+
+## User Deletion and Per-Site Membership Management (Phase 13)
+
+- Platform-admin **Delete user** at `/platform-admin/admins` is a two-step flow (warning with cascaded /
+  preserved row counts → typed-email confirmation). Pure ESM core lives in
+  `app/platform-admin/users/delete-user.mjs` and is wired through `actions.ts`. Authorization matrix:
+  caller must be active Platform Owner / Platform Admin, may not self-delete, may not delete the
+  last active Platform Owner, only a Platform Owner can delete another Platform Owner, and only a
+  Platform Owner can delete an active Platform Admin (see [ADR-0014](../adr/0014-user-deletion-cascade-and-content-preservation.md)).
+- **Cascade & content-preservation policy** (ADR-0014): `auth.users` delete cascades to `profiles`,
+  `platform_memberships`, `site_memberships`, and `hearts`. `media.user_id`, `messages.user_id`, and
+  `comments.user_id` are now `ON DELETE SET NULL` (and nullable) per migration
+  `20260426180000_phase13_user_deletion_content_preservation.sql`, so memorial content authored by a
+  deleted user is preserved with an anonymous author. `activity_logs` and `email_logs`
+  retain their existing `SET NULL` semantics so audit trails survive.
+- The activity log emits `user_deleted` with actor, target id+email, and the captured cascade /
+  preservation counts collected before the delete.
+- **Per-site membership management** lives at `/platform-admin/sites/[siteId]`. The page shows site
+  basics + memberships grouped by Memorial Admin / Contributor with inline role-change selects, a
+  remove button (with last-Admin protection), and an Add member form that creates an auth user with
+  a temp password if the email is unknown (mirroring `addPlatformAdminWithDeps`). Pure ESM core:
+  `app/platform-admin/sites/site-membership-lifecycle.mjs`. Activity actions:
+  `memorial_member_added`, `memorial_member_role_changed`, `memorial_member_removed`,
+  `memorial_member_unmoderated_set` (ADR-0019). Transfer ownership was retired together with the
+  Memorial Owner role (ADR-0019). The All-memorials kebab now exposes "Manage members" alongside the
+  Phase 12 lifecycle items.
 
 ## Update Protocol
 

@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { logHeart } from "@/lib/activity-log"
+import { getAuthorDisplayName } from "@/lib/users/display-name"
 
 export type ContentType = "media" | "message" | "comment"
 
@@ -173,10 +174,12 @@ export async function getHeartData(
     console.error("[Hearts] Failed to fetch heart user profiles:", profilesError)
   }
 
-  const profileMap = new Map((profiles || []).map((profile) => [profile.id, profile.full_name || "Anonymous"]))
+  const profileMap = new Map(
+    (profiles || []).map((profile) => [profile.id, getAuthorDisplayName(profile)] as const),
+  )
   const users: HeartUser[] = userIds.map((userId) => ({
     id: userId,
-    full_name: profileMap.get(userId) || "Anonymous",
+    full_name: profileMap.get(userId) ?? getAuthorDisplayName(null),
   }))
 
   const hasHearted = user ? heartsList.some((heart) => heart.user_id === user.id) : false
@@ -227,7 +230,9 @@ export async function getMultipleHeartData(
     console.error("[Hearts] Failed to fetch multiple heart user profiles:", profilesError)
   }
 
-  const profileMap = new Map((profiles || []).map((profile) => [profile.id, profile.full_name || "Anonymous"]))
+  const profileMap = new Map(
+    (profiles || []).map((profile) => [profile.id, getAuthorDisplayName(profile)] as const),
+  )
 
   // Group by content_id
   const result: Record<string, HeartData> = {}
@@ -240,7 +245,7 @@ export async function getMultipleHeartData(
       hasHearted: user ? contentHearts.some((h) => h.user_id === user.id) : false,
       users: Array.from(new Set(contentHearts.map((h) => h.user_id))).map((userId) => ({
         id: userId,
-        full_name: profileMap.get(userId) || "Anonymous",
+        full_name: profileMap.get(userId) ?? getAuthorDisplayName(null),
       })),
     }
   }

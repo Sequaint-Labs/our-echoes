@@ -441,7 +441,7 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
                 <Field>
                   <FieldLabel>Upload Files</FieldLabel>
                   <FieldDescription>
-                    Share photos or videos of Peter. Images up to 10MB, videos up to 100MB.
+                    Share photos or videos. Images up to 10MB, videos up to 100MB.
                   </FieldDescription>
                   <div className="mt-2">
                     <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-border rounded-lg cursor-pointer hover:border-gold transition-colors">
@@ -588,7 +588,7 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
                   <FieldLabel htmlFor="title">Title</FieldLabel>
                   <Input
                     id="title"
-                    placeholder="e.g., A Fond Memory of Peter"
+                    placeholder="e.g., A Fond Memory"
                     value={messageTitle}
                     onChange={(e) => setMessageTitle(e.target.value)}
                     className="bg-background"
@@ -598,7 +598,7 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
                 <Field>
                   <FieldLabel htmlFor="content">Your Message</FieldLabel>
                   <FieldDescription>
-                    Share your memories, stories, or thoughts about Peter
+                    Share your memories, stories, or thoughts
                   </FieldDescription>
                   <Textarea
                     id="content"

@@ -1,4 +1,8 @@
 const CANONICAL_PLATFORM_HOST = 'ourechoes.org'
+// Outbound redirects target the canonical www host to avoid the apex->www
+// 307 hop at the edge (which breaks Stripe webhooks and other no-follow
+// integrations). See lib/env/site-origin.ts and ADR-0022.
+const CANONICAL_REDIRECT_HOST = 'www.ourechoes.org'
 
 const PLATFORM_HOSTS = new Set([
   CANONICAL_PLATFORM_HOST,
@@ -53,23 +57,29 @@ function normalizeHostname(hostHeader: string | null | undefined): string {
 function getCanonicalPlatformUrl(url: URL): URL {
   const redirectUrl = new URL(url.toString())
   redirectUrl.protocol = 'https:'
-  redirectUrl.hostname = CANONICAL_PLATFORM_HOST
+  redirectUrl.hostname = CANONICAL_REDIRECT_HOST
   redirectUrl.port = ''
   return redirectUrl
 }
 
 function getTenantSlug(hostname: string): string | null {
-  if (!hostname.endsWith(`.${CANONICAL_PLATFORM_HOST}`)) {
-    return null
+  // Production: "<slug>.ourechoes.org".
+  if (hostname.endsWith(`.${CANONICAL_PLATFORM_HOST}`)) {
+    const labels = hostname.split('.')
+    if (labels.length !== 3) return ''
+    return labels[0] ?? ''
   }
 
-  const labels = hostname.split('.')
-  // Expect exactly "<slug>.ourechoes.org" for tenant hosts.
-  if (labels.length !== 3) {
-    return ''
+  // Local development: "<slug>.localhost". The bare host "localhost" is
+  // handled separately as the canonical (platform) scope.
+  if (hostname.endsWith('.localhost') && hostname !== 'localhost') {
+    const labels = hostname.split('.')
+    // Expect exactly "<slug>.localhost"; extra labels are unsupported.
+    if (labels.length !== 2) return ''
+    return labels[0] ?? ''
   }
 
-  return labels[0] ?? ''
+  return null
 }
 
 function isTenantSlugValid(slug: string): boolean {
@@ -86,13 +96,19 @@ export function resolveHostRoutingContext(
 ): HostRoutingResolution {
   const hostname = normalizeHostname(hostHeader)
 
-  if (!hostname || hostname === 'localhost' || hostname.endsWith('.localhost')) {
+  // Bare local hosts and IP loopback always resolve as canonical (platform).
+  if (
+    !hostname
+    || hostname === 'localhost'
+    || hostname === '127.0.0.1'
+    || hostname === '::1'
+  ) {
     return {
       scope: 'platform',
       hostname,
       tenantSlug: null,
       redirectTo: null,
-      reason: 'non-platform-host',
+      reason: hostname ? 'platform-host' : 'non-platform-host',
     }
   }
 
@@ -116,6 +132,7 @@ export function resolveHostRoutingContext(
     }
   }
 
+  const isLocalhostTenant = hostname.endsWith('.localhost')
   const slug = getTenantSlug(hostname)
   if (slug === null) {
     return {
@@ -127,14 +144,18 @@ export function resolveHostRoutingContext(
     }
   }
 
+  // Local development never redirects to the canonical production host;
+  // unsupported/reserved/invalid tenant labels just fall back to platform scope.
+  const localFallback = isLocalhostTenant
+
   if (!slug) {
     return {
       scope: 'platform',
       hostname,
       tenantSlug: null,
-      redirectTo: getCanonicalPlatformUrl(requestUrl),
+      redirectTo: localFallback ? null : getCanonicalPlatformUrl(requestUrl),
       reason: 'unsupported-tenant-host-shape',
-    }
+    } as HostRoutingResolution
   }
 
   if (isReservedTenantSlug(slug)) {
@@ -142,9 +163,9 @@ export function resolveHostRoutingContext(
       scope: 'platform',
       hostname,
       tenantSlug: null,
-      redirectTo: getCanonicalPlatformUrl(requestUrl),
+      redirectTo: localFallback ? null : getCanonicalPlatformUrl(requestUrl),
       reason: 'reserved-tenant-slug',
-    }
+    } as HostRoutingResolution
   }
 
   if (!isTenantSlugValid(slug)) {
@@ -152,9 +173,9 @@ export function resolveHostRoutingContext(
       scope: 'platform',
       hostname,
       tenantSlug: null,
-      redirectTo: getCanonicalPlatformUrl(requestUrl),
+      redirectTo: localFallback ? null : getCanonicalPlatformUrl(requestUrl),
       reason: 'invalid-tenant-slug',
-    }
+    } as HostRoutingResolution
   }
 
   return {

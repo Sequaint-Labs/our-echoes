@@ -17,17 +17,18 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import type { User } from "@supabase/supabase-js"
+import { getAuthorDisplayName, isDeletedAuthor } from "@/lib/users/display-name"
 
 interface Comment {
   id: string
-  user_id: string
+  user_id: string | null
   comment_text: string
   created_at: string
-  profiles: { full_name: string } | null
+  profiles: { full_name: string | null } | null
 }
 
 type RawComment = Omit<Comment, "profiles"> & {
-  profiles: { full_name: string } | { full_name: string }[] | null
+  profiles: { full_name: string | null } | { full_name: string | null }[] | null
 }
 
 function normalizeComment(row: RawComment): Comment {
@@ -36,7 +37,7 @@ function normalizeComment(row: RawComment): Comment {
 
   return {
     ...row,
-    profiles: profile ? { full_name: profile.full_name || "Anonymous" } : null,
+    profiles: profile ? { full_name: profile.full_name } : null,
   }
 }
 
@@ -349,7 +350,10 @@ export function CommentSection({ contentType, contentId, variant = "light" }: Co
                 "text-xs mt-1",
                 isDark ? "text-white/60" : "text-muted-foreground"
               )}>
-                {comment.profiles?.full_name || "Anonymous"} &bull;{" "}
+                <span className={isDeletedAuthor(comment.profiles) ? "italic" : undefined}>
+                  {getAuthorDisplayName(comment.profiles)}
+                </span>{" "}
+                &bull;{" "}
                 {new Date(comment.created_at).toLocaleDateString("en-GB", {
                   day: "numeric",
                   month: "short",

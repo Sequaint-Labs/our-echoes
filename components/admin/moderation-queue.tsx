@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Check, X, Eye, Clock, EyeOff, Trash2, AlertTriangle } from "lucide-react"
 import { format } from "date-fns"
 import { toast } from "sonner"
+import { getAuthorDisplayName, isDeletedAuthor } from "@/lib/users/display-name"
 
 export type ModerationDefaultTab = "media" | "messages" | "comments"
 
@@ -26,7 +27,7 @@ type MediaItem = {
   status: "pending" | "approved" | "rejected"
   rejection_reason: string | null
   created_at: string
-  profiles: { full_name: string; email: string } | null
+  profiles: { full_name: string | null; email: string | null } | null
 }
 
 type MessageItem = {
@@ -38,7 +39,7 @@ type MessageItem = {
   status: "pending" | "approved" | "rejected"
   rejection_reason: string | null
   created_at: string
-  profiles: { full_name: string; email: string } | null
+  profiles: { full_name: string | null; email: string | null } | null
 }
 
 type CommentItem = {
@@ -47,7 +48,7 @@ type CommentItem = {
   content_type: string
   status: "pending" | "approved" | "rejected"
   created_at: string
-  profiles: { full_name: string; email: string } | null
+  profiles: { full_name: string | null; email: string | null } | null
 }
 
 export interface ModerationQueueProps {
@@ -108,6 +109,53 @@ export function ModerationQueue({
   const fetchQueueItems = useCallback(async () => {
     setLoading(true)
 
+    // Scope to the active memorial site so users with cross-site read
+    // permissions (e.g. Platform Admins) only moderate the site they're
+    // currently viewing. Site id is published to the body via
+    // `data-site-id` from the root layout.
+    const activeSiteId =
+      typeof document !== "undefined"
+        ? document.body.dataset.siteId?.trim() || null
+        : null
+
+    if (!activeSiteId) {
+      setPendingMedia([])
+      setApprovedMedia([])
+      setRejectedMedia([])
+      setPendingMessages([])
+      setApprovedMessages([])
+      setRejectedMessages([])
+      setPendingComments([])
+      setApprovedComments([])
+      setRejectedComments([])
+      setLoading(false)
+      return
+    }
+
+    const scopedFromMedia = (status: "pending" | "approved" | "rejected") =>
+      supabase
+        .from("media")
+        .select("*, profiles(full_name, email)")
+        .eq("site_id", activeSiteId)
+        .eq("status", status)
+        .order("created_at", { ascending: status === "pending" })
+
+    const scopedFromMessages = (status: "pending" | "approved" | "rejected") =>
+      supabase
+        .from("messages")
+        .select("*, profiles(full_name, email)")
+        .eq("site_id", activeSiteId)
+        .eq("status", status)
+        .order("created_at", { ascending: status === "pending" })
+
+    const scopedFromComments = (status: "pending" | "approved" | "rejected") =>
+      supabase
+        .from("comments")
+        .select("*, profiles(full_name, email)")
+        .eq("site_id", activeSiteId)
+        .eq("status", status)
+        .order("created_at", { ascending: status === "pending" })
+
     const [
       mediaPendingRes,
       mediaApprovedRes,
@@ -119,51 +167,15 @@ export function ModerationQueue({
       messagesRejectedRes,
       commentsRejectedRes,
     ] = await Promise.all([
-      supabase
-        .from("media")
-        .select("*, profiles(full_name, email)")
-        .eq("status", "pending")
-        .order("created_at", { ascending: true }),
-      supabase
-        .from("media")
-        .select("*, profiles(full_name, email)")
-        .eq("status", "approved")
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("messages")
-        .select("*, profiles(full_name, email)")
-        .eq("status", "pending")
-        .order("created_at", { ascending: true }),
-      supabase
-        .from("messages")
-        .select("*, profiles(full_name, email)")
-        .eq("status", "approved")
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("comments")
-        .select("*, profiles(full_name, email)")
-        .eq("status", "pending")
-        .order("created_at", { ascending: true }),
-      supabase
-        .from("comments")
-        .select("*, profiles(full_name, email)")
-        .eq("status", "approved")
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("media")
-        .select("*, profiles(full_name, email)")
-        .eq("status", "rejected")
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("messages")
-        .select("*, profiles(full_name, email)")
-        .eq("status", "rejected")
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("comments")
-        .select("*, profiles(full_name, email)")
-        .eq("status", "rejected")
-        .order("created_at", { ascending: false }),
+      scopedFromMedia("pending"),
+      scopedFromMedia("approved"),
+      scopedFromMessages("pending"),
+      scopedFromMessages("approved"),
+      scopedFromComments("pending"),
+      scopedFromComments("approved"),
+      scopedFromMedia("rejected"),
+      scopedFromMessages("rejected"),
+      scopedFromComments("rejected"),
     ])
 
     if (mediaPendingRes.data) setPendingMedia(mediaPendingRes.data as MediaItem[])
@@ -398,7 +410,12 @@ export function ModerationQueue({
                             <h3 className="font-semibold truncate">{item.title}</h3>
                             <p className="text-sm text-muted-foreground line-clamp-2">{item.description || "No description"}</p>
                             <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
-                              <span>By {item.profiles?.full_name || "Unknown"}</span>
+                              <span>
+                                By{" "}
+                                <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
+                                  {getAuthorDisplayName(item.profiles)}
+                                </span>
+                              </span>
                               <span>•</span>
                               <span>{format(new Date(item.created_at), "MMM d, yyyy")}</span>
                               <span>•</span>
@@ -473,7 +490,12 @@ export function ModerationQueue({
                             </div>
                             <p className="text-sm text-muted-foreground line-clamp-2">{item.description || "No description"}</p>
                             <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
-                              <span>By {item.profiles?.full_name || "Unknown"}</span>
+                              <span>
+                                By{" "}
+                                <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
+                                  {getAuthorDisplayName(item.profiles)}
+                                </span>
+                              </span>
                               <span>•</span>
                               <span>{format(new Date(item.created_at), "MMM d, yyyy")}</span>
                               <span>•</span>
@@ -591,7 +613,15 @@ export function ModerationQueue({
                             <div>
                               <CardTitle className="text-lg">{item.title}</CardTitle>
                               <CardDescription>
-                                By {item.author_name || item.profiles?.full_name || "Anonymous"} •{" "}
+                                By{" "}
+                                {item.author_name ? (
+                                  <span>{item.author_name}</span>
+                                ) : (
+                                  <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
+                                    {getAuthorDisplayName(item.profiles)}
+                                  </span>
+                                )}{" "}
+                                •{" "}
                                 {format(new Date(item.created_at), "MMM d, yyyy")}
                               </CardDescription>
                             </div>
@@ -646,7 +676,15 @@ export function ModerationQueue({
                                 </Badge>
                               </div>
                               <CardDescription>
-                                By {item.author_name || item.profiles?.full_name || "Anonymous"} •{" "}
+                                By{" "}
+                                {item.author_name ? (
+                                  <span>{item.author_name}</span>
+                                ) : (
+                                  <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
+                                    {getAuthorDisplayName(item.profiles)}
+                                  </span>
+                                )}{" "}
+                                •{" "}
                                 {format(new Date(item.created_at), "MMM d, yyyy")}
                               </CardDescription>
                             </div>
@@ -695,7 +733,15 @@ export function ModerationQueue({
                                 </Badge>
                               </div>
                               <CardDescription>
-                                By {item.author_name || item.profiles?.full_name || "Anonymous"} •{" "}
+                                By{" "}
+                                {item.author_name ? (
+                                  <span>{item.author_name}</span>
+                                ) : (
+                                  <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
+                                    {getAuthorDisplayName(item.profiles)}
+                                  </span>
+                                )}{" "}
+                                •{" "}
                                 {format(new Date(item.created_at), "MMM d, yyyy")}
                               </CardDescription>
                             </div>
@@ -756,7 +802,12 @@ export function ModerationQueue({
                           <div className="flex-1">
                             <p className="text-sm">{item.comment_text}</p>
                             <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
-                              <span>By {item.profiles?.full_name || "Unknown"}</span>
+                              <span>
+                                By{" "}
+                                <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
+                                  {getAuthorDisplayName(item.profiles)}
+                                </span>
+                              </span>
                               <span>•</span>
                               <span>{format(new Date(item.created_at), "MMM d, yyyy")}</span>
                               <span>•</span>
@@ -805,7 +856,12 @@ export function ModerationQueue({
                             </div>
                             <p className="text-sm">{item.comment_text}</p>
                             <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
-                              <span>By {item.profiles?.full_name || "Unknown"}</span>
+                              <span>
+                                By{" "}
+                                <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
+                                  {getAuthorDisplayName(item.profiles)}
+                                </span>
+                              </span>
                               <span>•</span>
                               <span>{format(new Date(item.created_at), "MMM d, yyyy")}</span>
                               <span>•</span>
@@ -844,7 +900,12 @@ export function ModerationQueue({
                             </div>
                             <p className="text-sm">{item.comment_text}</p>
                             <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
-                              <span>By {item.profiles?.full_name || "Unknown"}</span>
+                              <span>
+                                By{" "}
+                                <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
+                                  {getAuthorDisplayName(item.profiles)}
+                                </span>
+                              </span>
                               <span>•</span>
                               <span>{format(new Date(item.created_at), "MMM d, yyyy")}</span>
                               <span>•</span>
@@ -897,7 +958,7 @@ export function ModerationQueue({
               <h3 className="font-semibold text-lg">{(selectedItem as MessageItem).title}</h3>
               <p className="whitespace-pre-wrap">{(selectedItem as MessageItem).content}</p>
               <p className="text-sm text-muted-foreground">
-                — {(selectedItem as MessageItem).author_name || (selectedItem as MessageItem).profiles?.full_name}
+                — {(selectedItem as MessageItem).author_name || getAuthorDisplayName((selectedItem as MessageItem).profiles)}
               </p>
             </div>
           )}

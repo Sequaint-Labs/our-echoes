@@ -11,8 +11,8 @@ import { canManagePlatform } from "@/lib/authz/roles"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
 
 export const metadata = {
-  title: "Photo Gallery | Peter Nelson Memorial",
-  description: "Browse photos and videos shared in memory of Peter Norman Tudhope Nelson",
+  title: "Photo Gallery",
+  description: "Browse photos and videos shared in memory",
 }
 
 type GalleryMediaItem = {
@@ -26,7 +26,7 @@ type GalleryMediaItem = {
   photo_date: string | null
   location: string | null
   is_date_approximate: boolean | null
-  profiles: { full_name: string } | null
+  profiles: { full_name: string | null } | null
 }
 
 async function getMedia(siteId: string | null, canViewFamily: boolean = false) {
@@ -68,7 +68,7 @@ async function getMedia(siteId: string | null, canViewFamily: boolean = false) {
 
     return {
       ...item,
-      profiles: profile ? { full_name: profile.full_name || "Anonymous" } : null,
+      profiles: profile ? { full_name: profile.full_name } : null,
     }
   }) as GalleryMediaItem[]
 }

@@ -1,20 +1,18 @@
 import Link from "next/link"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import type { OriginStoryContent } from "@/lib/origin-story/content"
+import type { OriginStoryContent } from "@/lib/platform-settings/origin-story"
 import { shouldRenderOriginSurface } from "@/lib/origin-story/visibility.mjs"
 
 type OriginStoryModuleProps = {
   content: OriginStoryContent
-  siteSlug: string | null
 }
 
-export function OriginStoryModule({ content, siteSlug }: OriginStoryModuleProps) {
+export function OriginStoryModule({ content }: OriginStoryModuleProps) {
   if (!shouldRenderOriginSurface(content.homeVisibility)) {
     return null
   }
 
-  const siteQuery = siteSlug ? `?site=${encodeURIComponent(siteSlug)}` : ""
-  const storyHref = `/our-story${siteQuery}`
+  const storyHref = "/our-story"
   const bodyText = content.homeVisibility === "full" ? content.storyBody : content.homeExcerpt
 
   return (

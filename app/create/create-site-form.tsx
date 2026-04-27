@@ -1,62 +1,137 @@
 "use client"
 
-import { useActionState } from "react"
+import { useActionState, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { Check, Loader2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { PronounsField } from "@/components/forms/pronouns-field"
 import type { CreateMemorialIntakeDraft } from "@/lib/create-flow/intake-draft"
 import {
+  checkSlugAvailability,
   createMemorialSiteAction,
-  INITIAL_CREATE_SITE_STATE,
+  type SlugAvailability,
 } from "./actions"
+import { INITIAL_CREATE_SITE_STATE } from "./create-site-state"
+
+type SlugCheckState =
+  | { kind: "idle" }
+  | { kind: "checking" }
+  | { kind: "result"; result: SlugAvailability }
 
 type CreateSiteFormProps = {
   initialDraft?: CreateMemorialIntakeDraft
 }
 
 export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
+  const router = useRouter()
   const [state, formAction, isPending] = useActionState(
     createMemorialSiteAction,
     INITIAL_CREATE_SITE_STATE,
   )
+
+  useEffect(() => {
+    if (state.status === "success" && state.siteSlug && state.adminPath) {
+      const slug = state.siteSlug
+      const adminPath = state.adminPath.split("?")[0] || "/admin/site-setup"
+      if (typeof window !== "undefined") {
+        const host = window.location.host
+        const isLocalhost = /(^|\.)localhost(:\d+)?$/i.test(host)
+        if (isLocalhost) {
+          const port = window.location.port || "3000"
+          window.location.href = `http://${slug}.localhost:${port}${adminPath}`
+        } else {
+          window.location.href = `https://${slug}.ourechoes.org${adminPath}`
+        }
+        return
+      }
+      router.push(state.adminPath)
+    }
+  }, [state, router])
+
   const personNameDefault = initialDraft?.personName ?? ""
-  const siteNameDefault = personNameDefault ? `Remembering ${personNameDefault}` : ""
+  const knownAsDefault = initialDraft?.knownAs ?? ""
+
+  const [slug, setSlug] = useState("")
+  const [slugCheck, setSlugCheck] = useState<SlugCheckState>({ kind: "idle" })
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const requestIdRef = useRef(0)
+
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    const trimmed = slug.trim().toLowerCase()
+    if (!trimmed) {
+      setSlugCheck({ kind: "idle" })
+      return
+    }
+    setSlugCheck({ kind: "checking" })
+    const requestId = ++requestIdRef.current
+    debounceRef.current = setTimeout(async () => {
+      const result = await checkSlugAvailability(trimmed)
+      if (requestId !== requestIdRef.current) return
+      setSlugCheck({ kind: "result", result })
+    }, 350)
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+    }
+  }, [slug])
+
+  const slugStatusContent = useMemo(() => {
+    if (slugCheck.kind === "idle") return null
+    if (slugCheck.kind === "checking") {
+      return (
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Loader2 className="h-3 w-3 animate-spin" />
+          Checking availability...
+        </p>
+      )
+    }
+    const r = slugCheck.result
+    if (r.status === "available") {
+      return (
+        <p className="flex items-center gap-1.5 text-xs text-green-700">
+          <Check className="h-3 w-3" />
+          {slug}.ourechoes.org is available
+        </p>
+      )
+    }
+    if (r.status === "taken") {
+      return (
+        <p className="flex items-center gap-1.5 text-xs text-destructive">
+          <X className="h-3 w-3" />
+          {slug}.ourechoes.org is already taken
+        </p>
+      )
+    }
+    return (
+      <p className="flex items-center gap-1.5 text-xs text-destructive">
+        <X className="h-3 w-3" />
+        {r.message}
+      </p>
+    )
+  }, [slugCheck, slug])
 
   return (
     <Card className="max-w-2xl mx-auto border-gold/20">
-      <CardHeader>
-        <CardTitle>Create a Memorial Site</CardTitle>
-        <CardDescription>
-          Reserve a subdomain and start with a seeded memorial template you can edit immediately.
-        </CardDescription>
-        {personNameDefault ? (
+      {personNameDefault ? (
+        <CardHeader>
           <p className="text-sm text-muted-foreground">
             Your memorial details from the first step are prefilled below. You can edit anything before creating.
           </p>
-        ) : null}
-      </CardHeader>
+        </CardHeader>
+      ) : null}
       <CardContent>
         <form action={formAction} className="space-y-5">
           <div className="space-y-2">
-            <Label htmlFor="siteName">Memorial site title</Label>
-            <Input
-              id="siteName"
-              name="siteName"
-              placeholder="Remembering Peter Nelson"
-              defaultValue={siteNameDefault}
-              required
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="personName">Remembered person name</Label>
+            <Label htmlFor="personName">Full name</Label>
             <Input
               id="personName"
               name="personName"
-              placeholder="Peter Norman Tudhope Nelson"
+              placeholder="Full name"
               defaultValue={personNameDefault}
               required
             />
@@ -64,37 +139,45 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
 
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="relation">Your relation (optional)</Label>
+              <Label htmlFor="knownAs">Known as (optional)</Label>
               <Input
-                id="relation"
-                name="relation"
-                placeholder="Father, friend, partner..."
-                defaultValue={initialDraft?.relation ?? ""}
+                id="knownAs"
+                name="knownAs"
+                placeholder=""
+                defaultValue={knownAsDefault}
               />
+              <p className="text-xs text-muted-foreground">
+                Optional day-to-day name used for personalised links. Leave blank to use the full name.
+              </p>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="pronouns">Pronouns (optional)</Label>
-              <Input
-                id="pronouns"
-                name="pronouns"
-                placeholder="she/her, he/him, they/them"
-                defaultValue={initialDraft?.pronouns ?? ""}
-              />
-            </div>
+            <PronounsField initialValue={initialDraft?.pronouns ?? ""} />
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="siteSlug">Memorial subdomain slug</Label>
-            <Input
-              id="siteSlug"
-              name="siteSlug"
-              placeholder="peter"
-              pattern="[a-z0-9][a-z0-9-]{1,61}[a-z0-9]"
-              required
-            />
-            <p className="text-xs text-muted-foreground">
-              Will be used as <span className="font-medium">your-slug.ourechoes.org</span>.
-            </p>
+            <Label htmlFor="siteSlug">Memorial subdomain</Label>
+            <div className="flex items-stretch rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring/50 focus-within:border-ring overflow-hidden">
+              <input
+                id="siteSlug"
+                name="siteSlug"
+                value={slug}
+                onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+                placeholder="name"
+                pattern="[a-z0-9][a-z0-9-]{1,61}[a-z0-9]"
+                required
+                autoComplete="off"
+                inputMode="url"
+                spellCheck={false}
+                className="min-w-0 flex-1 bg-transparent px-3 py-2 text-base outline-none md:text-sm"
+              />
+              <span className="flex select-none items-center bg-muted px-3 text-sm text-muted-foreground border-l border-input">
+                .ourechoes.org
+              </span>
+            </div>
+            {slugStatusContent ?? (
+              <p className="text-xs text-muted-foreground">
+                Example: <span className="font-medium">name.ourechoes.org</span>
+              </p>
+            )}
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
@@ -103,7 +186,7 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
               <Input
                 id="birthDate"
                 name="birthDate"
-                placeholder="1952-06-14"
+                type="date"
                 defaultValue={initialDraft?.birthDate ?? ""}
               />
             </div>
@@ -112,7 +195,7 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
               <Input
                 id="deathDate"
                 name="deathDate"
-                placeholder="2026-03-24"
+                type="date"
                 defaultValue={initialDraft?.deathDate ?? ""}
               />
             </div>

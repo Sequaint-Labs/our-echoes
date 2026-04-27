@@ -1,9 +1,10 @@
 import { Resend } from "resend"
 import { createClient } from "@supabase/supabase-js"
 import type { SupabaseClient } from "@supabase/supabase-js"
+import { buildEmailLogRow, truncateString as truncateForLog } from "./email-log.mjs"
 
-const FROM_EMAIL = "Peter Nelson Memorial <admin@tudhopenelson.com>"
-const SITE_NAME = "Peter Nelson Memorial"
+const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || "OurEchoes <admin@ourechoes.org>"
+const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || "OurEchoes"
 const EMAIL_LOG_TIMEOUT_MS = 1500
 
 let cachedResendClient: Resend | null | undefined
@@ -38,33 +39,7 @@ const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number, label: str
 }
 
 const truncateString = (value: string, max = 400) =>
-  value.length > max ? `${value.slice(0, max)}...` : value
-
-const sanitizeMetadata = (
-  metadata: Record<string, unknown> | undefined
-): Record<string, unknown> | null => {
-  if (!metadata) return null
-  const entries = Object.entries(metadata)
-  if (entries.length === 0) return null
-
-  const sanitized = entries.slice(0, 40).reduce<Record<string, unknown>>((acc, [key, value]) => {
-    if (typeof value === "string") {
-      acc[key] = truncateString(value)
-      return acc
-    }
-    if (value instanceof Error) {
-      acc[key] = {
-        name: value.name,
-        message: truncateString(value.message),
-      }
-      return acc
-    }
-    acc[key] = value
-    return acc
-  }, {})
-
-  return sanitized
-}
+  truncateForLog(value, max) as string
 
 const logToConsole = (
   level: "log" | "warn" | "error",
@@ -82,6 +57,7 @@ interface EmailParams {
   relatedContentType?: string
   relatedContentId?: string
   recipientUserId?: string
+  siteId?: string | null
   metadata?: Record<string, unknown>
 }
 
@@ -94,6 +70,7 @@ async function logEmail(params: {
   relatedContentType?: string
   relatedContentId?: string
   recipientUserId?: string
+  siteId?: string | null
   metadata?: Record<string, unknown>
 }) {
   const supabase = getServiceClient()
@@ -105,31 +82,29 @@ async function logEmail(params: {
     return
   }
 
+  const row = buildEmailLogRow(params)
+
   try {
-    await withTimeout(
-      Promise.resolve(
-        supabase.from("email_logs").insert({
-          recipient_email: params.to,
-          recipient_user_id: params.recipientUserId || null,
-          email_type: params.emailType,
-          subject: params.subject,
-          status: params.status,
-          error_message: params.errorMessage || null,
-          metadata: sanitizeMetadata({
-            relatedContentType: params.relatedContentType ?? null,
-            relatedContentId: params.relatedContentId ?? null,
-            ...params.metadata,
-          }),
-        }),
-      ),
+    const { error } = await withTimeout(
+      Promise.resolve(supabase.from("email_logs").insert(row)),
       EMAIL_LOG_TIMEOUT_MS,
       "email log insert"
     )
+    if (error) {
+      logToConsole("error", "log_insert_failed", {
+        emailType: params.emailType,
+        status: params.status,
+        recipientUserId: params.recipientUserId ?? null,
+        siteId: params.siteId ?? null,
+        error: error.message || String(error),
+      })
+    }
   } catch (err) {
     logToConsole("error", "log_insert_failed", {
       emailType: params.emailType,
       status: params.status,
       recipientUserId: params.recipientUserId ?? null,
+      siteId: params.siteId ?? null,
       error: err instanceof Error ? err.message : String(err),
     })
   }
@@ -143,6 +118,7 @@ export async function sendEmail({
   relatedContentType,
   relatedContentId,
   recipientUserId,
+  siteId,
   metadata,
 }: EmailParams) {
   const resend = getResendClient()
@@ -163,6 +139,7 @@ export async function sendEmail({
       relatedContentType,
       relatedContentId,
       recipientUserId,
+      siteId,
       metadata: {
         provider: "resend",
         mode: "mock",
@@ -199,6 +176,7 @@ export async function sendEmail({
         relatedContentType,
         relatedContentId,
         recipientUserId,
+        siteId,
         metadata: {
           provider: "resend",
           durationMs,
@@ -217,6 +195,7 @@ export async function sendEmail({
       relatedContentType,
       relatedContentId,
       recipientUserId,
+      siteId,
       metadata: {
         provider: "resend",
         durationMs,
@@ -244,6 +223,7 @@ export async function sendEmail({
       relatedContentType,
       relatedContentId,
       recipientUserId,
+      siteId,
       metadata: {
         provider: "resend",
         durationMs,
@@ -285,7 +265,7 @@ export function contentApprovedEmail(params: {
     </p>
     
     <p style="margin-bottom: 24px;">
-      Thank you for sharing this memory of Peter. Your contribution helps keep his legacy alive.
+      Thank you for sharing this memory. Your contribution helps keep their legacy alive.
     </p>
     
     <div style="text-align: center; margin: 32px 0;">
@@ -459,63 +439,6 @@ export function newHeartEmail(params: {
     <hr style="border: none; border-top: 1px solid #E8E0D5; margin: 32px 0;">
     
     <p style="font-size: 14px; color: #8B7355; text-align: center;">
-      ${SITE_NAME}
-    </p>
-  </div>
-</body>
-</html>
-    `,
-  }
-}
-
-export function adminFeedbackReceivedEmail(params: {
-  feedbackType: "bug" | "suggestion" | "other"
-  message: string
-  pageUrl?: string | null
-  submitterName?: string | null
-  submitterEmail?: string | null
-  submittedAtIso: string
-  adminUrl: string
-}) {
-  const { feedbackType, message, pageUrl, submitterName, submitterEmail, submittedAtIso, adminUrl } = params
-  const typeLabel =
-    feedbackType === "bug" ? "Bug Report" : feedbackType === "suggestion" ? "Suggestion" : "Other Feedback"
-
-  return {
-    subject: `New ${typeLabel} submitted - ${SITE_NAME}`,
-    html: `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-</head>
-<body style="font-family: Georgia, serif; line-height: 1.6; color: #5D4E37; max-width: 640px; margin: 0 auto; padding: 20px; background-color: #FAF6F1;">
-  <div style="background-color: #FFFFFF; border-radius: 8px; padding: 28px; border: 1px solid #E8E0D5;">
-    <h1 style="color: #5D4E37; font-size: 24px; margin-bottom: 18px; font-weight: normal;">
-      New Feedback for Admin Review
-    </h1>
-
-    <p style="margin: 0 0 16px 0;">
-      <strong>Type:</strong> ${typeLabel}<br/>
-      <strong>Submitted:</strong> ${new Date(submittedAtIso).toUTCString()}<br/>
-      <strong>From:</strong> ${submitterName || "Anonymous"}${submitterEmail ? ` (${submitterEmail})` : ""}
-    </p>
-
-    ${pageUrl ? `<p style="margin: 0 0 16px 0;"><strong>Page:</strong> <a href="${pageUrl}" style="color: #8B7355;">${pageUrl}</a></p>` : ""}
-
-    <div style="background-color: #FAF6F1; border-left: 4px solid #8B7355; padding: 14px 16px; margin: 20px 0;">
-      <p style="margin: 0; white-space: pre-wrap;">${message}</p>
-    </div>
-
-    <div style="text-align: center; margin: 24px 0 10px;">
-      <a href="${adminUrl}" style="display: inline-block; background-color: #8B7355; color: #FFFFFF; text-decoration: none; padding: 12px 20px; border-radius: 6px; font-size: 15px;">
-        Open Admin Feedback Queue
-      </a>
-    </div>
-
-    <hr style="border: none; border-top: 1px solid #E8E0D5; margin: 28px 0 0;">
-    <p style="font-size: 13px; color: #8B7355; text-align: center; margin-top: 16px;">
       ${SITE_NAME}
     </p>
   </div>

@@ -20,7 +20,7 @@ const FALLBACK_THEME: ThemeCatalogItem = {
   id: "fallback-legacy-classic",
   key: "legacy-classic",
   display_name: "Legacy Classic",
-  description: "Baseline memorial design cloned from the initial Peter Nelson implementation.",
+  description: "Baseline memorial design used as the platform default.",
   is_published: true,
 }
 

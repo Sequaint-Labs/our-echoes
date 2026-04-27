@@ -8,7 +8,7 @@ import {
 test("parseCreateMemorialDraftFromSearchParams normalizes fields", () => {
   const draft = parseCreateMemorialDraftFromSearchParams({
     personName: "  Ada Lovelace ",
-    relation: [" daughter "],
+    knownAs: "  Ada ",
     pronouns: " she/her ",
     birthDate: "1815-12-10",
     deathDate: undefined,
@@ -16,7 +16,7 @@ test("parseCreateMemorialDraftFromSearchParams normalizes fields", () => {
 
   assert.deepEqual(draft, {
     personName: "Ada Lovelace",
-    relation: "daughter",
+    knownAs: "Ada",
     pronouns: "she/her",
     birthDate: "1815-12-10",
     deathDate: "",
@@ -26,7 +26,7 @@ test("parseCreateMemorialDraftFromSearchParams normalizes fields", () => {
 test("buildCreateMemorialDraftPath emits encoded create path", () => {
   const path = buildCreateMemorialDraftPath({
     personName: "Ada Lovelace",
-    relation: "mother",
+    knownAs: "",
     pronouns: "",
     birthDate: "1815-12-10",
     deathDate: "1852-11-27",
@@ -34,6 +34,22 @@ test("buildCreateMemorialDraftPath emits encoded create path", () => {
 
   assert.equal(
     path,
-    "/create?personName=Ada+Lovelace&relation=mother&birthDate=1815-12-10&deathDate=1852-11-27",
+    "/create?personName=Ada+Lovelace&birthDate=1815-12-10&deathDate=1852-11-27",
   )
+})
+
+test("buildCreateMemorialDraftPath round-trips knownAs", () => {
+  const draft = {
+    personName: "Alex Ander Rutherford",
+    knownAs: "Alex",
+    pronouns: "he/him",
+    birthDate: "",
+    deathDate: "",
+  }
+  const path = buildCreateMemorialDraftPath(draft)
+  const url = new URL(path, "http://localhost")
+  const parsed = parseCreateMemorialDraftFromSearchParams(
+    Object.fromEntries(url.searchParams.entries()),
+  )
+  assert.deepEqual(parsed, draft)
 })

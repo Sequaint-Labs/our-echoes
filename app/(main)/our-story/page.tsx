@@ -1,14 +1,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { getOriginStoryContent } from "@/lib/origin-story/content"
-import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
+import { getOriginStorySettings } from "@/lib/platform-settings/origin-story"
 
-type OurStoryPageProps = {
-  searchParams?: Record<string, string | string[] | undefined>
-}
-
-export default async function OurStoryPage({ searchParams }: OurStoryPageProps) {
-  const siteContext = await resolveCurrentSite(searchParams)
-  const originStory = await getOriginStoryContent(siteContext.site?.id ?? null)
+export default async function OurStoryPage() {
+  const originStory = await getOriginStorySettings()
 
   return (
     <div className="py-8 md:py-12">

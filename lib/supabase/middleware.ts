@@ -1,4 +1,12 @@
-import { hasPlatformManagementRole } from '@/lib/authz/memberships'
+import {
+  filterManageableMemorialSites,
+  getAccessibleSitesForUser,
+} from '@/lib/authz/user-sites'
+import {
+  getAuthCookieDomain,
+  isSupabaseAuthCookieName,
+} from '@/lib/auth/cookie-domain'
+import { HOST_ROUTING_HEADERS } from '@/lib/tenancy/host-routing'
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { getSupabaseCookieOptions } from './config'
@@ -21,6 +29,15 @@ export async function updateSession(
   requestHeaders?: Headers,
 ) {
   const forwardedHeaders = requestHeaders ?? request.headers
+
+  // Match the cookie-domain decision used by the browser/server clients so a
+  // refresh-driven `setAll` from middleware doesn't write a host-only cookie
+  // that shadows the domain-scoped one minted on the apex (ADR-0016).
+  const resolvedHost =
+    forwardedHeaders.get(HOST_ROUTING_HEADERS.resolvedHost) ??
+    forwardedHeaders.get('host') ??
+    request.headers.get('host')
+  const cookieDomain = getAuthCookieDomain(resolvedHost)
 
   let supabaseResponse = NextResponse.next({
     request: {
@@ -58,9 +75,36 @@ export async function updateSession(
               headers: forwardedHeaders,
             },
           })
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options),
-          )
+          cookiesToSet.forEach(({ name, value, options }) => {
+            if (cookieDomain && isSupabaseAuthCookieName(name)) {
+              const isRemoval =
+                value === '' || (options as { maxAge?: number }).maxAge === 0
+              if (isRemoval) {
+                supabaseResponse.cookies.set(name, '', {
+                  ...options,
+                  domain: undefined,
+                })
+                supabaseResponse.cookies.set(name, '', {
+                  ...options,
+                  domain: cookieDomain,
+                })
+                return
+              }
+              // Evict any lingering host-only sb-* cookie before writing the
+              // domain-scoped variant so refreshes don't end up with both.
+              supabaseResponse.cookies.set(name, '', {
+                ...options,
+                domain: undefined,
+                maxAge: 0,
+              })
+              supabaseResponse.cookies.set(name, value, {
+                ...options,
+                domain: cookieDomain,
+              })
+              return
+            }
+            supabaseResponse.cookies.set(name, value, options)
+          })
         },
       },
     },
@@ -107,7 +151,16 @@ export async function updateSession(
       return NextResponse.redirect(url)
     }
 
-    const canAccessAdmin = await hasPlatformManagementRole(supabase, user.id)
+    // /admin must be reachable by both platform managers (apex picker /
+    // platform-wide tooling) and memorial owners/admins (per-tenant dashboard
+    // on `<slug>.ourechoes.org/admin`). The admin layout enforces tenant-
+    // specific access; the middleware just gates out users with no admin
+    // surface at all.
+    const { isPlatformManager, memorialMemberships } =
+      await getAccessibleSitesForUser(supabase, user.id)
+    const canAccessAdmin =
+      isPlatformManager
+      || filterManageableMemorialSites(memorialMemberships).length > 0
     if (!canAccessAdmin) {
       const url = request.nextUrl.clone()
       url.pathname = '/'

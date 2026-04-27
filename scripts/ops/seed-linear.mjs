@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 
 const LINEAR_API_URL = "https://api.linear.app/graphql";
-const DEFAULT_TEAM_NAME = "Our Echoes";
+const DEFAULT_TEAM_NAME = "OurEchoes.org";
 const DEFAULT_TEAM_KEY = "OE";
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SCRIPT_DIR, "..", "..");

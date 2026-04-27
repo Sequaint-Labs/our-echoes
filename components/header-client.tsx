@@ -8,14 +8,17 @@ import { Button } from "@/components/ui/button"
 import { FeedbackDialog } from "@/components/feedback/feedback-dialog"
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { createClient } from "@/lib/supabase/client"
+import { logClientAuthEvent } from "@/lib/auth/log-auth-event"
 import { GoldFlourish } from "@/components/gold-flourish"
+import { EchoesMark } from "@/components/branding/echoes-mark"
 import { toggleEmailNotifications } from "@/app/actions/settings"
 import { toast } from "sonner"
 
 export type HeaderUserData = {
   id: string
   email: string | null
-  isAdmin: boolean
+  canManagePlatform: boolean
+  canManageAnyMemorial: boolean
   fullName: string | null
   emailNotifications: boolean
   pendingContributionsCount: number
@@ -25,6 +28,8 @@ interface HeaderClientProps {
   initialUserData: HeaderUserData | null
   initialSiteSlug?: string | null
   initialSiteName?: string | null
+  initialPersonName?: string | null
+  initialKnownAs?: string | null
   initialSupabaseAvailable?: boolean
 }
 
@@ -32,6 +37,8 @@ export function HeaderClient({
   initialUserData,
   initialSiteSlug = null,
   initialSiteName = null,
+  initialPersonName = null,
+  initialKnownAs = null,
   initialSupabaseAvailable = true,
 }: HeaderClientProps) {
   const pathname = usePathname()
@@ -40,6 +47,9 @@ export function HeaderClient({
   const [emailNotifications, setEmailNotifications] = useState(initialUserData?.emailNotifications ?? true)
   const [siteSlug, setSiteSlug] = useState<string | null>(initialSiteSlug)
   const [siteName, setSiteName] = useState<string | null>(initialSiteName)
+  const [personName, setPersonName] = useState<string | null>(initialPersonName)
+  const [knownAs, setKnownAs] = useState<string | null>(initialKnownAs)
+  const [isTenantHost, setIsTenantHost] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
   const supabaseAvailable = initialSupabaseAvailable
   const [supabase] = useState(() => supabaseAvailable ? createClient() : null)
@@ -67,13 +77,20 @@ export function HeaderClient({
     const querySiteSlug = params.get("site")
     const bodySiteSlug = document.body.dataset.siteSlug || null
     const bodySiteName = document.body.dataset.siteName || null
+    const bodyMemorialName = document.body.dataset.memorialName || null
+    const bodyMemorialKnownAs = document.body.dataset.memorialKnownAs || null
+    const bodySiteSource = document.body.dataset.siteSource || null
     setSiteSlug(querySiteSlug || bodySiteSlug)
     setSiteName(bodySiteName)
+    setPersonName(bodyMemorialName)
+    setKnownAs(bodyMemorialKnownAs)
+    setIsTenantHost(bodySiteSource === "tenant-host")
   }, [pathname])
 
   const handleSignOut = async () => {
     if (!supabase) return
 
+    await logClientAuthEvent("user_logout", { stage: "header" })
     await supabase.auth.signOut()
     setUserData(null)
     window.location.href = "/"
@@ -98,15 +115,23 @@ export function HeaderClient({
 
   const closeMenu = () => setIsOpen(false)
   const hasSiteContext = Boolean(siteSlug)
+  const familiarName =
+    (knownAs ?? "").trim()
+    || (personName ?? siteName ?? "").trim().split(/\s+/)[0]
+    || ""
+  const aboutLabel = familiarName ? `About ${familiarName}` : "About Memorial"
+  const brandLabel =
+    personName?.trim()
+    || (knownAs ?? "").trim()
+    || siteName?.trim()
+    || "Memorial Site"
   const navigation = hasSiteContext
     ? [
         { name: "Home", href: "/" },
         { name: "Gallery", href: "/gallery" },
         { name: "Messages", href: "/messages" },
         { name: "Timeline", href: "/timeline" },
-        { name: "About Memorial", href: "/about" },
-        { name: "Our Story", href: "/our-story" },
-        { name: "Support", href: "/support" },
+        { name: aboutLabel, href: "/about" },
       ]
     : [
         { name: "Home", href: "/" },
@@ -114,8 +139,11 @@ export function HeaderClient({
         { name: "Our Story", href: "/our-story" },
         { name: "Support", href: "/support" },
       ]
-  const withSiteQuery = (href: string) =>
-    siteSlug ? `${href}${href.includes("?") ? "&" : "?"}site=${encodeURIComponent(siteSlug)}` : href
+  const withSiteQuery = (href: string) => {
+    if (!siteSlug) return href
+    if (isTenantHost) return href
+    return `${href}${href.includes("?") ? "&" : "?"}site=${encodeURIComponent(siteSlug)}`
+  }
 
   const navItemBase =
     "block rounded-md border-l-2 border-transparent py-3 pl-4 pr-4 text-lg font-medium transition-colors"
@@ -140,20 +168,21 @@ export function HeaderClient({
     </>
   )
 
-  const isHomePage = pathname === "/"
-
   return (
     <header className="sticky top-0 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 relative">
       <div className="container mx-auto px-4">
         <div className="relative flex h-16 w-full items-center justify-between">
-          {/* Site title - shown on all pages except home */}
-          {isHomePage ? (
-            <div />
-          ) : (
-            <Link href={withSiteQuery("/")} className="text-lg font-semibold text-primary hover:text-primary/80 transition-colors">
-              {siteName || (hasSiteContext ? "Memorial Site" : "Our Echoes")}
-            </Link>
-          )}
+          <Link
+            href={withSiteQuery("/")}
+            className="inline-flex items-center gap-2 text-lg font-semibold text-primary hover:text-primary/80 transition-colors"
+          >
+            <EchoesMark size={22} plain className="shrink-0 text-primary/80" />
+            <span>
+              {hasSiteContext
+                ? brandLabel
+                : (siteName?.trim() || "OurEchoes.org")}
+            </span>
+          </Link>
           {userData && userData.pendingContributionsCount > 0 && (
             <div className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 px-4">
               <Link
@@ -214,14 +243,24 @@ export function HeaderClient({
                         </>
                       )}
                     </button>
-                    {userData.isAdmin && (
+                    {userData.canManageAnyMemorial && (
                       <Link
                         href={withSiteQuery("/admin")}
                         onClick={closeMenu}
                         className={`${navItemBase} flex items-center gap-2 ${navItemInactive}`}
                       >
                         <Settings className="h-4 w-4 shrink-0" />
-                        Admin Panel
+                        Memorial Admin
+                      </Link>
+                    )}
+                    {userData.canManagePlatform && (
+                      <Link
+                        href="/platform-admin"
+                        onClick={closeMenu}
+                        className={`${navItemBase} flex items-center gap-2 ${navItemInactive}`}
+                      >
+                        <Settings className="h-4 w-4 shrink-0" />
+                        Platform Admin
                       </Link>
                     )}
                     {supabaseAvailable && (
