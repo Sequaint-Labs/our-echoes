@@ -63,6 +63,7 @@ This file mirrors `/Users/bryannelson/.cursor/plans/our_echoes_multisite_09421be
   - [ ] Phase 12 - Compliance, security, testing, and release gates
 
 - Incremental update:
+  - Security dependency remediation updated Next.js/PostCSS/Tailwind/Resend and scoped transitive overrides for patched lodash/PostCSS/svix resolution, with npm and pnpm audits returning zero vulnerabilities.
   - Phase 5 core wiring now includes active theme resolution in app layout and site-level assignment/pinning controls in memorial setup.
   - Phase 6 MVP now includes homepage origin module, dedicated `/our-story` route, create-flow mission reference, and platform-governed origin-story copy/visibility settings.
   - Phase 5 layout/version governance now includes catalog + site assignment state + one-step rollback controls with migration audit rows.
