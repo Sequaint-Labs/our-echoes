@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" fill="none">
+  <rect width="1200" height="300" rx="36" fill="#f7f1e3"/>
+  <g transform="translate(150 150)">
+    <circle cx="0" cy="0" r="22" fill="#6b4423"/>
+    <circle cx="0" cy="0" r="49" stroke="#6b4423" stroke-width="11" stroke-opacity="0.7"/>
+    <circle cx="0" cy="0" r="75" stroke="#6b4423" stroke-width="9.5" stroke-opacity="0.45"/>
+    <circle cx="0" cy="0" r="98" stroke="#6b4423" stroke-width="7.5" stroke-opacity="0.22"/>
+  </g>
+  <text x="290" y="190" font-family="Georgia, 'Times New Roman', serif" font-size="120" font-weight="600" fill="#6b4423" letter-spacing="-2">OurEchoes<tspan fill="#6b4423" fill-opacity="0.55">.org</tspan></text>
+</svg>
