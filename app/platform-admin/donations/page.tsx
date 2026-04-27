@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { hasPlatformManagementRole } from "@/lib/authz/memberships"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
+import { setDonationTestFlagAction } from "./actions"
 import {
   FUNNEL_RANGES,
   formatEur,
@@ -55,19 +56,36 @@ function shortId(id: string | null): string {
   return id.length > 18 ? `${id.slice(0, 14)}…${id.slice(-4)}` : id
 }
 
+function parseShowTestDonations(value: string | string[] | undefined): boolean {
+  const v = Array.isArray(value) ? value[0] : value
+  return v === "1" || v === "true"
+}
+
 function pageHrefFor(
   range: FunnelRange,
   pageParam: string,
   page: number,
+  showTestDonations: boolean,
 ): string {
   const params = new URLSearchParams()
   params.set("range", range)
   params.set(pageParam, String(page))
+  if (showTestDonations) params.set("show_tests", "1")
   return `/platform-admin/donations?${params.toString()}`
 }
 
-function rangeHref(range: FunnelRange): string {
-  return `/platform-admin/donations?range=${range}`
+function rangeHref(range: FunnelRange, showTestDonations: boolean): string {
+  const params = new URLSearchParams()
+  params.set("range", range)
+  if (showTestDonations) params.set("show_tests", "1")
+  return `/platform-admin/donations?${params.toString()}`
+}
+
+function showTestHref(range: FunnelRange, enabled: boolean): string {
+  const params = new URLSearchParams()
+  params.set("range", range)
+  if (enabled) params.set("show_tests", "1")
+  return `/platform-admin/donations?${params.toString()}`
 }
 
 export default async function DonationsFunnelPage({ searchParams }: DonationsPageProps) {
@@ -101,6 +119,7 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
   }
 
   const range = parseRange(searchParams?.range)
+  const showTestDonations = parseShowTestDonations(searchParams?.show_tests)
   const sinceIso = rangeStartIso(range)
 
   const pvPage = parsePage(searchParams?.pv_page)
@@ -108,10 +127,10 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
   const succeededPage = parsePage(searchParams?.ok_page)
 
   const [kpis, pageViews, started, succeeded] = await Promise.all([
-    getFunnelKpis(admin, sinceIso),
+    getFunnelKpis(admin, sinceIso, false),
     getPageViewRows(admin, sinceIso, pvPage),
-    getDonationStartedRows(admin, sinceIso, startedPage),
-    getDonationSucceededRows(admin, sinceIso, succeededPage),
+    getDonationStartedRows(admin, sinceIso, startedPage, showTestDonations),
+    getDonationSucceededRows(admin, sinceIso, succeededPage, showTestDonations),
   ])
 
   const conversionLabel =
@@ -134,9 +153,14 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
               size="sm"
               variant={range === r ? "default" : "outline"}
             >
-              <Link href={rangeHref(r)}>{RANGE_LABEL[r]}</Link>
+              <Link href={rangeHref(r, showTestDonations)}>{RANGE_LABEL[r]}</Link>
             </Button>
           ))}
+          <Button asChild size="sm" variant={showTestDonations ? "secondary" : "outline"}>
+            <Link href={showTestHref(range, !showTestDonations)}>
+              {showTestDonations ? "Hide test donations" : "Show test donations"}
+            </Link>
+          </Button>
         </div>
       </div>
 
@@ -177,6 +201,7 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
               {formatEur(kpis.totalRaisedEurCents, "eur")}
             </p>
             <p className="text-xs text-muted-foreground">Sum of succeeded EUR donations</p>
+            <p className="text-xs text-muted-foreground">Test donations are excluded.</p>
           </CardContent>
         </Card>
       </div>
@@ -238,7 +263,7 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
           <PaginationLinks
             currentPage={pvPage}
             hasMore={pageViews.hasMore}
-            buildHref={(p) => pageHrefFor(range, "pv_page", p)}
+            buildHref={(p) => pageHrefFor(range, "pv_page", p, showTestDonations)}
           />
         </CardContent>
       </Card>
@@ -264,7 +289,9 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
                     <th className="px-2 py-2 font-medium">Country</th>
                     <th className="px-2 py-2 font-medium">Amount</th>
                     <th className="px-2 py-2 font-medium">Status</th>
+                    <th className="px-2 py-2 font-medium">Kind</th>
                     <th className="px-2 py-2 font-medium">Session</th>
+                    <th className="px-2 py-2 font-medium">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -277,8 +304,26 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
                         {formatEur(row.amountCents, row.currency)}
                       </td>
                       <td className="px-2 py-2 capitalize">{row.status}</td>
+                      <td className="px-2 py-2">
+                        {row.isTest ? (
+                          <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                            Test
+                          </span>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">Live</span>
+                        )}
+                      </td>
                       <td className="px-2 py-2 font-mono text-xs">
                         {shortId(row.stripeCheckoutSessionId)}
+                      </td>
+                      <td className="px-2 py-2">
+                        <form action={setDonationTestFlagAction}>
+                          <input type="hidden" name="donationIntentId" value={row.id} />
+                          <input type="hidden" name="nextIsTest" value={row.isTest ? "false" : "true"} />
+                          <Button type="submit" size="sm" variant="outline">
+                            {row.isTest ? "Mark live" : "Mark test"}
+                          </Button>
+                        </form>
                       </td>
                     </tr>
                   ))}
@@ -289,7 +334,7 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
           <PaginationLinks
             currentPage={startedPage}
             hasMore={started.hasMore}
-            buildHref={(p) => pageHrefFor(range, "s_page", p)}
+            buildHref={(p) => pageHrefFor(range, "s_page", p, showTestDonations)}
           />
         </CardContent>
       </Card>
@@ -315,7 +360,9 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
                     <th className="px-2 py-2 font-medium">Country</th>
                     <th className="px-2 py-2 font-medium">Amount</th>
                     <th className="px-2 py-2 font-medium">Status</th>
+                    <th className="px-2 py-2 font-medium">Kind</th>
                     <th className="px-2 py-2 font-medium">Payment intent</th>
+                    <th className="px-2 py-2 font-medium">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -338,8 +385,26 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
                           receiptStatus={row.receiptStatus}
                         />
                       </td>
+                      <td className="px-2 py-2">
+                        {row.isTest ? (
+                          <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                            Test
+                          </span>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">Live</span>
+                        )}
+                      </td>
                       <td className="px-2 py-2 font-mono text-xs">
                         {shortId(row.stripePaymentIntentId)}
+                      </td>
+                      <td className="px-2 py-2">
+                        <form action={setDonationTestFlagAction}>
+                          <input type="hidden" name="donationIntentId" value={row.id} />
+                          <input type="hidden" name="nextIsTest" value={row.isTest ? "false" : "true"} />
+                          <Button type="submit" size="sm" variant="outline">
+                            {row.isTest ? "Mark live" : "Mark test"}
+                          </Button>
+                        </form>
                       </td>
                     </tr>
                   ))}
@@ -350,7 +415,7 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
           <PaginationLinks
             currentPage={succeededPage}
             hasMore={succeeded.hasMore}
-            buildHref={(p) => pageHrefFor(range, "ok_page", p)}
+            buildHref={(p) => pageHrefFor(range, "ok_page", p, showTestDonations)}
           />
         </CardContent>
       </Card>

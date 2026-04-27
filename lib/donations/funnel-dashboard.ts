@@ -1,6 +1,11 @@
 import "server-only"
 
 import type { SupabaseClient } from "@supabase/supabase-js"
+import {
+  buildFunnelKpisFromSummaries,
+  summarizeDonationRows,
+  summarizeRefundRows,
+} from "./funnel-math.mjs"
 
 type AdminClient = SupabaseClient<any, "public", any>
 
@@ -45,6 +50,7 @@ export type DonationStartedRow = {
   amountCents: number
   currency: string
   status: string
+  isTest: boolean
   stripeCheckoutSessionId: string | null
   stripePaymentIntentId: string | null
 }
@@ -61,6 +67,7 @@ export type DonationSucceededRow = {
   refundStatus: "partial" | "full" | null
   refundedAmountCents: number | null
   refundedAt: string | null
+  isTest: boolean
 }
 
 export type FunnelKpis = {
@@ -72,6 +79,20 @@ export type FunnelKpis = {
   refundedCount: number
   refundedAmountEurCents: number
   refundedRatePct: number | null
+}
+
+export type DonationAggregateRow = {
+  amount_cents: number
+  status: string
+  currency: string | null
+  is_test: boolean | null
+}
+
+export type RefundAggregateRow = {
+  refunded_amount: number | null
+  refund_status: string | null
+  currency: string | null
+  is_test: boolean | null
 }
 
 async function countPageViews(admin: AdminClient, sinceIso: string | null): Promise<number> {
@@ -89,28 +110,20 @@ async function countDonationsByStatus(
   admin: AdminClient,
   sinceIso: string | null,
   status: "any" | "succeeded",
+  includeTestDonations: boolean,
 ): Promise<{ count: number; sumCents: number }> {
   // donation_intents has small volume; fetch and aggregate in JS to avoid an
   // extra view. amount_cents sum via a second targeted query for succeeded.
-  let q = admin.from("donation_intents").select("amount_cents, status, currency, completed_at, created_at")
+  let q = admin
+    .from("donation_intents")
+    .select("amount_cents, status, currency, is_test, completed_at, created_at")
   if (sinceIso) {
     if (status === "succeeded") q = q.gte("completed_at", sinceIso)
     else q = q.gte("created_at", sinceIso)
   }
   const { data, error } = await q
   if (error) throw error
-  let count = 0
-  let sumCents = 0
-  for (const row of (data ?? []) as Array<{ amount_cents: number; status: string; currency: string }>) {
-    if (status === "succeeded") {
-      if (row.status !== "succeeded") continue
-      count += 1
-      if ((row.currency ?? "eur").toLowerCase() === "eur") sumCents += row.amount_cents
-    } else {
-      count += 1
-    }
-  }
-  return { count, sumCents }
+  return summarizeDonationRows((data ?? []) as DonationAggregateRow[], status, includeTestDonations)
 }
 
 // Range semantics for refunds: we count refunds whose ORIGINAL CHARGE
@@ -121,11 +134,12 @@ async function countDonationsByStatus(
 async function countRefundsByOriginalCharge(
   admin: AdminClient,
   sinceIso: string | null,
+  includeTestDonations: boolean,
 ): Promise<{ count: number; refundedSumCents: number }> {
   let q = admin
     .from("donation_receipts")
     .select(
-      "refunded_amount, refund_status, currency, donation_intents!inner(status, completed_at)",
+      "refunded_amount, refund_status, currency, is_test, donation_intents!inner(status, completed_at, is_test)",
     )
     .not("refund_status", "is", null)
   if (sinceIso) {
@@ -133,59 +147,45 @@ async function countRefundsByOriginalCharge(
   }
   const { data, error } = await q
   if (error) throw error
-  let count = 0
-  let sum = 0
   type RefundRow = {
     refunded_amount: number | null
     refund_status: string | null
     currency: string | null
+    is_test: boolean | null
     donation_intents:
-      | { status: string; completed_at: string | null }
-      | Array<{ status: string; completed_at: string | null }>
+      | { status: string; completed_at: string | null; is_test: boolean | null }
+      | Array<{ status: string; completed_at: string | null; is_test: boolean | null }>
       | null
   }
+  const summarizedRows: RefundAggregateRow[] = []
   for (const row of ((data ?? []) as unknown as RefundRow[])) {
     if (!row.refund_status) continue
     const intent = Array.isArray(row.donation_intents)
       ? row.donation_intents[0] ?? null
       : row.donation_intents
     if (intent?.status !== "succeeded") continue
-    count += 1
-    if ((row.currency ?? "eur").toLowerCase() === "eur" && row.refunded_amount) {
-      sum += Number(row.refunded_amount) || 0
-    }
+    summarizedRows.push({
+      refunded_amount: row.refunded_amount,
+      refund_status: row.refund_status,
+      currency: row.currency,
+      is_test: row.is_test ?? intent?.is_test ?? false,
+    })
   }
-  return { count, refundedSumCents: sum }
+  return summarizeRefundRows(summarizedRows, includeTestDonations)
 }
 
 export async function getFunnelKpis(
   admin: AdminClient,
   sinceIso: string | null,
+  includeTestDonations = false,
 ): Promise<FunnelKpis> {
   const [pageViews, started, succeeded, refunds] = await Promise.all([
     countPageViews(admin, sinceIso),
-    countDonationsByStatus(admin, sinceIso, "any"),
-    countDonationsByStatus(admin, sinceIso, "succeeded"),
-    countRefundsByOriginalCharge(admin, sinceIso),
+    countDonationsByStatus(admin, sinceIso, "any", includeTestDonations),
+    countDonationsByStatus(admin, sinceIso, "succeeded", includeTestDonations),
+    countRefundsByOriginalCharge(admin, sinceIso, includeTestDonations),
   ])
-  const conv =
-    started.count > 0 ? Math.round((succeeded.count / started.count) * 1000) / 10 : null
-  // "Total raised (EUR)" is now NET of refunds for the selected window.
-  const netCents = Math.max(0, succeeded.sumCents - refunds.refundedSumCents)
-  const refundedRatePct =
-    succeeded.count > 0
-      ? Math.round((refunds.count / succeeded.count) * 1000) / 10
-      : null
-  return {
-    pageViews,
-    donationsStarted: started.count,
-    donationsSucceeded: succeeded.count,
-    totalRaisedEurCents: netCents,
-    startedToSucceededPct: conv,
-    refundedCount: refunds.count,
-    refundedAmountEurCents: refunds.refundedSumCents,
-    refundedRatePct,
-  }
+  return buildFunnelKpisFromSummaries({ pageViews, started, succeeded, refunds })
 }
 
 async function resolveEmailsByUserIds(
@@ -250,16 +250,18 @@ export async function getDonationStartedRows(
   admin: AdminClient,
   sinceIso: string | null,
   page: number,
+  includeTestDonations = false,
 ): Promise<{ rows: DonationStartedRow[]; hasMore: boolean }> {
   const from = (page - 1) * PAGE_SIZE
   const to = from + PAGE_SIZE
   let q = admin
     .from("donation_intents")
     .select(
-      "id, created_at, donor_email, amount_cents, currency, status, stripe_checkout_session_id, stripe_payment_intent_id",
+      "id, created_at, donor_email, amount_cents, currency, status, is_test, stripe_checkout_session_id, stripe_payment_intent_id",
     )
     .order("created_at", { ascending: false })
     .range(from, to)
+  if (!includeTestDonations) q = q.eq("is_test", false)
   if (sinceIso) q = q.gte("created_at", sinceIso)
   const { data, error } = await q
   if (error) throw error
@@ -270,6 +272,7 @@ export async function getDonationStartedRows(
     amount_cents: number
     currency: string
     status: string
+    is_test: boolean
     stripe_checkout_session_id: string | null
     stripe_payment_intent_id: string | null
   }>
@@ -282,6 +285,7 @@ export async function getDonationStartedRows(
       amountCents: r.amount_cents,
       currency: r.currency,
       status: r.status,
+      isTest: r.is_test === true,
       stripeCheckoutSessionId: r.stripe_checkout_session_id,
       stripePaymentIntentId: r.stripe_payment_intent_id,
     })),
@@ -293,6 +297,7 @@ export async function getDonationSucceededRows(
   admin: AdminClient,
   sinceIso: string | null,
   page: number,
+  includeTestDonations = false,
 ): Promise<{ rows: DonationSucceededRow[]; hasMore: boolean }> {
   const from = (page - 1) * PAGE_SIZE
   const to = from + PAGE_SIZE
@@ -301,11 +306,12 @@ export async function getDonationSucceededRows(
   let q = admin
     .from("donation_intents")
     .select(
-      `id, completed_at, donor_email, amount_cents, currency, stripe_checkout_session_id, stripe_payment_intent_id, donation_receipts!donation_receipts_donation_intent_id_fkey(${receiptCols})`,
+      `id, completed_at, donor_email, amount_cents, currency, is_test, stripe_checkout_session_id, stripe_payment_intent_id, donation_receipts!donation_receipts_donation_intent_id_fkey(${receiptCols})`,
     )
     .eq("status", "succeeded")
     .order("completed_at", { ascending: false })
     .range(from, to)
+  if (!includeTestDonations) q = q.eq("is_test", false)
   if (sinceIso) q = q.gte("completed_at", sinceIso)
   const { data, error } = await q
   if (error) {
@@ -314,11 +320,12 @@ export async function getDonationSucceededRows(
     let fallback = admin
       .from("donation_intents")
       .select(
-        `id, completed_at, donor_email, amount_cents, currency, stripe_checkout_session_id, stripe_payment_intent_id, donation_receipts(${receiptCols})`,
+        `id, completed_at, donor_email, amount_cents, currency, is_test, stripe_checkout_session_id, stripe_payment_intent_id, donation_receipts(${receiptCols})`,
       )
       .eq("status", "succeeded")
       .order("completed_at", { ascending: false })
       .range(from, to)
+    if (!includeTestDonations) fallback = fallback.eq("is_test", false)
     if (sinceIso) fallback = fallback.gte("completed_at", sinceIso)
     const result = await fallback
     if (result.error) throw result.error
@@ -343,6 +350,7 @@ function shapeSucceeded(data: unknown): { rows: DonationSucceededRow[]; hasMore:
     currency: string
     stripe_checkout_session_id: string | null
     stripe_payment_intent_id: string | null
+    is_test: boolean | null
     donation_receipts: RawReceipt[] | RawReceipt | null
   }>
   const slice = raw.slice(0, PAGE_SIZE)
@@ -364,6 +372,7 @@ function shapeSucceeded(data: unknown): { rows: DonationSucceededRow[]; hasMore:
         refundedAmountCents:
           typeof receipt?.refunded_amount === "number" ? receipt.refunded_amount : null,
         refundedAt: receipt?.refunded_at ?? null,
+        isTest: r.is_test === true,
       }
     }),
     hasMore: raw.length > PAGE_SIZE,
