@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { PronounsField } from "@/components/forms/pronouns-field"
+import { ImageCropDialog } from "@/components/admin/image-crop-dialog"
 import type { MemorialBasics } from "@/lib/site-settings/memorial-basics"
 import { createClient } from "@/lib/supabase/client"
 import { MEMORIAL_MEDIA_BUCKET } from "@/lib/supabase/storage"
@@ -45,12 +46,23 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
   const [aboutServiceDetails, setAboutServiceDetails] = useState(initial.aboutServiceDetails ?? "")
   const [heroImageUrl, setHeroImageUrl] = useState(initial.heroImageUrl ?? "")
   const [heroFile, setHeroFile] = useState<File | null>(null)
+  const [originalHeroFile, setOriginalHeroFile] = useState<File | null>(null)
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null)
+  const [cropDialogOpen, setCropDialogOpen] = useState(false)
   const [showExternalUrl, setShowExternalUrl] = useState(false)
   const [previewBroken, setPreviewBroken] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [isPending, startTransition] = useTransition()
 
-  const rawPreview = heroFile ? URL.createObjectURL(heroFile) : heroImageUrl
+  const heroFilePreview = useMemo(
+    () => (heroFile ? URL.createObjectURL(heroFile) : null),
+    [heroFile],
+  )
+  useEffect(() => {
+    if (!heroFilePreview) return
+    return () => URL.revokeObjectURL(heroFilePreview)
+  }, [heroFilePreview])
+  const rawPreview = heroFilePreview ?? heroImageUrl
   const previewUrl = !previewBroken && rawPreview ? rawPreview : ""
 
   useEffect(() => {
@@ -122,12 +134,43 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
 
   const handleFile = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0] ?? null
-    setHeroFile(file)
+    if (!file) {
+      setPendingCropFile(null)
+      return
+    }
+    setOriginalHeroFile(file)
+    setPendingCropFile(file)
+    setCropDialogOpen(true)
     setPreviewBroken(false)
+  }
+
+  const handleCropConfirm = (cropped: File) => {
+    setHeroFile(cropped)
+    setPendingCropFile(null)
+    setCropDialogOpen(false)
+    setPreviewBroken(false)
+  }
+
+  const handleCropCancel = () => {
+    setCropDialogOpen(false)
+    setPendingCropFile(null)
+    if (!heroFile) {
+      setOriginalHeroFile(null)
+      if (fileInputRef.current) fileInputRef.current.value = ""
+    }
+  }
+
+  const handleRecrop = () => {
+    if (!originalHeroFile) return
+    setPendingCropFile(originalHeroFile)
+    setCropDialogOpen(true)
   }
 
   const handleRemoveImage = () => {
     setHeroFile(null)
+    setOriginalHeroFile(null)
+    setPendingCropFile(null)
+    setCropDialogOpen(false)
     setHeroImageUrl("")
     setPreviewBroken(false)
     if (fileInputRef.current) fileInputRef.current.value = ""
@@ -196,6 +239,7 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
 
       setHeroImageUrl(nextHeroUrl)
       setHeroFile(null)
+      setOriginalHeroFile(null)
       if (fileInputRef.current) fileInputRef.current.value = ""
 
       if (result.slugChanged && result.newSlug) {
@@ -270,6 +314,17 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
                   >
                     Remove image
                   </Button>
+                  {originalHeroFile ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleRecrop}
+                      disabled={isPending}
+                    >
+                      Re-crop
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     variant="ghost"
@@ -288,6 +343,9 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
                     onChange={(e) => {
                       setHeroImageUrl(e.target.value)
                       setHeroFile(null)
+                      setOriginalHeroFile(null)
+                      setPendingCropFile(null)
+                      setCropDialogOpen(false)
                       setPreviewBroken(false)
                       if (fileInputRef.current) fileInputRef.current.value = ""
                     }}
@@ -458,6 +516,13 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
           </Button>
         </form>
       </CardContent>
+      <ImageCropDialog
+        open={cropDialogOpen}
+        file={pendingCropFile}
+        defaultAspect={4 / 5}
+        onCancel={handleCropCancel}
+        onConfirm={handleCropConfirm}
+      />
     </Card>
   )
 }
