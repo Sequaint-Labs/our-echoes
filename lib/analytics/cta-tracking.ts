@@ -1,11 +1,5 @@
 import { trackPostHogEvent } from "./posthog-events"
 
-declare global {
-  interface Window {
-    dataLayer?: Array<Record<string, unknown>>
-  }
-}
-
 /**
  * Fire a CTA / conversion-eligible event into both GTM (so Google Tag Manager
  * can configure GA4 + Google Ads conversion tags off `event` triggers) and

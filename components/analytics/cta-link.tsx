@@ -4,7 +4,7 @@ import Link from "next/link"
 import type { ComponentProps, ReactNode } from "react"
 import { trackCta } from "@/lib/analytics/cta-tracking"
 
-type CtaLinkProps = Omit<ComponentProps<typeof Link>, "onClick"> & {
+type CtaLinkProps = ComponentProps<typeof Link> & {
   event: string
   eventProperties?: Record<string, unknown>
   children: ReactNode
@@ -19,6 +19,7 @@ export function CtaLink({
   event,
   eventProperties,
   children,
+  onClick,
   ...rest
 }: CtaLinkProps) {
   return (
@@ -26,7 +27,7 @@ export function CtaLink({
       {...rest}
       onClick={(e) => {
         trackCta(event, eventProperties)
-        rest.onClick?.(e as never)
+        onClick?.(e)
       }}
     >
       {children}

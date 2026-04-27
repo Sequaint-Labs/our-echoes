@@ -1,9 +1,8 @@
 "use client"
 
 import { useActionState, useEffect, useMemo, useRef, useState } from "react"
-import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Check, Loader2, X } from "lucide-react"
+import { Check, CheckCircle2, ExternalLink, Loader2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -36,24 +35,34 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
   )
 
   useEffect(() => {
-    if (state.status === "success" && state.siteSlug && state.adminPath) {
-      const slug = state.siteSlug
-      const adminPath = state.adminPath.split("?")[0] || "/admin/site-setup"
-      trackCta("create_memorial", { site_slug: slug, source: "create_form" })
-      if (typeof window !== "undefined") {
-        const host = window.location.host
-        const isLocalhost = /(^|\.)localhost(:\d+)?$/i.test(host)
-        if (isLocalhost) {
-          const port = window.location.port || "3000"
-          window.location.href = `http://${slug}.localhost:${port}${adminPath}`
-        } else {
-          window.location.href = `https://${slug}.ourechoes.org${adminPath}`
-        }
-        return
-      }
-      router.push(state.adminPath)
+    if (state.status === "success" && state.siteSlug) {
+      trackCta("create_memorial", {
+        site_slug: state.siteSlug,
+        source: "create_form",
+      })
     }
-  }, [state, router])
+  }, [state.status, state.siteSlug])
+
+  function buildAdminUrl(slug: string, adminPath: string): string {
+    const cleanPath = adminPath.split("?")[0] || "/admin/site-setup"
+    if (typeof window === "undefined") return cleanPath
+    const host = window.location.host
+    const isLocalhost = /(^|\.)localhost(:\d+)?$/i.test(host)
+    if (isLocalhost) {
+      const port = window.location.port || "3000"
+      return `http://${slug}.localhost:${port}${cleanPath}`
+    }
+    return `https://${slug}.ourechoes.org${cleanPath}`
+  }
+
+  function handleContinueToSetup(slug: string, adminPath: string) {
+    const url = buildAdminUrl(slug, adminPath)
+    if (typeof window !== "undefined") {
+      window.location.href = url
+      return
+    }
+    router.push(adminPath)
+  }
 
   const personNameDefault = initialDraft?.personName ?? ""
   const knownAsDefault = initialDraft?.knownAs ?? ""
@@ -116,6 +125,82 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
       </p>
     )
   }, [slugCheck, slug])
+
+  if (state.status === "success" && state.siteSlug && state.adminPath) {
+    const slug = state.siteSlug
+    const adminPath = state.adminPath
+    const adminUrl = typeof window !== "undefined" ? buildAdminUrl(slug, adminPath) : ""
+
+    return (
+      <Card className="max-w-2xl mx-auto border-gold/20">
+        <CardHeader>
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="mt-1 h-6 w-6 flex-shrink-0 text-green-600" />
+            <div className="space-y-1">
+              <h2 className="text-2xl font-semibold text-primary">
+                Memorial site created
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Your memorial is reserved at{" "}
+                <span className="font-medium text-foreground">
+                  {slug}.ourechoes.org
+                </span>
+                .
+              </p>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="rounded-md border border-gold/25 bg-muted/40 px-4 py-3 text-sm">
+            <p className="font-medium text-foreground">What happens next</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
+              <li>
+                You&apos;ll be taken to the Memorial Setup page on{" "}
+                <span className="font-medium text-foreground">
+                  {slug}.ourechoes.org
+                </span>
+                . That subdomain is now your private workspace for this memorial.
+              </li>
+              <li>
+                The site is <span className="font-medium text-foreground">unpublished</span> by default
+                while you get it ready. Only admins (and you) can see it until you publish from
+                Memorial Setup.
+              </li>
+              <li>
+                On the next page you can add a hero image, dates, an &ldquo;about&rdquo; summary,
+                gallery photos and timeline events.
+              </li>
+              <li>
+                When you&apos;re ready, hit <em>Publish</em> in Memorial Setup and share the link
+                with family and friends.
+              </li>
+            </ul>
+          </div>
+
+          <div className="flex flex-col items-stretch gap-3 sm:flex-row">
+            <Button
+              size="lg"
+              className="bg-primary hover:bg-primary/90"
+              onClick={() => handleContinueToSetup(slug, adminPath)}
+            >
+              Continue to Memorial Setup
+            </Button>
+            <Button asChild size="lg" variant="outline">
+              <a href={adminUrl || "#"} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="mr-2 h-4 w-4" />
+                Open in a new tab
+              </a>
+            </Button>
+          </div>
+
+          <p className="text-xs text-muted-foreground">
+            Tip: bookmark <span className="font-mono">{slug}.ourechoes.org/admin</span> so you
+            can come back to manage this memorial any time.
+          </p>
+        </CardContent>
+      </Card>
+    )
+  }
 
   return (
     <Card className="max-w-2xl mx-auto border-gold/20">
@@ -223,24 +308,6 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
             <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               {state.message}
             </p>
-          ) : null}
-
-          {state.status === "success" && state.message ? (
-            <div className="rounded-md border border-green-300 bg-green-50 px-3 py-3 text-sm text-green-800">
-              <p>{state.message}</p>
-              {state.siteSlug ? (
-                <p className="mt-1">
-                  Reserved host: <span className="font-medium">{state.siteSlug}.ourechoes.org</span>
-                </p>
-              ) : null}
-              {state.adminPath ? (
-                <div className="mt-2">
-                  <Button asChild size="sm" variant="outline">
-                    <Link href={state.adminPath}>Open starter admin setup</Link>
-                  </Button>
-                </div>
-              ) : null}
-            </div>
           ) : null}
 
           <Button type="submit" disabled={isPending} className="w-full bg-primary hover:bg-primary/90">
