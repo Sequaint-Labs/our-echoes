@@ -301,22 +301,57 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
           <div className="space-y-2">
             <Label>Front page image</Label>
             <div className="flex flex-col gap-3 md:flex-row md:items-start">
-              <div className="relative h-32 w-32 shrink-0 overflow-hidden rounded-md border bg-secondary">
-                {previewUrl ? (
-                  <Image
-                    src={previewUrl}
-                    alt="Hero preview"
-                    fill
-                    sizes="128px"
-                    unoptimized
-                    className="object-cover"
-                    onError={() => setPreviewBroken(true)}
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
-                    No image
+              {/* Twin previews mirror the two public surfaces: the front-page
+                  oval and the about-page square. The same image is rendered
+                  with object-cover in both, matching the public pages. */}
+              <div className="flex shrink-0 gap-3">
+                <div className="flex flex-col items-center gap-1">
+                  <div
+                    className="relative h-32 w-[6.4rem] overflow-hidden border-2 border-gold/40 bg-secondary/40 shadow"
+                    style={{ borderRadius: "50% / 40%" }}
+                  >
+                    {previewUrl ? (
+                      <Image
+                        src={previewUrl}
+                        alt="Front page oval preview"
+                        fill
+                        sizes="103px"
+                        unoptimized
+                        className="object-cover object-center"
+                        onError={() => setPreviewBroken(true)}
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
+                        No image
+                      </div>
+                    )}
                   </div>
-                )}
+                  <span className="text-[11px] text-muted-foreground">
+                    Front page
+                  </span>
+                </div>
+                <div className="flex flex-col items-center gap-1">
+                  <div className="relative h-32 w-32 overflow-hidden rounded-lg border-2 border-gold/40 bg-secondary/40 shadow">
+                    {previewUrl ? (
+                      <Image
+                        src={previewUrl}
+                        alt="About page square preview"
+                        fill
+                        sizes="128px"
+                        unoptimized
+                        className="object-cover object-center"
+                        onError={() => setPreviewBroken(true)}
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
+                        No image
+                      </div>
+                    )}
+                  </div>
+                  <span className="text-[11px] text-muted-foreground">
+                    About page
+                  </span>
+                </div>
               </div>
               <div className="flex-1 space-y-2">
                 <Input

@@ -112,6 +112,60 @@ async function renderCroppedFile(
   }
 }
 
+async function renderPreviewDataUrl(
+  file: File,
+  area: Area,
+  rotation: number,
+  maxEdge = 240,
+): Promise<string> {
+  const url = URL.createObjectURL(file)
+  try {
+    const image = await loadImage(url)
+    const radians = (rotation * Math.PI) / 180
+    const sin = Math.abs(Math.sin(radians))
+    const cos = Math.abs(Math.cos(radians))
+    const rotW = image.width * cos + image.height * sin
+    const rotH = image.width * sin + image.height * cos
+
+    const work = document.createElement("canvas")
+    work.width = rotW
+    work.height = rotH
+    const wctx = work.getContext("2d")
+    if (!wctx) throw new Error("Could not get 2D context")
+    wctx.translate(rotW / 2, rotH / 2)
+    wctx.rotate(radians)
+    wctx.drawImage(image, -image.width / 2, -image.height / 2)
+
+    const cropW = Math.max(1, Math.round(area.width))
+    const cropH = Math.max(1, Math.round(area.height))
+    const longest = Math.max(cropW, cropH)
+    const scale = longest > maxEdge ? maxEdge / longest : 1
+    const outW = Math.max(1, Math.round(cropW * scale))
+    const outH = Math.max(1, Math.round(cropH * scale))
+
+    const out = document.createElement("canvas")
+    out.width = outW
+    out.height = outH
+    const octx = out.getContext("2d")
+    if (!octx) throw new Error("Could not get 2D context")
+    octx.imageSmoothingQuality = "medium"
+    octx.drawImage(
+      work,
+      Math.round(area.x),
+      Math.round(area.y),
+      cropW,
+      cropH,
+      0,
+      0,
+      outW,
+      outH,
+    )
+    return out.toDataURL("image/jpeg", 0.8)
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
 export function ImageCropDialog({
   open,
   file,
@@ -125,6 +179,7 @@ export function ImageCropDialog({
   const [rotation, setRotation] = useState(0)
   const [aspect, setAspect] = useState<number | null>(defaultAspect ?? null)
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null)
+  const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -138,12 +193,32 @@ export function ImageCropDialog({
     setZoom(1)
     setRotation(0)
     setAspect(defaultAspect ?? null)
+    setPreviewDataUrl(null)
     return () => URL.revokeObjectURL(url)
   }, [file, defaultAspect])
 
   const onCropComplete = useCallback((_: Area, areaPixels: Area) => {
     setCroppedAreaPixels(areaPixels)
   }, [])
+
+  // Debounced live preview generation. Regenerates a small data URL each
+  // time the user finishes a drag/zoom; both frame previews share the URL.
+  useEffect(() => {
+    if (!file || !croppedAreaPixels) return
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      try {
+        const url = await renderPreviewDataUrl(file, croppedAreaPixels, rotation)
+        if (!cancelled) setPreviewDataUrl(url)
+      } catch {
+        /* preview failure is non-fatal */
+      }
+    }, 120)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [file, croppedAreaPixels, rotation])
 
   const handleApply = async () => {
     if (!file || !croppedAreaPixels) return
@@ -169,7 +244,9 @@ export function ImageCropDialog({
         <DialogHeader>
           <DialogTitle>Crop front page image</DialogTitle>
           <DialogDescription>
-            Adjust the crop area. The public hero is shown as a 4:5 portrait oval.
+            The same image is shown as a 4:5 portrait oval on the front page and as
+            a square on the About page. Use the previews below to keep the subject
+            comfortably inside both frames.
           </DialogDescription>
         </DialogHeader>
 
@@ -228,12 +305,63 @@ export function ImageCropDialog({
             </Button>
             <Button
               type="button"
+              variant={aspect === 1 ? "default" : "outline"}
+              size="sm"
+              onClick={() => setAspect(1)}
+            >
+              Square 1:1
+            </Button>
+            <Button
+              type="button"
               variant={aspect === null ? "default" : "outline"}
               size="sm"
               onClick={() => setAspect(null)}
             >
               Free crop
             </Button>
+          </div>
+
+          {/* Dual frame preview: oval (front page) + square (about page).
+              Both use object-cover so they exactly mirror how the public
+              pages render the same image. */}
+          <div className="grid grid-cols-2 gap-4 pt-1">
+            <div className="flex flex-col items-center gap-1.5">
+              <div
+                className="h-32 w-[6.4rem] overflow-hidden border-2 border-gold/40 bg-secondary/40 shadow"
+                style={{ borderRadius: "50% / 40%" }}
+                aria-label="Front page oval preview"
+              >
+                {previewDataUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={previewDataUrl}
+                    alt=""
+                    className="h-full w-full object-cover object-center"
+                  />
+                ) : null}
+              </div>
+              <span className="text-[11px] text-muted-foreground">
+                Front page (oval)
+              </span>
+            </div>
+            <div className="flex flex-col items-center gap-1.5">
+              <div
+                className="h-32 w-32 overflow-hidden rounded-lg border-2 border-gold/40 bg-secondary/40 shadow"
+                aria-label="About page square preview"
+              >
+                {previewDataUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={previewDataUrl}
+                    alt=""
+                    className="h-full w-full object-cover object-center"
+                  />
+                ) : null}
+              </div>
+              <span className="text-[11px] text-muted-foreground">
+                About page (square)
+              </span>
+            </div>
           </div>
         </div>
 
