@@ -166,6 +166,28 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
     setCropDialogOpen(true)
   }
 
+  const handleCropExistingUrl = async () => {
+    const url = heroImageUrl.trim()
+    if (!url) return
+    try {
+      const response = await fetch(url, { mode: "cors" })
+      if (!response.ok) throw new Error(`Fetch ${response.status}`)
+      const blob = await response.blob()
+      const ext = (blob.type.split("/")[1] || "jpg").replace("jpeg", "jpg")
+      const file = new File([blob], `front-page.${ext}`, {
+        type: blob.type || "image/jpeg",
+      })
+      setOriginalHeroFile(file)
+      setPendingCropFile(file)
+      setCropDialogOpen(true)
+    } catch (error) {
+      console.error("Failed to load image for cropping", error)
+      toast.error(
+        "Couldn't load that image for cropping (it may be on a host that blocks cross-origin reads). Re-upload the file to crop it.",
+      )
+    }
+  }
+
   const handleRemoveImage = () => {
     setHeroFile(null)
     setOriginalHeroFile(null)
@@ -323,6 +345,16 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
                       disabled={isPending}
                     >
                       Re-crop
+                    </Button>
+                  ) : heroImageUrl.trim() ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleCropExistingUrl}
+                      disabled={isPending}
+                    >
+                      Crop image
                     </Button>
                   ) : null}
                   <Button
