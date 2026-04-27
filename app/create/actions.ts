@@ -146,10 +146,9 @@ export async function createMemorialSiteAction(
         slug: slugInput,
         name: siteNameInput,
         created_by: user.id,
-        // Default new memorials to published so the create flow keeps its
-        // existing behavior. Memorial Admins can later move the site back
-        // to draft via /admin/site-setup.
-        published_at: new Date().toISOString(),
+        // New memorials start as drafts (unpublished) so admins can prepare
+        // content before sharing. They can publish from /admin/site-setup.
+        published_at: null,
       })
       .select("id, slug")
       .single()
