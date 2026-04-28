@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation"
+import { headers } from "next/headers"
 import { Building2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -7,6 +8,11 @@ import { getMemorialBasics } from "@/lib/site-settings/memorial-basics"
 import { memorialDisplayName } from "@/lib/site-display/memorial-display-name"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { PlatformSitesClient, type PlatformSiteRow } from "./sites-client"
+import {
+  SITES_PAGE_SIZE,
+  parseSitesPageState,
+  resolveSitesSearchParams,
+} from "./query-params.mjs"
 
 export const dynamic = "force-dynamic"
 
@@ -15,21 +21,86 @@ type SiteRow = {
   slug: string
   name: string | null
   created_at: string
+  updated_at: string | null
   is_active: boolean | null
   suspended_at: string | null
   suspension_reason: string | null
   deleted_at: string | null
   scheduled_purge_at: string | null
+  published_at: string | null
 }
 
-async function loadSitesWithCounts(): Promise<PlatformSiteRow[]> {
+type SitesPageState = {
+  query: string
+  status: "all" | "active" | "suspended" | "deleted" | "unpublished"
+  page: number
+}
+
+type SitesResult = {
+  rows: PlatformSiteRow[]
+  totalCount: number
+  hasMore: boolean
+}
+
+function memorialAdminUrlForSlug(slug: string, host: string | null): string {
+  const cleanHost = (host ?? "ourechoes.org").replace(/^https?:\/\//, "")
+  const parts = cleanHost.split(".")
+  const isLocalhost = cleanHost.startsWith("localhost") || cleanHost.endsWith(".localhost")
+  let baseHost = cleanHost
+  if (isLocalhost) {
+    const [hostnamePart, portPart] = cleanHost.split(":")
+    const hostnameParts = hostnamePart.split(".")
+    const port = portPart ? `:${portPart}` : ""
+    baseHost = hostnameParts.length > 1 ? `localhost${port}` : `${hostnamePart}${port}`
+    return `http://${slug}.${baseHost}/admin`
+  }
+  if (parts.length > 2) {
+    baseHost = parts.slice(-2).join(".")
+  }
+  return `https://${slug}.${baseHost}/admin`
+}
+
+function sanitizeLikeValue(value: string): string {
+  return value.replaceAll(",", " ").replaceAll("%", "").trim()
+}
+
+async function loadSitesWithCounts(state: SitesPageState, currentHost: string | null): Promise<SitesResult> {
   const admin = createAdminClient()
-  const { data, error } = await admin
+  const from = (state.page - 1) * SITES_PAGE_SIZE
+  const to = from + SITES_PAGE_SIZE - 1
+
+  let query = admin
     .from("sites")
     .select(
-      "id, slug, name, created_at, is_active, suspended_at, suspension_reason, deleted_at, scheduled_purge_at",
+      "id, slug, name, created_at, updated_at, is_active, suspended_at, suspension_reason, deleted_at, scheduled_purge_at, published_at",
+      { count: "exact" },
     )
     .order("created_at", { ascending: false })
+    .range(from, to)
+
+  if (state.query) {
+    const likeValue = sanitizeLikeValue(state.query)
+    if (likeValue) {
+      query = query.or(`slug.ilike.%${likeValue}%,name.ilike.%${likeValue}%`)
+    }
+  }
+
+  if (state.status === "active") {
+    query = query
+      .is("deleted_at", null)
+      .is("suspended_at", null)
+      .neq("is_active", false)
+      .not("published_at", "is", null)
+  } else if (state.status === "suspended") {
+    query = query.is("deleted_at", null).not("suspended_at", "is", null)
+  } else if (state.status === "deleted") {
+    query = query.not("deleted_at", "is", null)
+  } else if (state.status === "unpublished") {
+    query = query.is("deleted_at", null).is("suspended_at", null).is("published_at", null)
+  }
+
+  const { data, error, count } = await query
+
   if (error) {
     throw new Error(`Failed to list sites: ${error.message}`)
   }
@@ -69,22 +140,33 @@ async function loadSitesWithCounts(): Promise<PlatformSiteRow[]> {
     }),
   )
 
-  return rows.map((row, i) => ({
+  const mappedRows = rows.map((row, i) => ({
     id: row.id,
     slug: row.slug,
     name: row.name,
     memorialName: memorialNames[i],
     createdAt: row.created_at,
+    lastModifiedAt: row.updated_at ?? row.created_at,
     isActive: row.is_active !== false,
     suspendedAt: row.suspended_at,
     suspensionReason: row.suspension_reason,
     deletedAt: row.deleted_at,
     scheduledPurgeAt: row.scheduled_purge_at,
+    publishedAt: row.published_at,
+    adminUrl: memorialAdminUrlForSlug(row.slug, currentHost),
     counts: counts[i],
   }))
+
+  const totalCount = count ?? 0
+  const hasMore = from + mappedRows.length < totalCount
+  return { rows: mappedRows, totalCount, hasMore }
 }
 
-export default async function PlatformSitesPage() {
+type SitesPageProps = {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>
+}
+
+export default async function PlatformSitesPage({ searchParams }: SitesPageProps) {
   const supabase = await createClient()
   const {
     data: { user },
@@ -97,7 +179,11 @@ export default async function PlatformSitesPage() {
     redirect("/platform-admin")
   }
 
-  const rows = await loadSitesWithCounts()
+  const params = await resolveSitesSearchParams(searchParams)
+  const pageState = parseSitesPageState(params) as SitesPageState
+  const headerStore = await headers()
+  const currentHost = headerStore.get("x-forwarded-host") ?? headerStore.get("host")
+  const { rows, totalCount, hasMore } = await loadSitesWithCounts(pageState, currentHost)
 
   return (
     <div className="space-y-6">
@@ -124,7 +210,14 @@ export default async function PlatformSitesPage() {
         </CardContent>
       </Card>
 
-      <PlatformSitesClient rows={rows} />
+      <PlatformSitesClient
+        rows={rows}
+        totalCount={totalCount}
+        hasMore={hasMore}
+        page={pageState.page}
+        query={pageState.query}
+        status={pageState.status}
+      />
     </div>
   )
 }

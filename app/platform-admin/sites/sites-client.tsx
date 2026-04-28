@@ -1,7 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { useMemo, useState, useTransition } from "react"
+import { useMemo, useState, useTransition, type FormEvent } from "react"
+import { useRouter } from "next/navigation"
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -46,7 +47,9 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { buildSitesHref } from "./query-params.mjs"
 
 import {
   cancelSiteSoftDelete,
@@ -71,11 +74,14 @@ export type PlatformSiteRow = {
    */
   memorialName: string
   createdAt: string
+  lastModifiedAt: string
   isActive: boolean
   suspendedAt: string | null
   suspensionReason: string | null
   deletedAt: string | null
   scheduledPurgeAt: string | null
+  publishedAt: string | null
+  adminUrl: string
   counts: {
     media: number
     messages: number
@@ -83,11 +89,13 @@ export type PlatformSiteRow = {
   }
 }
 
-type Status = "active" | "suspended" | "pending-deletion" | "inactive"
+type SiteFilterStatus = "all" | "active" | "suspended" | "deleted" | "unpublished"
+type Status = "active" | "suspended" | "pending-deletion" | "inactive" | "unpublished"
 
 function statusOf(row: PlatformSiteRow): Status {
   if (row.deletedAt) return "pending-deletion"
   if (row.suspendedAt) return "suspended"
+  if (!row.publishedAt) return "unpublished"
   if (!row.isActive) return "inactive"
   return "active"
 }
@@ -110,6 +118,13 @@ function StatusBadge({ status }: { status: Status }) {
       </Badge>
     )
   }
+  if (status === "unpublished") {
+    return (
+      <Badge variant="outline" className="border-sky-500/60 text-sky-700 dark:text-sky-400">
+        Draft
+      </Badge>
+    )
+  }
   return (
     <Badge variant="outline" className="text-muted-foreground">
       Inactive
@@ -128,7 +143,22 @@ type DeleteState = {
 }
 type PurgeState = { open: boolean; row: PlatformSiteRow | null; slug: string }
 
-export function PlatformSitesClient({ rows }: { rows: PlatformSiteRow[] }) {
+export function PlatformSitesClient({
+  rows,
+  totalCount,
+  hasMore,
+  page,
+  query,
+  status,
+}: {
+  rows: PlatformSiteRow[]
+  totalCount: number
+  hasMore: boolean
+  page: number
+  query: string
+  status: SiteFilterStatus
+}) {
+  const router = useRouter()
   const [suspend, setSuspend] = useState<SuspendState>({ open: false, row: null, reason: "" })
   const [confirm, setConfirm] = useState<ConfirmState>({ open: false, row: null, kind: "reinstate" })
   const [del, setDel] = useState<DeleteState>({
@@ -140,8 +170,40 @@ export function PlatformSitesClient({ rows }: { rows: PlatformSiteRow[] }) {
   })
   const [purge, setPurge] = useState<PurgeState>({ open: false, row: null, slug: "" })
   const [isPending, startTransition] = useTransition()
+  const [queryDraft, setQueryDraft] = useState(query)
+  const [statusDraft, setStatusDraft] = useState<SiteFilterStatus>(status)
 
   const sortedRows = useMemo(() => rows, [rows])
+
+  const applyFilters = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const href = buildSitesHref(
+      {
+        query,
+        status,
+        page,
+      },
+      {
+        query: queryDraft.trim(),
+        status: statusDraft,
+      },
+      ["page"],
+    )
+    router.push(href)
+  }
+
+  const clearFiltersHref = buildSitesHref(
+    {
+      query,
+      status,
+      page,
+    },
+    {
+      query: "",
+      status: "all",
+    },
+    ["page"],
+  )
 
   const submitSuspend = () => {
     if (!suspend.row) return
@@ -220,10 +282,39 @@ export function PlatformSitesClient({ rows }: { rows: PlatformSiteRow[] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">{rows.length} memorial{rows.length === 1 ? "" : "s"}</CardTitle>
-        <CardDescription>Sorted by most recently created.</CardDescription>
+        <CardTitle className="text-lg">{totalCount} memorial{totalCount === 1 ? "" : "s"}</CardTitle>
+        <CardDescription>
+          Filter by slug, label, and lifecycle status. Showing {rows.length} on this page.
+        </CardDescription>
       </CardHeader>
       <CardContent>
+        <form onSubmit={applyFilters} className="mb-4 grid gap-3 md:grid-cols-[1fr_220px_auto_auto]">
+          <Input
+            value={queryDraft}
+            onChange={(event) => setQueryDraft(event.target.value)}
+            placeholder="Search site name or slug"
+            aria-label="Search by site name or slug"
+          />
+          <Select value={statusDraft} onValueChange={(value) => setStatusDraft(value as SiteFilterStatus)}>
+            <SelectTrigger aria-label="Filter by status">
+              <SelectValue placeholder="Filter status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="active">Active</SelectItem>
+              <SelectItem value="suspended">Suspended</SelectItem>
+              <SelectItem value="deleted">Deleted</SelectItem>
+              <SelectItem value="unpublished">Draft / Unpublished</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button type="submit" variant="default">
+            Apply
+          </Button>
+          <Button asChild type="button" variant="outline">
+            <Link href={clearFiltersHref}>Reset</Link>
+          </Button>
+        </form>
+
         {sortedRows.length === 0 ? (
           <p className="text-sm text-muted-foreground">No memorial sites yet.</p>
         ) : (
@@ -237,12 +328,15 @@ export function PlatformSitesClient({ rows }: { rows: PlatformSiteRow[] }) {
                   <th className="py-2 pr-4 font-medium">Status</th>
                   <th className="py-2 pr-4 font-medium">Counts</th>
                   <th className="py-2 pr-4 font-medium">Created</th>
+                  <th className="py-2 pr-4 font-medium">Last modified</th>
+                  <th className="py-2 pr-4 font-medium">Admin</th>
                   <th className="py-2 pr-4 font-medium" />
                 </tr>
               </thead>
               <tbody>
                 {sortedRows.map((row) => {
                   const created = new Date(row.createdAt).toLocaleDateString()
+                  const lastModified = new Date(row.lastModifiedAt).toLocaleString()
                   const status = statusOf(row)
                   return (
                     <tr key={row.id} className="border-b border-border/60 last:border-b-0">
@@ -274,6 +368,20 @@ export function PlatformSitesClient({ rows }: { rows: PlatformSiteRow[] }) {
                         {row.counts.media} media · {row.counts.messages} msgs · {row.counts.contributors} ppl
                       </td>
                       <td className="py-3 pr-4 text-xs text-muted-foreground">{created}</td>
+                      <td className="py-3 pr-4 text-xs text-muted-foreground whitespace-nowrap">
+                        {lastModified}
+                      </td>
+                      <td className="py-3 pr-4 text-xs">
+                        <a
+                          href={row.adminUrl}
+                          className="inline-flex items-center text-primary underline underline-offset-4"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Open admin
+                          <ArrowUpRight className="ml-1 h-3 w-3" />
+                        </a>
+                      </td>
                       <td className="py-3 pr-4">
                         <div className="flex items-center justify-end gap-2">
                           <Button asChild variant="outline" size="sm">
@@ -353,6 +461,24 @@ export function PlatformSitesClient({ rows }: { rows: PlatformSiteRow[] }) {
             </table>
           </div>
         )}
+
+        {(page > 1 || hasMore) ? (
+          <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
+            <span>Page {page}</span>
+            <div className="flex gap-2">
+              {page > 1 ? (
+                <Button asChild size="sm" variant="outline">
+                  <Link href={buildSitesHref({ query, status, page }, { page: page - 1 })}>Previous</Link>
+                </Button>
+              ) : null}
+              {hasMore ? (
+                <Button asChild size="sm" variant="outline">
+                  <Link href={buildSitesHref({ query, status, page }, { page: page + 1 })}>Next</Link>
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
       </CardContent>
 
       {/* Suspend dialog */}
