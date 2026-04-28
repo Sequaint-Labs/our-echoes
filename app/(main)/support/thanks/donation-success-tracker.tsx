@@ -57,6 +57,22 @@ export function DonationSuccessTracker({
       }
     }
 
+    const ensureGtmConsentUpdated = (consent: { analytics: boolean; marketing: boolean }) => {
+      if (typeof window === "undefined") return
+      window.dataLayer = window.dataLayer || []
+      if (!window.gtag) {
+        window.gtag = function gtag(...args: unknown[]) {
+          window.dataLayer!.push(args)
+        }
+      }
+      window.gtag("consent", "update", {
+        analytics_storage: consent.analytics ? "granted" : "denied",
+        ad_storage: consent.marketing ? "granted" : "denied",
+        ad_user_data: consent.marketing ? "granted" : "denied",
+        ad_personalization: consent.marketing ? "granted" : "denied",
+      })
+    }
+
     const fireIfReady = () => {
       if (!active) return
 
@@ -76,6 +92,11 @@ export function DonationSuccessTracker({
         }
         return
       }
+
+      // Push consent update to GTM before firing the event so GTM's
+      // internal consent state reflects the stored choice. This prevents
+      // the race where the ConsentProvider's effect hasn't run yet.
+      ensureGtmConsentUpdated(storedConsent!)
 
       const value =
         typeof amountCents === "number" && Number.isFinite(amountCents)
