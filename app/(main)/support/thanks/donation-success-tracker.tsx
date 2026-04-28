@@ -2,6 +2,8 @@
 
 import { useEffect } from "react"
 import { trackCta } from "@/lib/analytics/cta-tracking"
+import { CONSENT_COOKIE, readStoredConsent } from "@/lib/analytics/consent"
+import { shouldTrackDonationSucceeded } from "@/lib/analytics/donation-success-tracker"
 
 type DonationSuccessTrackerProps = {
   sessionId: string
@@ -26,36 +28,84 @@ export function DonationSuccessTracker({
   paymentStatus,
 }: DonationSuccessTrackerProps) {
   useEffect(() => {
-    if (paymentStatus !== "paid") return
     if (!sessionId) return
-
     const dedupeKey = `oe.donation_succeeded.${sessionId}`
-    try {
-      if (typeof window !== "undefined" && window.sessionStorage.getItem(dedupeKey)) {
-        return
+    let active = true
+    let intervalId: number | null = null
+
+    const stopWatching = () => {
+      if (intervalId !== null) {
+        window.clearInterval(intervalId)
+        intervalId = null
       }
-    } catch {
-      // sessionStorage may be unavailable (private mode); fall through to fire.
     }
 
-    const value =
-      typeof amountCents === "number" && Number.isFinite(amountCents)
-        ? Math.round(amountCents) / 100
-        : undefined
-
-    trackCta("donation_succeeded", {
-      transaction_id: sessionId,
-      value,
-      currency: currency ? currency.toUpperCase() : undefined,
-      payment_status: paymentStatus,
-    })
-
-    try {
-      if (typeof window !== "undefined") {
-        window.sessionStorage.setItem(dedupeKey, "1")
+    const hasAlreadyTracked = (): boolean => {
+      try {
+        return window.sessionStorage.getItem(dedupeKey) === "1"
+      } catch {
+        // sessionStorage may be unavailable (private mode); treat as not tracked.
+        return false
       }
-    } catch {
-      // ignore
+    }
+
+    const markTracked = (): void => {
+      try {
+        window.sessionStorage.setItem(dedupeKey, "1")
+      } catch {
+        // ignore
+      }
+    }
+
+    const fireIfReady = () => {
+      if (!active) return
+
+      const alreadyTracked = hasAlreadyTracked()
+      const storedConsent = readStoredConsent()
+
+      if (
+        !shouldTrackDonationSucceeded({
+          paymentStatus,
+          sessionId,
+          storedConsent,
+          alreadyTracked,
+        })
+      ) {
+        if (alreadyTracked) {
+          stopWatching()
+        }
+        return
+      }
+
+      const value =
+        typeof amountCents === "number" && Number.isFinite(amountCents)
+          ? Math.round(amountCents) / 100
+          : undefined
+
+      trackCta("donation_succeeded", {
+        transaction_id: sessionId,
+        value,
+        currency: currency ? currency.toUpperCase() : undefined,
+        payment_status: paymentStatus,
+      })
+
+      markTracked()
+      stopWatching()
+    }
+
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== CONSENT_COOKIE) return
+      fireIfReady()
+    }
+
+    fireIfReady()
+    intervalId = window.setInterval(fireIfReady, 500)
+    window.addEventListener("storage", onStorage)
+
+    return () => {
+      active = false
+      stopWatching()
+      window.removeEventListener("storage", onStorage)
     }
   }, [sessionId, amountCents, currency, paymentStatus])
 
