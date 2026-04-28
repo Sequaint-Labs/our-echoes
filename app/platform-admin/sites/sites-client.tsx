@@ -329,7 +329,6 @@ export function PlatformSitesClient({
                   <th className="py-2 pr-4 font-medium">Counts</th>
                   <th className="py-2 pr-4 font-medium">Created</th>
                   <th className="py-2 pr-4 font-medium">Last modified</th>
-                  <th className="py-2 pr-4 font-medium">Admin</th>
                   <th className="py-2 pr-4 font-medium" />
                 </tr>
               </thead>
@@ -371,25 +370,8 @@ export function PlatformSitesClient({
                       <td className="py-3 pr-4 text-xs text-muted-foreground whitespace-nowrap">
                         {lastModified}
                       </td>
-                      <td className="py-3 pr-4 text-xs">
-                        <a
-                          href={row.adminUrl}
-                          className="inline-flex items-center text-primary underline underline-offset-4"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          Open admin
-                          <ArrowUpRight className="ml-1 h-3 w-3" />
-                        </a>
-                      </td>
                       <td className="py-3 pr-4">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button asChild variant="outline" size="sm">
-                            <Link href={`/?site=${row.slug}`}>
-                              View
-                              <ArrowUpRight className="ml-1 h-3 w-3" />
-                            </Link>
-                          </Button>
+                        <div className="flex items-center justify-end">
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button size="icon" variant="ghost" aria-label="Row actions">
@@ -397,6 +379,22 @@ export function PlatformSitesClient({
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-56">
+                              <DropdownMenuItem asChild>
+                                <Link href={`/?site=${row.slug}`}>
+                                  <ArrowUpRight className="mr-2 h-4 w-4" />
+                                  View site
+                                </Link>
+                              </DropdownMenuItem>
+                              <DropdownMenuItem asChild>
+                                <a
+                                  href={row.adminUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  <ArrowUpRight className="mr-2 h-4 w-4" />
+                                  Open admin
+                                </a>
+                              </DropdownMenuItem>
                               <DropdownMenuItem asChild>
                                 <Link href={`/platform-admin/sites/${row.id}`}>
                                   <Users className="mr-2 h-4 w-4" />
