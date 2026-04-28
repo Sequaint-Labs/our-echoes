@@ -242,7 +242,7 @@ export function ImageCropDialog({
     >
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Crop front page image</DialogTitle>
+          <DialogTitle>Crop memorial photo</DialogTitle>
           <DialogDescription>
             The same image is shown as a 4:5 portrait oval on the front page and as
             a square on the About page. Use the previews below to keep the subject

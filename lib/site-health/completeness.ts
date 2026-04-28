@@ -16,9 +16,10 @@ export async function computeSiteCompleteness(
   siteId: string,
   supabase: SupabaseClient,
 ): Promise<SiteCompleteness> {
-  const [siteResult, aboutResult, mediaResult, timelineResult, messagesResult] = await Promise.all([
-    supabase.from("sites").select("hero_image_url, theme, published_at").eq("id", siteId).single(),
+  const [siteResult, aboutResult, heroResult, mediaResult, timelineResult, messagesResult] = await Promise.all([
+    supabase.from("sites").select("theme, published_at").eq("id", siteId).single(),
     supabase.from("site_settings").select("value").eq("site_id", siteId).eq("key", "about_summary").maybeSingle(),
+    supabase.from("site_settings").select("value").eq("site_id", siteId).eq("key", "hero_image_url").maybeSingle(),
     supabase.from("media").select("id", { count: "exact", head: true }).eq("site_id", siteId),
     supabase.from("timeline_events").select("id, event_type, title", { count: "exact" }).eq("site_id", siteId),
     supabase.from("messages").select("id, title", { count: "exact" }).eq("site_id", siteId),
@@ -26,6 +27,7 @@ export async function computeSiteCompleteness(
 
   const site = siteResult.data
   const aboutValue = aboutResult.data?.value as string | null
+  const heroImageUrl = heroResult.data?.value as string | null
   const mediaCount = mediaResult.count ?? 0
 
   const timelineEvents = timelineResult.data ?? []
@@ -44,7 +46,7 @@ export async function computeSiteCompleteness(
   )
 
   const steps: SiteCompletenessStep[] = [
-    { label: "Hero image uploaded", done: Boolean(site?.hero_image_url), weight: 20 },
+    { label: "Memorial photo uploaded", done: Boolean(heroImageUrl), weight: 20 },
     { label: "About text written", done: aboutHasCustomContent, weight: 15 },
     { label: "At least 1 gallery photo", done: mediaCount > 0, weight: 20 },
     { label: "At least 1 user-added timeline event", done: userAddedTimeline > 0, weight: 15 },

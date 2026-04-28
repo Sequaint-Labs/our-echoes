@@ -162,7 +162,7 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
                 Memorial Setup.
               </li>
               <li>
-                On the next page you can add a front page image, dates, an &ldquo;about&rdquo; summary,
+                On the next page you can add a memorial photo, dates, an &ldquo;about&rdquo; summary,
                 gallery photos and timeline events.
               </li>
               <li>

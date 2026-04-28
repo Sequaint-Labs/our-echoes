@@ -293,13 +293,13 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
       <CardHeader>
         <CardTitle>Memorial Basics</CardTitle>
         <CardDescription>
-          Edit the name, dates, front page image, and about summary shown to visitors.
+          Edit the name, dates, memorial photo, and about summary shown to visitors.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label>Front page image</Label>
+            <Label>Memorial photo</Label>
             <div className="flex flex-col gap-3 md:flex-row md:items-start">
               {/* Twin previews mirror the two public surfaces: the front-page
                   oval and the about-page square. The same image is rendered
