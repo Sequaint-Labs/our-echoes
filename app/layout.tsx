@@ -10,6 +10,7 @@ import {
 } from '@/components/analytics/gtm'
 import { AppPostHogProvider } from '@/components/analytics/posthog-provider'
 import { PostHogIdentify } from '@/components/analytics/posthog-identify'
+import { RouteProgressBar } from '@/components/loading/route-progress-bar'
 import { Toaster } from '@/components/ui/sonner'
 import { getResolvedLayoutVersionForSite } from '@/lib/layouts/layout-version-catalog'
 import { getMemorialBasics } from '@/lib/site-settings/memorial-basics'
@@ -94,6 +95,7 @@ export default async function RootLayout({
         data-layout-version-source={resolvedLayoutVersion.source}
         data-layout-version-rollback={resolvedLayoutVersion.rollbackAvailable ? 'true' : 'false'}
       >
+        <RouteProgressBar />
         <GoogleTagManagerScripts />
         <GoogleTagManagerNoscript />
         <ConsentProvider>

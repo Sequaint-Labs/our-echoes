@@ -1,4 +1,3 @@
-import Link from "next/link"
 import { redirect } from "next/navigation"
 import {
   Card,
@@ -7,7 +6,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
+import { FormSubmitLoadingButton } from "@/components/loading/form-submit-loading-button"
+import { NavigationLoadingButton } from "@/components/loading/navigation-loading-button"
 import { hasPlatformManagementRole } from "@/lib/authz/memberships"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
@@ -161,20 +161,24 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
         </div>
         <div className="flex flex-wrap gap-2">
           {FUNNEL_RANGES.map((r) => (
-            <Button
+            <NavigationLoadingButton
               key={r}
-              asChild
               size="sm"
               variant={range === r ? "default" : "outline"}
+              href={buildDonationsHref(pageState, { range: r })}
+              loadingText="Loading range..."
             >
-              <Link href={buildDonationsHref(pageState, { range: r })}>{RANGE_LABEL[r]}</Link>
-            </Button>
+              {RANGE_LABEL[r]}
+            </NavigationLoadingButton>
           ))}
-          <Button asChild size="sm" variant={showTestDonations ? "secondary" : "outline"}>
-            <Link href={buildDonationsHref(pageState, { showTests: !showTestDonations })}>
-              {showTestDonations ? "Hide test donations" : "Show test donations"}
-            </Link>
-          </Button>
+          <NavigationLoadingButton
+            size="sm"
+            variant={showTestDonations ? "secondary" : "outline"}
+            href={buildDonationsHref(pageState, { showTests: !showTestDonations })}
+            loadingText="Updating..."
+          >
+            {showTestDonations ? "Hide test donations" : "Show test donations"}
+          </NavigationLoadingButton>
         </div>
       </div>
 
@@ -254,22 +258,19 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
         <CardContent>
           <div className="mb-3 flex flex-wrap gap-2">
             {STAGE_1_FILTERS.map((option) => (
-              <Button
+              <NavigationLoadingButton
                 key={option.value}
-                asChild
                 size="sm"
                 variant={pageState.pvFilter === option.value ? "default" : "outline"}
+                href={buildDonationsHref(
+                  pageState,
+                  { pvFilter: option.value },
+                  ["pvPage"],
+                )}
+                loadingText="Applying filter..."
               >
-                <Link
-                  href={buildDonationsHref(
-                    pageState,
-                    { pvFilter: option.value },
-                    ["pvPage"],
-                  )}
-                >
-                  {option.label}
-                </Link>
-              </Button>
+                {option.label}
+              </NavigationLoadingButton>
             ))}
           </div>
           {pageViews.rows.length === 0 ? (
@@ -315,22 +316,19 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
         <CardContent>
           <div className="mb-3 flex flex-wrap gap-2">
             {STAGE_2_STATUS_FILTERS.map((option) => (
-              <Button
+              <NavigationLoadingButton
                 key={option.value}
-                asChild
                 size="sm"
                 variant={pageState.startedStatus === option.value ? "default" : "outline"}
+                href={buildDonationsHref(
+                  pageState,
+                  { startedStatus: option.value },
+                  ["startedPage"],
+                )}
+                loadingText="Applying filter..."
               >
-                <Link
-                  href={buildDonationsHref(
-                    pageState,
-                    { startedStatus: option.value },
-                    ["startedPage"],
-                  )}
-                >
-                  {option.label}
-                </Link>
-              </Button>
+                {option.label}
+              </NavigationLoadingButton>
             ))}
           </div>
           {started.rows.length === 0 ? (
@@ -376,9 +374,14 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
                         <form action={setDonationTestFlagAction}>
                           <input type="hidden" name="donationIntentId" value={row.id} />
                           <input type="hidden" name="nextIsTest" value={row.isTest ? "false" : "true"} />
-                          <Button type="submit" size="sm" variant="outline">
+                          <FormSubmitLoadingButton
+                            type="submit"
+                            size="sm"
+                            variant="outline"
+                            loadingText="Saving..."
+                          >
                             {row.isTest ? "Mark live" : "Mark test"}
-                          </Button>
+                          </FormSubmitLoadingButton>
                         </form>
                       </td>
                     </tr>
@@ -406,22 +409,19 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
         <CardContent>
           <div className="mb-3 flex flex-wrap gap-2">
             {STAGE_3_STATUS_FILTERS.map((option) => (
-              <Button
+              <NavigationLoadingButton
                 key={option.value}
-                asChild
                 size="sm"
                 variant={pageState.succeededStatus === option.value ? "default" : "outline"}
+                href={buildDonationsHref(
+                  pageState,
+                  { succeededStatus: option.value },
+                  ["succeededPage"],
+                )}
+                loadingText="Applying filter..."
               >
-                <Link
-                  href={buildDonationsHref(
-                    pageState,
-                    { succeededStatus: option.value },
-                    ["succeededPage"],
-                  )}
-                >
-                  {option.label}
-                </Link>
-              </Button>
+                {option.label}
+              </NavigationLoadingButton>
             ))}
           </div>
           {succeeded.rows.length === 0 ? (
@@ -477,9 +477,14 @@ export default async function DonationsFunnelPage({ searchParams }: DonationsPag
                         <form action={setDonationTestFlagAction}>
                           <input type="hidden" name="donationIntentId" value={row.id} />
                           <input type="hidden" name="nextIsTest" value={row.isTest ? "false" : "true"} />
-                          <Button type="submit" size="sm" variant="outline">
+                          <FormSubmitLoadingButton
+                            type="submit"
+                            size="sm"
+                            variant="outline"
+                            loadingText="Saving..."
+                          >
                             {row.isTest ? "Mark live" : "Mark test"}
-                          </Button>
+                          </FormSubmitLoadingButton>
                         </form>
                       </td>
                     </tr>
@@ -550,14 +555,24 @@ function PaginationLinks({
       <span>Page {currentPage}</span>
       <div className="flex gap-2">
         {currentPage > 1 ? (
-          <Button asChild size="sm" variant="outline">
-            <Link href={buildHref(currentPage - 1)}>Previous</Link>
-          </Button>
+          <NavigationLoadingButton
+            size="sm"
+            variant="outline"
+            href={buildHref(currentPage - 1)}
+            loadingText="Loading..."
+          >
+            Previous
+          </NavigationLoadingButton>
         ) : null}
         {hasMore ? (
-          <Button asChild size="sm" variant="outline">
-            <Link href={buildHref(currentPage + 1)}>Load more</Link>
-          </Button>
+          <NavigationLoadingButton
+            size="sm"
+            variant="outline"
+            href={buildHref(currentPage + 1)}
+            loadingText="Loading..."
+          >
+            Load more
+          </NavigationLoadingButton>
         ) : null}
       </div>
     </div>

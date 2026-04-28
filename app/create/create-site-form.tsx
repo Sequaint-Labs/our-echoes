@@ -2,7 +2,9 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Check, CheckCircle2, ExternalLink, Loader2, X } from "lucide-react"
+import { Check, CheckCircle2, ExternalLink, X } from "lucide-react"
+import { EchoesSpinner } from "@/components/loading/echoes-spinner"
+import { LoadingButton } from "@/components/loading/loading-button"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -96,7 +98,7 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
     if (slugCheck.kind === "checking") {
       return (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Loader2 className="h-3 w-3 animate-spin" />
+          <EchoesSpinner size="sm" />
           Checking availability...
         </p>
       )
@@ -303,9 +305,14 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
             </p>
           ) : null}
 
-          <Button type="submit" disabled={isPending} className="w-full bg-primary hover:bg-primary/90">
-            {isPending ? "Creating memorial site..." : "Create memorial site"}
-          </Button>
+          <LoadingButton
+            type="submit"
+            loading={isPending}
+            loadingText="Creating memorial site..."
+            className="w-full bg-primary hover:bg-primary/90"
+          >
+            Create memorial site
+          </LoadingButton>
         </form>
       </CardContent>
     </Card>

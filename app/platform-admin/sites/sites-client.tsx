@@ -18,10 +18,11 @@ import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { LoadingButton } from "@/components/loading/loading-button"
+import { SectionLoadingSkeleton } from "@/components/loading/section-loading-skeleton"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -170,10 +171,19 @@ export function PlatformSitesClient({
   })
   const [purge, setPurge] = useState<PurgeState>({ open: false, row: null, slug: "" })
   const [isPending, startTransition] = useTransition()
+  const [isNavigating, startNavigationTransition] = useTransition()
+  const [navigationLabel, setNavigationLabel] = useState("Refreshing results...")
   const [queryDraft, setQueryDraft] = useState(query)
   const [statusDraft, setStatusDraft] = useState<SiteFilterStatus>(status)
 
   const sortedRows = useMemo(() => rows, [rows])
+
+  const navigateTo = (href: string, label: string) => {
+    setNavigationLabel(label)
+    startNavigationTransition(() => {
+      router.push(href)
+    })
+  }
 
   const applyFilters = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -189,7 +199,7 @@ export function PlatformSitesClient({
       },
       ["page"],
     )
-    router.push(href)
+    navigateTo(href, "Applying filters...")
   }
 
   const clearFiltersHref = buildSitesHref(
@@ -288,7 +298,11 @@ export function PlatformSitesClient({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={applyFilters} className="mb-4 grid gap-3 md:grid-cols-[1fr_220px_auto_auto]">
+        <form
+          onSubmit={applyFilters}
+          className="mb-4 grid gap-3 md:grid-cols-[1fr_220px_auto_auto]"
+          aria-busy={isNavigating}
+        >
           <Input
             value={queryDraft}
             onChange={(event) => setQueryDraft(event.target.value)}
@@ -307,23 +321,38 @@ export function PlatformSitesClient({
               <SelectItem value="unpublished">Draft / Unpublished</SelectItem>
             </SelectContent>
           </Select>
-          <Button type="submit" variant="default">
+          <LoadingButton
+            type="submit"
+            variant="default"
+            loading={isNavigating}
+            loadingText="Applying..."
+          >
             Apply
-          </Button>
-          <Button asChild type="button" variant="outline">
-            <Link href={clearFiltersHref}>Reset</Link>
-          </Button>
+          </LoadingButton>
+          <LoadingButton
+            type="button"
+            variant="outline"
+            loading={isNavigating}
+            loadingText="Resetting..."
+            onClick={() => navigateTo(clearFiltersHref, "Resetting filters...")}
+          >
+            Reset
+          </LoadingButton>
         </form>
+        <p className="sr-only" aria-live="polite">
+          {isNavigating ? navigationLabel : ""}
+        </p>
 
-        {sortedRows.length === 0 ? (
+        {isNavigating ? (
+          <SectionLoadingSkeleton lines={7} className="mt-2" />
+        ) : sortedRows.length === 0 ? (
           <p className="text-sm text-muted-foreground">No memorial sites yet.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" aria-busy={isNavigating}>
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <th className="py-2 pr-4 font-medium">Memorial</th>
-                  <th className="py-2 pr-4 font-medium">Internal label</th>
                   <th className="py-2 pr-4 font-medium">Subdomain</th>
                   <th className="py-2 pr-4 font-medium">Status</th>
                   <th className="py-2 pr-4 font-medium">Counts</th>
@@ -341,9 +370,6 @@ export function PlatformSitesClient({
                     <tr key={row.id} className="border-b border-border/60 last:border-b-0">
                       <td className="py-3 pr-4 font-medium text-foreground">
                         {row.memorialName}
-                      </td>
-                      <td className="py-3 pr-4 text-xs text-muted-foreground">
-                        {row.name ?? <span className="italic">(unset)</span>}
                       </td>
                       <td className="py-3 pr-4 font-mono text-xs text-muted-foreground">
                         {row.slug}.OurEchoes.org
@@ -465,14 +491,38 @@ export function PlatformSitesClient({
             <span>Page {page}</span>
             <div className="flex gap-2">
               {page > 1 ? (
-                <Button asChild size="sm" variant="outline">
-                  <Link href={buildSitesHref({ query, status, page }, { page: page - 1 })}>Previous</Link>
-                </Button>
+                <LoadingButton
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  loading={isNavigating}
+                  loadingText="Loading..."
+                  onClick={() =>
+                    navigateTo(
+                      buildSitesHref({ query, status, page }, { page: page - 1 }),
+                      "Loading previous page...",
+                    )
+                  }
+                >
+                  Previous
+                </LoadingButton>
               ) : null}
               {hasMore ? (
-                <Button asChild size="sm" variant="outline">
-                  <Link href={buildSitesHref({ query, status, page }, { page: page + 1 })}>Next</Link>
-                </Button>
+                <LoadingButton
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  loading={isNavigating}
+                  loadingText="Loading..."
+                  onClick={() =>
+                    navigateTo(
+                      buildSitesHref({ query, status, page }, { page: page + 1 }),
+                      "Loading next page...",
+                    )
+                  }
+                >
+                  Next
+                </LoadingButton>
               ) : null}
             </div>
           </div>
@@ -512,9 +562,9 @@ export function PlatformSitesClient({
             <DialogClose asChild>
               <Button variant="ghost">Cancel</Button>
             </DialogClose>
-            <Button onClick={submitSuspend} disabled={isPending}>
-              {isPending ? "Suspending..." : "Suspend"}
-            </Button>
+            <LoadingButton onClick={submitSuspend} loading={isPending} loadingText="Suspending...">
+              Suspend
+            </LoadingButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -541,9 +591,13 @@ export function PlatformSitesClient({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={submitConfirm} disabled={isPending}>
+            <LoadingButton
+              onClick={submitConfirm}
+              loading={isPending}
+              loadingText={confirm.kind === "reinstate" ? "Reinstating..." : "Cancelling..."}
+            >
               {confirm.kind === "reinstate" ? "Reinstate" : "Cancel deletion"}
-            </AlertDialogAction>
+            </LoadingButton>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -618,13 +672,15 @@ export function PlatformSitesClient({
                 Continue
               </Button>
             ) : (
-              <Button
+              <LoadingButton
                 variant="destructive"
                 onClick={submitDelete}
-                disabled={isPending || del.slug !== del.row?.slug}
+                disabled={del.slug !== del.row?.slug}
+                loading={isPending}
+                loadingText="Scheduling..."
               >
-                {isPending ? "Scheduling..." : "Soft delete"}
-              </Button>
+                Soft delete
+              </LoadingButton>
             )}
           </DialogFooter>
         </DialogContent>
@@ -665,13 +721,15 @@ export function PlatformSitesClient({
             <DialogClose asChild>
               <Button variant="ghost">Cancel</Button>
             </DialogClose>
-            <Button
+            <LoadingButton
               variant="destructive"
               onClick={submitPurge}
-              disabled={isPending || purge.slug !== purge.row?.slug}
+              disabled={purge.slug !== purge.row?.slug}
+              loading={isPending}
+              loadingText="Purging..."
             >
-              {isPending ? "Purging..." : "Purge forever"}
-            </Button>
+              Purge forever
+            </LoadingButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>
