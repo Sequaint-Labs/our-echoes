@@ -1,13 +1,14 @@
 "use client"
 
 import Link from "next/link"
-import { useMemo, useState, useTransition, type FormEvent } from "react"
+import { Fragment, useMemo, useState, useTransition, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 import {
   AlertTriangle,
   ArrowUpRight,
+  ChevronDown,
+  ChevronRight,
   Mail,
-  MoreHorizontal,
   Pause,
   Play,
   RotateCcw,
@@ -47,13 +48,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -63,11 +57,13 @@ import { buildSitesHref } from "./query-params.mjs"
 import {
   cancelSiteSoftDelete,
   hardPurgeSite,
+  previewSetupReminderAction,
   reinstateSite,
   sendSetupReminderAction,
   softDeleteSite,
   suspendSite,
 } from "./actions"
+import type { SetupReminderPreview } from "./actions"
 
 export type PlatformSiteRow = {
   id: string
@@ -196,6 +192,14 @@ type DeleteState = {
   graceDays: number
 }
 type PurgeState = { open: boolean; row: PlatformSiteRow | null; slug: string }
+type ReminderState = {
+  open: boolean
+  row: PlatformSiteRow | null
+  loading: boolean
+  sending: boolean
+  preview: SetupReminderPreview | null
+  editedBody: string
+}
 
 export function PlatformSitesClient({
   rows,
@@ -227,9 +231,13 @@ export function PlatformSitesClient({
     graceDays: 7,
   })
   const [purge, setPurge] = useState<PurgeState>({ open: false, row: null, slug: "" })
+  const [reminder, setReminder] = useState<ReminderState>({
+    open: false, row: null, loading: false, sending: false, preview: null, editedBody: "",
+  })
   const [isPending, startTransition] = useTransition()
   const [isNavigating, startNavigationTransition] = useTransition()
   const [navigationLabel, setNavigationLabel] = useState("Refreshing results...")
+  const [expandedId, setExpandedId] = useState<string | null>(null)
   const [queryDraft, setQueryDraft] = useState(query)
   const [statusDraft, setStatusDraft] = useState<SiteFilterStatus>(status)
   const [healthDraft, setHealthDraft] = useState<SiteHealthFilter>(health)
@@ -367,7 +375,7 @@ export function PlatformSitesClient({
       <CardContent>
         <form
           onSubmit={applyFilters}
-          className="mb-4 grid gap-3 md:grid-cols-[1fr_180px_160px_140px_auto_auto]"
+          className="mb-4 flex flex-wrap items-end gap-3"
           aria-busy={isNavigating}
         >
           <Input
@@ -375,6 +383,7 @@ export function PlatformSitesClient({
             onChange={(event) => setQueryDraft(event.target.value)}
             placeholder="Search site name or slug"
             aria-label="Search by site name or slug"
+            className="w-full max-w-xs"
           />
           <Select value={statusDraft} onValueChange={(value) => setStatusDraft(value as SiteFilterStatus)}>
             <SelectTrigger aria-label="Filter by status">
@@ -440,24 +449,30 @@ export function PlatformSitesClient({
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <th className="w-8 py-2 pr-1 font-medium" />
                   <th className="py-2 pr-4 font-medium">Memorial</th>
                   <th className="py-2 pr-4 font-medium">Subdomain</th>
                   <th className="py-2 pr-4 font-medium">Status</th>
                   <th className="py-2 pr-4 font-medium">Health</th>
-                  <th className="py-2 pr-4 font-medium">Last activity</th>
-                  <th className="py-2 pr-4 font-medium">Counts</th>
-                  <th className="py-2 pr-4 font-medium">Created</th>
-                  <th className="py-2 pr-4 font-medium">Last modified</th>
-                  <th className="py-2 pr-4 font-medium" />
                 </tr>
               </thead>
               <tbody>
                 {sortedRows.map((row) => {
-                  const created = new Date(row.createdAt).toLocaleDateString()
-                  const lastModified = new Date(row.lastModifiedAt).toLocaleString()
+                  const created = new Date(row.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+                  const lastModified = new Date(row.lastModifiedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
                   const status = statusOf(row)
+                  const isExpanded = expandedId === row.id
                   return (
-                    <tr key={row.id} className="border-b border-border/60 last:border-b-0">
+                    <Fragment key={row.id}>
+                    <tr
+                      className="border-b border-border/60 last:border-b-0 cursor-pointer hover:bg-muted/40 transition-colors"
+                      onClick={() => setExpandedId(isExpanded ? null : row.id)}
+                    >
+                      <td className="py-3 pr-1 text-muted-foreground">
+                        {isExpanded
+                          ? <ChevronDown className="h-4 w-4" />
+                          : <ChevronRight className="h-4 w-4" />}
+                      </td>
                       <td className="py-3 pr-4 font-medium text-foreground">
                         {row.memorialName}
                       </td>
@@ -474,7 +489,7 @@ export function PlatformSitesClient({
                           ) : null}
                           {status === "pending-deletion" && row.scheduledPurgeAt ? (
                             <span className="text-muted-foreground text-[11px]">
-                              purge {new Date(row.scheduledPurgeAt).toLocaleString()}
+                              purge {new Date(row.scheduledPurgeAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
                             </span>
                           ) : null}
                         </div>
@@ -482,120 +497,132 @@ export function PlatformSitesClient({
                       <td className="py-3 pr-4 text-xs">
                         <HealthBadge score={row.completeness} steps={row.completenessSteps} />
                       </td>
-                      <td className="py-3 pr-4 text-xs text-muted-foreground whitespace-nowrap">
-                        {formatRelativeActivity(row.lastAdminActivityAt)}
-                      </td>
-                      <td className="py-3 pr-4 text-xs text-muted-foreground whitespace-nowrap">
-                        {row.counts.media} media · {row.counts.messages} msgs · {row.counts.contributors} ppl
-                      </td>
-                      <td className="py-3 pr-4 text-xs text-muted-foreground">{created}</td>
-                      <td className="py-3 pr-4 text-xs text-muted-foreground whitespace-nowrap">
-                        {lastModified}
-                      </td>
-                      <td className="py-3 pr-4">
-                        <div className="flex items-center justify-end">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button size="icon" variant="ghost" aria-label="Row actions">
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-56">
-                              <DropdownMenuItem asChild>
-                                <Link href={`/?site=${row.slug}`}>
-                                  <ArrowUpRight className="mr-2 h-4 w-4" />
-                                  View site
-                                </Link>
-                              </DropdownMenuItem>
-                              <DropdownMenuItem asChild>
-                                <a
-                                  href={row.adminUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                >
-                                  <ArrowUpRight className="mr-2 h-4 w-4" />
-                                  Open admin
-                                </a>
-                              </DropdownMenuItem>
-                              <DropdownMenuItem asChild>
-                                <Link href={`/platform-admin/sites/${row.id}`}>
-                                  <Users className="mr-2 h-4 w-4" />
-                                  Manage members
-                                </Link>
-                              </DropdownMenuItem>
-                              {(!row.reminderSentAt ||
-                                Date.now() - new Date(row.reminderSentAt).getTime() > 7 * 24 * 60 * 60 * 1000) && (
-                                <DropdownMenuItem
-                                  onSelect={() => {
-                                    startTransition(async () => {
-                                      const result = await sendSetupReminderAction({ siteId: row.id })
+                    </tr>
+                    {isExpanded && (
+                      <tr className="border-b border-border/60">
+                        <td colSpan={5} className="bg-muted/30 px-4 py-4">
+                          <div className="flex flex-col gap-4">
+                            <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2 lg:grid-cols-3 text-sm">
+                            <div>
+                              <span className="text-xs font-medium text-muted-foreground">Last activity</span>
+                              <p>{formatRelativeActivity(row.lastAdminActivityAt)}</p>
+                            </div>
+                            <div>
+                              <span className="text-xs font-medium text-muted-foreground">Counts</span>
+                              <p>{row.counts.media} media · {row.counts.messages} msgs · {row.counts.contributors} people</p>
+                            </div>
+                            <div>
+                              <span className="text-xs font-medium text-muted-foreground">Created</span>
+                              <p>{created}</p>
+                            </div>
+                            <div>
+                              <span className="text-xs font-medium text-muted-foreground">Last modified</span>
+                              <p>{lastModified}</p>
+                            </div>
+                            {row.reminderSentAt && (
+                              <div>
+                                <span className="text-xs font-medium text-muted-foreground">Reminder sent</span>
+                                <p>{new Date(row.reminderSentAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</p>
+                              </div>
+                            )}
+                            <div className="sm:col-span-2 lg:col-span-3">
+                              <span className="text-xs font-medium text-muted-foreground">Setup completeness</span>
+                              <ul className="mt-1 space-y-1">
+                                {row.completenessSteps.map((s) => (
+                                  <li key={s.label} className="flex items-start gap-2 text-xs leading-snug">
+                                    <span className="mt-px shrink-0 w-3 text-center">{s.done ? "✓" : "○"}</span>
+                                    <span className={s.done ? "" : "opacity-50"}>
+                                      {s.label} ({s.weight}%)
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                            </div>
+
+                            <div className="flex flex-col gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
+                              <div className="flex flex-wrap gap-2">
+                                <Button variant="outline" size="sm" asChild>
+                                  <a href={`/?site=${row.slug}`} target="_blank" rel="noopener noreferrer">
+                                    <ArrowUpRight className="mr-1.5 h-3.5 w-3.5" />
+                                    View site
+                                  </a>
+                                </Button>
+                                <Button variant="outline" size="sm" asChild>
+                                  <a href={row.adminUrl} target="_blank" rel="noopener noreferrer">
+                                    <ArrowUpRight className="mr-1.5 h-3.5 w-3.5" />
+                                    Admin site
+                                  </a>
+                                </Button>
+                                <Button variant="outline" size="sm" asChild>
+                                  <Link href={`/platform-admin/sites/${row.id}`}>
+                                    <Users className="mr-1.5 h-3.5 w-3.5" />
+                                    Manage members
+                                  </Link>
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={async () => {
+                                      setReminder({ open: true, row, loading: true, sending: false, preview: null, editedBody: "" })
+                                      const result = await previewSetupReminderAction({ siteId: row.id })
                                       if (!result.ok) {
                                         toast.error(result.error)
+                                        setReminder((s) => ({ ...s, open: false, loading: false }))
                                         return
                                       }
-                                      toast.success(`Setup reminder sent for ${row.slug}`)
-                                    })
-                                  }}
-                                >
-                                  <Mail className="mr-2 h-4 w-4" />
-                                  Send setup reminder
-                                  {row.reminderSentAt && (
-                                    <span className="ml-auto text-[10px] text-muted-foreground">
-                                      Last: {new Date(row.reminderSentAt).toLocaleDateString()}
-                                    </span>
-                                  )}
-                                </DropdownMenuItem>
-                              )}
-                              <DropdownMenuSeparator />
-                              {status === "suspended" ? (
-                                <DropdownMenuItem
-                                  onSelect={() => setConfirm({ open: true, row, kind: "reinstate" })}
-                                >
-                                  <Play className="mr-2 h-4 w-4" />
-                                  Reinstate
-                                </DropdownMenuItem>
-                              ) : status === "active" ? (
-                                <DropdownMenuItem
-                                  onSelect={() => setSuspend({ open: true, row, reason: "" })}
-                                >
-                                  <Pause className="mr-2 h-4 w-4" />
-                                  Suspend
-                                </DropdownMenuItem>
-                              ) : null}
-
-                              {status === "pending-deletion" ? (
-                                <DropdownMenuItem
-                                  onSelect={() => setConfirm({ open: true, row, kind: "cancel-delete" })}
-                                >
-                                  <RotateCcw className="mr-2 h-4 w-4" />
-                                  Cancel deletion
-                                </DropdownMenuItem>
-                              ) : null}
-
-                              {status !== "pending-deletion" ? (
-                                <DropdownMenuItem
-                                  className="text-destructive focus:text-destructive"
-                                  onSelect={() =>
-                                    setDel({ open: true, row, step: 1, slug: "", graceDays: 7 })
-                                  }
-                                >
-                                  <Trash2 className="mr-2 h-4 w-4" />
-                                  Soft delete...
-                                </DropdownMenuItem>
-                              ) : (
-                                <DropdownMenuItem
-                                  className="text-destructive focus:text-destructive"
-                                  onSelect={() => setPurge({ open: true, row, slug: "" })}
-                                >
-                                  <ShieldAlert className="mr-2 h-4 w-4" />
-                                  Purge now...
-                                </DropdownMenuItem>
-                              )}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      </td>
-                    </tr>
+                                      setReminder((s) => ({ ...s, loading: false, preview: result, editedBody: result.textBody }))
+                                    }}
+                                  >
+                                    <Mail className="mr-1.5 h-3.5 w-3.5" />
+                                    {row.reminderSentAt ? "Resend reminder" : "Send reminder"}
+                                  </Button>
+                                {status === "suspended" && (
+                                  <Button variant="outline" size="sm" onClick={() => setConfirm({ open: true, row, kind: "reinstate" })}>
+                                    <Play className="mr-1.5 h-3.5 w-3.5" />
+                                    Reinstate
+                                  </Button>
+                                )}
+                                {status === "active" && (
+                                  <Button variant="outline" size="sm" onClick={() => setSuspend({ open: true, row, reason: "" })}>
+                                    <Pause className="mr-1.5 h-3.5 w-3.5" />
+                                    Suspend
+                                  </Button>
+                                )}
+                                {status === "pending-deletion" && (
+                                  <Button variant="outline" size="sm" onClick={() => setConfirm({ open: true, row, kind: "cancel-delete" })}>
+                                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                                    Cancel deletion
+                                  </Button>
+                                )}
+                              </div>
+                              <div className="flex flex-wrap gap-2 border-t border-border/60 pt-2">
+                                {status !== "pending-deletion" ? (
+                                  <Button
+                                    variant="destructive"
+                                    size="sm"
+                                    onClick={() => setDel({ open: true, row, step: 1, slug: "", graceDays: 7 })}
+                                  >
+                                    <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                                    Soft delete
+                                  </Button>
+                                ) : (
+                                  <Button
+                                    variant="destructive"
+                                    size="sm"
+                                    onClick={() => setPurge({ open: true, row, slug: "" })}
+                                  >
+                                    <ShieldAlert className="mr-1.5 h-3.5 w-3.5" />
+                                    Purge now
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   )
                 })}
               </tbody>
@@ -846,6 +873,81 @@ export function PlatformSitesClient({
               loadingText="Purging..."
             >
               Purge forever
+            </LoadingButton>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Setup reminder preview dialog */}
+      <Dialog
+        open={reminder.open}
+        onOpenChange={(open) => {
+          if (!open) setReminder({ open: false, row: null, loading: false, sending: false, preview: null, editedBody: "" })
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Mail className="h-4 w-4" /> Setup reminder email
+            </DialogTitle>
+            <DialogDescription>
+              Preview and optionally edit the email before sending.
+            </DialogDescription>
+          </DialogHeader>
+          {reminder.loading ? (
+            <div className="flex items-center justify-center py-8">
+              <SectionLoadingSkeleton lines={5} />
+            </div>
+          ) : reminder.preview ? (
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">To</Label>
+                <Input value={reminder.preview.recipientEmail} readOnly className="bg-muted" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Subject</Label>
+                <Input value={reminder.preview.subject} readOnly className="bg-muted" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="reminder-body" className="text-xs text-muted-foreground">Body (editable)</Label>
+                <Textarea
+                  id="reminder-body"
+                  value={reminder.editedBody}
+                  onChange={(e) => setReminder((s) => ({ ...s, editedBody: e.target.value }))}
+                  rows={12}
+                  className="text-sm leading-relaxed"
+                />
+              </div>
+            </div>
+          ) : null}
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="ghost">Cancel</Button>
+            </DialogClose>
+            <LoadingButton
+              disabled={reminder.loading || !reminder.preview}
+              loading={reminder.sending}
+              loadingText="Sending..."
+              onClick={async () => {
+                if (!reminder.row || !reminder.preview) return
+                setReminder((s) => ({ ...s, sending: true }))
+                const customBody = reminder.editedBody !== reminder.preview.textBody
+                  ? reminder.editedBody
+                  : undefined
+                const result = await sendSetupReminderAction({
+                  siteId: reminder.row.id,
+                  customTextBody: customBody,
+                })
+                if (!result.ok) {
+                  toast.error(result.error)
+                  setReminder((s) => ({ ...s, sending: false }))
+                  return
+                }
+                toast.success(`Setup reminder sent for ${reminder.row.slug}`)
+                setReminder({ open: false, row: null, loading: false, sending: false, preview: null, editedBody: "" })
+              }}
+            >
+              Send email
             </LoadingButton>
           </DialogFooter>
         </DialogContent>

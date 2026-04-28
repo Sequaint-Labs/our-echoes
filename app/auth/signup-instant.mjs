@@ -56,7 +56,7 @@ export function generateInstantPassword() {
  *
  * @returns {Promise<SignUpInstantResult>}
  */
-export async function signUpNewVisitorInstantWithDeps(deps, { email, fullName } = {}) {
+export async function signUpNewVisitorInstantWithDeps(deps, { email, fullName, firstName, lastName } = {}) {
   const {
     authClient,
     adminClientFactory,
@@ -100,7 +100,7 @@ export async function signUpNewVisitorInstantWithDeps(deps, { email, fullName } 
     email: trimmedEmail,
     password,
     email_confirm: true,
-    user_metadata: { full_name: trimmedName },
+    user_metadata: { full_name: trimmedName, first_name: firstName ?? null, last_name: lastName ?? null },
   })
 
   if (error) {

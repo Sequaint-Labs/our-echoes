@@ -9,12 +9,15 @@ import {
   DELETED_USER_DISPLAY_NAME as DELETED_USER_DISPLAY_NAME_RAW,
   DELETED_USER_INITIALS as DELETED_USER_INITIALS_RAW,
   getAuthorDisplayName as getAuthorDisplayNameRaw,
+  getAuthorFirstName as getAuthorFirstNameRaw,
   isDeletedAuthor as isDeletedAuthorRaw,
 } from "./display-name.mjs"
 
 export type AuthorProfileLike =
   | {
       full_name?: string | null
+      first_name?: string | null
+      last_name?: string | null
       email?: string | null
     }
   | null
@@ -25,6 +28,9 @@ export const DELETED_USER_INITIALS: string = DELETED_USER_INITIALS_RAW
 
 export const getAuthorDisplayName: (profile: AuthorProfileLike) => string =
   getAuthorDisplayNameRaw
+
+export const getAuthorFirstName: (profile: AuthorProfileLike) => string | null =
+  getAuthorFirstNameRaw
 
 export const isDeletedAuthor: (profile: AuthorProfileLike) => boolean =
   isDeletedAuthorRaw

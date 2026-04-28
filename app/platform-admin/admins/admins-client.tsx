@@ -1,13 +1,14 @@
 "use client"
 
-import { useMemo, useState, useTransition } from "react"
+import { Fragment, useMemo, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { format } from "date-fns"
 import {
   Building2,
+  ChevronDown,
+  ChevronRight,
   Copy,
   KeyRound,
-  MoreHorizontal,
   Pencil,
   Plus,
   Search,
@@ -44,13 +45,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -123,14 +117,16 @@ type AddDialogState = {
 type EditNameState = {
   open: boolean
   user: AdminUserRow | null
-  value: string
+  firstName: string
+  lastName: string
   errorMessage: string | null
 }
 
 const initialEditNameState: EditNameState = {
   open: false,
   user: null,
-  value: "",
+  firstName: "",
+  lastName: "",
   errorMessage: null,
 }
 
@@ -206,6 +202,7 @@ export function AdminsManagementClient({
   loadError: string | null
 }) {
   const [search, setSearch] = useState("")
+  const [expandedId, setExpandedId] = useState<string | null>(null)
   const [dialog, setDialog] = useState<DialogState>(initialDialogState)
   const [addDialog, setAddDialog] = useState<AddDialogState>({
     open: false,
@@ -239,10 +236,12 @@ export function AdminsManagementClient({
 
   // ----- Edit name -----
   const openEditName = (user: AdminUserRow) => {
+    const parts = (user.fullName ?? "").split(" ")
     setEditNameState({
       open: true,
       user,
-      value: user.fullName ?? "",
+      firstName: parts[0] ?? "",
+      lastName: parts.slice(1).join(" "),
       errorMessage: null,
     })
   }
@@ -250,11 +249,13 @@ export function AdminsManagementClient({
   const submitEditName = () => {
     if (!editNameState.user) return
     const target = editNameState.user
-    const fullName = editNameState.value.trim()
-    if (!fullName) {
-      setEditNameState((s) => ({ ...s, errorMessage: "Name is required." }))
+    const firstName = editNameState.firstName.trim()
+    const lastName = editNameState.lastName.trim()
+    if (!firstName) {
+      setEditNameState((s) => ({ ...s, errorMessage: "First name is required." }))
       return
     }
+    const fullName = [firstName, lastName].filter(Boolean).join(" ")
     if (fullName.length > 120) {
       setEditNameState((s) => ({ ...s, errorMessage: "Name must be 120 characters or fewer." }))
       return
@@ -535,7 +536,7 @@ export function AdminsManagementClient({
                 onClick={() => setAddDialog({ open: true, email: "", createdTempPassword: null })}
               >
                 <UserPlus className="mr-1 h-4 w-4" />
-                Add platform admin
+                Add admin
               </Button>
             </div>
           </div>
@@ -550,18 +551,15 @@ export function AdminsManagementClient({
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead className="w-8" />
                     <TableHead>Name</TableHead>
                     <TableHead>Email</TableHead>
-                    <TableHead>Platform role</TableHead>
-                    <TableHead>Site memberships</TableHead>
-                    <TableHead>Created</TableHead>
-                    <TableHead className="w-[60px] text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filtered.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="text-center text-muted-foreground">
+                      <TableCell colSpan={3} className="text-center text-muted-foreground">
                         No admins found.
                       </TableCell>
                     </TableRow>
@@ -579,158 +577,170 @@ export function AdminsManagementClient({
                           ? "reinstate"
                           : "active"
 
+                      const isExpanded = expandedId === u.id
+
                       return (
-                        <TableRow key={u.id}>
+                        <Fragment key={u.id}>
+                        <TableRow
+                          className="cursor-pointer hover:bg-muted/40 transition-colors"
+                          onClick={() => setExpandedId(isExpanded ? null : u.id)}
+                        >
+                          <TableCell className="pr-1 text-muted-foreground">
+                            {isExpanded
+                              ? <ChevronDown className="h-4 w-4" />
+                              : <ChevronRight className="h-4 w-4" />}
+                          </TableCell>
                           <TableCell className="font-medium">
                             {u.fullName || <span className="text-muted-foreground">—</span>}
                           </TableCell>
                           <TableCell className="font-mono text-xs sm:text-sm">{u.email}</TableCell>
-                          <TableCell>
-                            {u.platformRoleLabels.length === 0 ? (
-                              <span className="text-muted-foreground">—</span>
-                            ) : (
-                              <div className="flex flex-wrap gap-1">
-                                {u.platformRoleLabels.map((label) => (
-                                  <Badge
-                                    key={label}
-                                    className={isSuspended ? "bg-muted text-muted-foreground" : "bg-primary"}
-                                  >
-                                    <Shield className="mr-1 h-3 w-3" />
-                                    {label}
-                                  </Badge>
-                                ))}
-                                {isSuspended ? (
-                                  <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-400">
-                                    Suspended
-                                  </Badge>
-                                ) : null}
-                              </div>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {u.siteMemberships.length === 0 ? (
-                              <span className="text-muted-foreground">—</span>
-                            ) : (
-                              <div className="flex flex-wrap gap-1">
-                                {u.siteMemberships.map((m) => (
-                                  <Badge key={`${u.id}-${m.siteId}`} variant="secondary">
-                                    {m.name}
-                                    <span className="ml-1 text-muted-foreground">· {m.roleLabel}</span>
-                                  </Badge>
-                                ))}
-                              </div>
-                            )}
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap text-muted-foreground">
-                            {u.createdAt ? format(new Date(u.createdAt), "MMM d, yyyy") : "—"}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button size="icon" variant="ghost" aria-label="Row actions">
-                                  <MoreHorizontal className="h-4 w-4" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end" className="w-60">
-                                <DropdownMenuItem
-                                  onSelect={(e) => {
-                                    e.preventDefault()
-                                    openEditName(u)
-                                  }}
-                                >
-                                  <Pencil className="mr-2 h-4 w-4" />
-                                  Edit name
-                                </DropdownMenuItem>
-
-                                <DropdownMenuItem onSelect={() => openSiteAdmins(u)}>
-                                  <Building2 className="mr-2 h-4 w-4" />
-                                  Manage site memberships
-                                </DropdownMenuItem>
-
-                                <DropdownMenuSeparator />
-
-                                {isSelf ? (
-                                  <DropdownMenuItem disabled>
-                                    <KeyRound className="mr-2 h-4 w-4" />
-                                    Set password (use /auth/update-password)
-                                  </DropdownMenuItem>
-                                ) : (
-                                  <DropdownMenuItem onSelect={() => openSetPassword(u)}>
-                                    <KeyRound className="mr-2 h-4 w-4" />
-                                    Set password
-                                  </DropdownMenuItem>
-                                )}
-
-                                <DropdownMenuSeparator />
-
-                                {lifecycleAction === "make" ? (
-                                  <DropdownMenuItem
-                                    disabled={isSelf || !canManageThisTarget || isPending}
-                                    onSelect={() => {
-                                      startTransition(async () => {
-                                        const result = await addPlatformAdmin({
-                                          targetUserId: u.id,
-                                          role: "platform_admin",
-                                        })
-                                        if (!result.ok) {
-                                          toast.error(result.error)
-                                          return
-                                        }
-                                        toast.success(`${u.email} is now a Platform Admin`)
-                                        router.refresh()
-                                      })
-                                    }}
-                                  >
-                                    <ShieldCheck className="mr-2 h-4 w-4" />
-                                    Make platform admin
-                                  </DropdownMenuItem>
-                                ) : null}
-
-                                {lifecycleAction === "active" ? (
-                                  <DropdownMenuItem
-                                    disabled={isSelf || !canManageThisTarget}
-                                    onSelect={() => setConfirmState({ kind: "suspend", user: u })}
-                                  >
-                                    <ShieldOff className="mr-2 h-4 w-4" />
-                                    Suspend platform access
-                                  </DropdownMenuItem>
-                                ) : null}
-
-                                {lifecycleAction === "reinstate" ? (
-                                  <DropdownMenuItem
-                                    disabled={isSelf || !canManageThisTarget}
-                                    onSelect={() => setConfirmState({ kind: "reinstate", user: u })}
-                                  >
-                                    <ShieldCheck className="mr-2 h-4 w-4" />
-                                    Reinstate platform access
-                                  </DropdownMenuItem>
-                                ) : null}
-
-                                {isPlatformAdminTarget ? (
-                                  <DropdownMenuItem
-                                    disabled={isSelf || !canManageThisTarget}
-                                    className="text-destructive focus:text-destructive"
-                                    onSelect={() => setConfirmState({ kind: "remove", user: u })}
-                                  >
-                                    <Trash2 className="mr-2 h-4 w-4" />
-                                    Remove platform admin
-                                  </DropdownMenuItem>
-                                ) : null}
-
-                                <DropdownMenuSeparator />
-
-                                <DropdownMenuItem
-                                  disabled={isSelf || (isPlatformAdminTarget && !canManageThisTarget)}
-                                  className="text-destructive focus:text-destructive"
-                                  onSelect={() => openDeleteUser(u)}
-                                >
-                                  <Trash2 className="mr-2 h-4 w-4" />
-                                  Delete user...
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </TableCell>
                         </TableRow>
+                        {isExpanded && (
+                          <TableRow>
+                            <TableCell colSpan={3} className="bg-muted/30 px-4 py-4">
+                              <div className="flex flex-col gap-4">
+                                <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2 lg:grid-cols-3 text-sm">
+                                <div>
+                                  <span className="text-xs font-medium text-muted-foreground">Platform role</span>
+                                  {u.platformRoleLabels.length === 0 ? (
+                                    <p className="text-muted-foreground">None</p>
+                                  ) : (
+                                    <div className="mt-1 flex flex-wrap gap-1">
+                                      {u.platformRoleLabels.map((label) => (
+                                        <Badge
+                                          key={label}
+                                          className={isSuspended ? "bg-muted text-muted-foreground" : "bg-primary"}
+                                        >
+                                          <Shield className="mr-1 h-3 w-3" />
+                                          {label}
+                                        </Badge>
+                                      ))}
+                                      {isSuspended ? (
+                                        <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-400">
+                                          Suspended
+                                        </Badge>
+                                      ) : null}
+                                    </div>
+                                  )}
+                                </div>
+                                <div>
+                                  <span className="text-xs font-medium text-muted-foreground">Site memberships</span>
+                                  {u.siteMemberships.length === 0 ? (
+                                    <p className="text-muted-foreground">None</p>
+                                  ) : (
+                                    <div className="mt-1 flex flex-wrap gap-1">
+                                      {u.siteMemberships.map((m) => (
+                                        <Badge key={`${u.id}-${m.siteId}`} variant="secondary">
+                                          {m.name}
+                                          <span className="ml-1 text-muted-foreground">· {m.roleLabel}</span>
+                                        </Badge>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                                <div>
+                                  <span className="text-xs font-medium text-muted-foreground">Created</span>
+                                  <p>{u.createdAt ? format(new Date(u.createdAt), "MMM d, yyyy") : "—"}</p>
+                                </div>
+                                </div>
+
+                                <div className="flex flex-col gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
+                                  <div className="flex flex-wrap gap-2">
+                                    <Button variant="outline" size="sm" onClick={() => openEditName(u)}>
+                                      <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                                      Edit name
+                                    </Button>
+                                    <Button variant="outline" size="sm" onClick={() => openSiteAdmins(u)}>
+                                      <Building2 className="mr-1.5 h-3.5 w-3.5" />
+                                      Site memberships
+                                    </Button>
+                                    {isSelf ? (
+                                      <Button variant="outline" size="sm" disabled>
+                                        <KeyRound className="mr-1.5 h-3.5 w-3.5" />
+                                        Set password
+                                      </Button>
+                                    ) : (
+                                      <Button variant="outline" size="sm" onClick={() => openSetPassword(u)}>
+                                        <KeyRound className="mr-1.5 h-3.5 w-3.5" />
+                                        Set password
+                                      </Button>
+                                    )}
+                                    {lifecycleAction === "make" && (
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={isSelf || !canManageThisTarget || isPending}
+                                        onClick={() => {
+                                          startTransition(async () => {
+                                            const result = await addPlatformAdmin({
+                                              targetUserId: u.id,
+                                              role: "platform_admin",
+                                            })
+                                            if (!result.ok) {
+                                              toast.error(result.error)
+                                              return
+                                            }
+                                            toast.success(`${u.email} is now a Platform Admin`)
+                                            router.refresh()
+                                          })
+                                        }}
+                                      >
+                                        <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />
+                                        Make platform admin
+                                      </Button>
+                                    )}
+                                    {lifecycleAction === "active" && (
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={isSelf || !canManageThisTarget}
+                                        onClick={() => setConfirmState({ kind: "suspend", user: u })}
+                                      >
+                                        <ShieldOff className="mr-1.5 h-3.5 w-3.5" />
+                                        Suspend
+                                      </Button>
+                                    )}
+                                    {lifecycleAction === "reinstate" && (
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={isSelf || !canManageThisTarget}
+                                        onClick={() => setConfirmState({ kind: "reinstate", user: u })}
+                                      >
+                                        <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />
+                                        Reinstate
+                                      </Button>
+                                    )}
+                                    {isPlatformAdminTarget && (
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={isSelf || !canManageThisTarget}
+                                        className="text-destructive border-destructive/40 hover:bg-destructive/10"
+                                        onClick={() => setConfirmState({ kind: "remove", user: u })}
+                                      >
+                                        <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                                        Remove admin
+                                      </Button>
+                                    )}
+                                  </div>
+                                  <div className="flex flex-wrap gap-2 border-t border-border/60 pt-2">
+                                    <Button
+                                      variant="destructive"
+                                      size="sm"
+                                      disabled={isSelf || (isPlatformAdminTarget && !canManageThisTarget)}
+                                      onClick={() => openDeleteUser(u)}
+                                    >
+                                      <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                                      Delete user
+                                    </Button>
+                                  </div>
+                                </div>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        )}
+                        </Fragment>
                       )
                     })
                   )}
@@ -930,24 +940,38 @@ export function AdminsManagementClient({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="edit-user-name">Display name</Label>
-            <Input
-              id="edit-user-name"
-              value={editNameState.value}
-              maxLength={120}
-              autoFocus
-              onChange={(e) =>
-                setEditNameState((s) => ({ ...s, value: e.target.value, errorMessage: null }))
-              }
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !isPending) {
-                  e.preventDefault()
-                  submitEditName()
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-user-first-name">First name</Label>
+              <Input
+                id="edit-user-first-name"
+                value={editNameState.firstName}
+                maxLength={60}
+                autoFocus
+                onChange={(e) =>
+                  setEditNameState((s) => ({ ...s, firstName: e.target.value, errorMessage: null }))
                 }
-              }}
-              placeholder="e.g. Ada Lovelace"
-            />
+                placeholder="e.g. Ada"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-user-last-name">Last name</Label>
+              <Input
+                id="edit-user-last-name"
+                value={editNameState.lastName}
+                maxLength={60}
+                onChange={(e) =>
+                  setEditNameState((s) => ({ ...s, lastName: e.target.value, errorMessage: null }))
+                }
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !isPending) {
+                    e.preventDefault()
+                    submitEditName()
+                  }
+                }}
+                placeholder="e.g. Lovelace"
+              />
+            </div>
             {editNameState.errorMessage ? (
               <p className="text-xs text-destructive">{editNameState.errorMessage}</p>
             ) : null}

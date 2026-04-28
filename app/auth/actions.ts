@@ -48,6 +48,8 @@ export type SignUpNewVisitorInstantResult =
 export async function signUpNewVisitorInstant(input: {
   email: string
   fullName: string
+  firstName?: string
+  lastName?: string
 }): Promise<SignUpNewVisitorInstantResult> {
   const supabase = await createClient()
   const result = await signUpNewVisitorInstantWithDeps(

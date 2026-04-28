@@ -143,14 +143,16 @@ export function MembersClient({
   const [search, setSearch] = useState("")
   const [inviteOpen, setInviteOpen] = useState(false)
   const [inviteEmail, setInviteEmail] = useState("")
-  const [inviteFullName, setInviteFullName] = useState("")
+  const [inviteFirstName, setInviteFirstName] = useState("")
+  const [inviteLastName, setInviteLastName] = useState("")
   const [inviteRole, setInviteRole] = useState<SiteMemberRole>("contributor")
   const [inviteDelivery, setInviteDelivery] = useState<"magic_link" | "temp_password">("magic_link")
   const [tempPassword, setTempPassword] = useState<string | null>(null)
   const [tempPasswordEmail, setTempPasswordEmail] = useState<string | null>(null)
   const [removeTarget, setRemoveTarget] = useState<MemberRow | null>(null)
   const [editNameTarget, setEditNameTarget] = useState<MemberRow | null>(null)
-  const [editNameValue, setEditNameValue] = useState("")
+  const [editFirstName, setEditFirstName] = useState("")
+  const [editLastName, setEditLastName] = useState("")
   const [resetTarget, setResetTarget] = useState<MemberRow | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<MemberRow | null>(null)
   const [deleteConfirmEmail, setDeleteConfirmEmail] = useState("")
@@ -176,7 +178,7 @@ export function MembersClient({
       toast.error("Enter an email.")
       return
     }
-    const fullName = inviteFullName.trim()
+    const fullName = [inviteFirstName.trim(), inviteLastName.trim()].filter(Boolean).join(" ")
     startTransition(async () => {
       const result = await addSiteMember({
         siteId,
@@ -211,7 +213,8 @@ export function MembersClient({
       }
 
       setInviteEmail("")
-      setInviteFullName("")
+      setInviteFirstName("")
+      setInviteLastName("")
       setInviteDelivery("magic_link")
       setInviteOpen(false)
       router.refresh()
@@ -252,13 +255,15 @@ export function MembersClient({
 
   const openEditName = (member: MemberRow) => {
     setEditNameTarget(member)
-    setEditNameValue(member.fullName ?? "")
+    const parts = (member.fullName ?? "").split(" ")
+    setEditFirstName(parts[0] ?? "")
+    setEditLastName(parts.slice(1).join(" "))
   }
 
   const submitEditName = () => {
     if (!editNameTarget) return
     const target = editNameTarget
-    const fullName = editNameValue.trim()
+    const fullName = [editFirstName.trim(), editLastName.trim()].filter(Boolean).join(" ")
     startTransition(async () => {
       const result = await updateSiteMemberName({
         siteId,
@@ -766,13 +771,24 @@ export function MembersClient({
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-2">
-              <Label htmlFor="member-name">Full name (optional)</Label>
+              <Label htmlFor="member-first-name">First name (optional)</Label>
               <Input
-                id="member-name"
+                id="member-first-name"
                 type="text"
-                value={inviteFullName}
-                onChange={(e) => setInviteFullName(e.target.value)}
-                placeholder="Jane Doe"
+                value={inviteFirstName}
+                onChange={(e) => setInviteFirstName(e.target.value)}
+                placeholder="Jane"
+                disabled={isPending}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="member-last-name">Last name (optional)</Label>
+              <Input
+                id="member-last-name"
+                type="text"
+                value={inviteLastName}
+                onChange={(e) => setInviteLastName(e.target.value)}
+                placeholder="Doe"
                 disabled={isPending}
               />
             </div>
@@ -850,17 +866,31 @@ export function MembersClient({
               Leave blank to clear.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2">
-            <Label htmlFor="edit-name">Full name</Label>
-            <Input
-              id="edit-name"
-              type="text"
-              value={editNameValue}
-              onChange={(e) => setEditNameValue(e.target.value)}
-              placeholder="Jane Doe"
-              disabled={isPending}
-              maxLength={200}
-            />
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="edit-first-name">First name</Label>
+              <Input
+                id="edit-first-name"
+                type="text"
+                value={editFirstName}
+                onChange={(e) => setEditFirstName(e.target.value)}
+                placeholder="Jane"
+                disabled={isPending}
+                maxLength={200}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-last-name">Last name</Label>
+              <Input
+                id="edit-last-name"
+                type="text"
+                value={editLastName}
+                onChange={(e) => setEditLastName(e.target.value)}
+                placeholder="Doe"
+                disabled={isPending}
+                maxLength={200}
+              />
+            </div>
           </div>
           <DialogFooter>
             <Button

@@ -54,10 +54,11 @@ function LoginForm() {
 
   const [step, setStep] = useState<Step>("email")
   const [email, setEmail] = useState("")
-  const [fullName, setFullName] = useState("")
+  const [firstName, setFirstName] = useState("")
+  const [lastName, setLastName] = useState("")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
-  const [fieldErrors, setFieldErrors] = useState<{ email?: string; fullName?: string; password?: string }>({})
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; firstName?: string; password?: string }>({})
   const [isPending, startTransition] = useTransition()
 
   // Reset to a fresh email-entry view when the page is restored from the
@@ -137,18 +138,22 @@ function LoginForm() {
     e.preventDefault()
     setFieldErrors({})
 
-    if (!fullName.trim()) {
-      setFieldErrors({ fullName: "Please enter your name so we know who you are." })
+    if (!firstName.trim()) {
+      setFieldErrors({ firstName: "Please enter your first name so we know who you are." })
       return
     }
 
     startTransition(async () => {
       const trimmedEmail = email.trim().toLowerCase()
-      const trimmedName = fullName.trim()
+      const trimmedFirst = firstName.trim()
+      const trimmedLast = lastName.trim()
+      const trimmedName = trimmedLast ? `${trimmedFirst} ${trimmedLast}` : trimmedFirst
 
       const signupResult = await signUpNewVisitorInstant({
         email: trimmedEmail,
         fullName: trimmedName,
+        firstName: trimmedFirst,
+        lastName: trimmedLast || undefined,
       })
 
       if (!signupResult.ok) {
@@ -170,7 +175,7 @@ function LoginForm() {
               reason: otpError.message,
               stage: "name_step_recovery_otp",
             })
-            setFieldErrors({ fullName: otpError.message })
+            setFieldErrors({ firstName: otpError.message })
             return
           }
           setStep("sent")
@@ -178,7 +183,7 @@ function LoginForm() {
         }
         // Server logs user_signup_failed where appropriate; this branch covers
         // validation + admin API failures.
-        setFieldErrors({ fullName: signupResult.error })
+        setFieldErrors({ firstName: signupResult.error })
         return
       }
 
@@ -242,7 +247,7 @@ function LoginForm() {
           reason: error.message,
           stage: "signup_fallback_otp_send",
         })
-        setFieldErrors({ fullName: error.message })
+        setFieldErrors({ firstName: error.message })
         return
       }
 
@@ -488,8 +493,8 @@ function LoginForm() {
             {isPending ? <Spinner className="mr-2" /> : <Mail className="w-4 h-4 mr-2" />}
             {isPending ? "Sending…" : "Send magic link"}
           </Button>
-          {fieldErrors.fullName && (
-            <p className="mt-3 text-sm text-destructive text-center">{fieldErrors.fullName}</p>
+          {fieldErrors.firstName && (
+            <p className="mt-3 text-sm text-destructive text-center">{fieldErrors.firstName}</p>
           )}
         </CardContent>
         <GoldFlourish />
@@ -522,17 +527,28 @@ function LoginForm() {
           <form onSubmit={handleNameSubmit}>
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="fullName">Your Name</FieldLabel>
+                <FieldLabel htmlFor="firstName">First name</FieldLabel>
                 <Input
-                  id="fullName"
+                  id="firstName"
                   type="text"
-                  placeholder="Your full name"
-                  value={fullName}
+                  placeholder="First name"
+                  value={firstName}
                   autoFocus
-                  onChange={(e) => { setFullName(e.target.value); setFieldErrors({}) }}
+                  onChange={(e) => { setFirstName(e.target.value); setFieldErrors({}) }}
                   className="bg-background"
                 />
-                {fieldErrors.fullName && <FieldError>{fieldErrors.fullName}</FieldError>}
+                {fieldErrors.firstName && <FieldError>{fieldErrors.firstName}</FieldError>}
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="lastName">Last name</FieldLabel>
+                <Input
+                  id="lastName"
+                  type="text"
+                  placeholder="Last name"
+                  value={lastName}
+                  onChange={(e) => { setLastName(e.target.value); setFieldErrors({}) }}
+                  className="bg-background"
+                />
                 <p className="text-xs text-muted-foreground mt-1">
                   This helps the family know who shared memories
                 </p>

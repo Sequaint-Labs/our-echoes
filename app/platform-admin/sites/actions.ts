@@ -112,24 +112,13 @@ export async function hardPurgeSite(input: {
 // Setup-reminder email
 // ---------------------------------------------------------------------------
 
-function buildSetupReminderHtml(personName: string, adminUrl: string): string {
-  return `
-<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8" /></head>
-<body style="margin:0;padding:0;background:#f9fafb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f9fafb;padding:40px 0">
-    <tr><td align="center">
-      <table width="560" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;padding:40px;border:1px solid #e5e7eb">
-        <tr><td style="text-align:center;padding-bottom:24px">
-          <h1 style="margin:0;font-size:22px;color:#111827">OurEchoes</h1>
-        </td></tr>
-        <tr><td style="font-size:16px;line-height:1.6;color:#374151">
-          <p>Hello,</p>
+function buildSetupReminderHtml(personName: string, adminUrl: string, recipientName?: string | null, customBody?: string): string {
+  const greeting = recipientName ? `Hello ${recipientName},` : "Hello,"
+  const bodyContent = customBody
+    ? customBody.split("\n").map((line) => `<p>${line || "&nbsp;"}</p>`).join("\n          ")
+    : `<p>${greeting}</p>
           <p>
-            We noticed you started a memorial for <strong>${personName}</strong> but
-            haven't had a chance to finish setting it up yet. We completely understand
-            — there's no rush, and we know this can be an emotional process.
+            We noticed you started a memorial for <strong>${personName}</strong> but haven't had a chance to finish setting it up yet. We completely understand - there's no rush, and we know this can be an emotional process.
           </p>
           <p>
             Whenever you're ready, you can pick up right where you left off:
@@ -141,17 +130,28 @@ function buildSetupReminderHtml(personName: string, adminUrl: string): string {
             </a>
           </p>
           <p>
-            As a gentle heads-up, incomplete memorial sites that remain inactive may
-            be archived after 7 days to keep the platform tidy. You can always reach
-            out to us if you need more time — we're here to help.
+            As a gentle heads-up, incomplete memorial sites that remain inactive may be archived after 7 days. You can always reach out to us if you need more time - we're here to help.
           </p>
           <p>
             Take care of yourself.<br />
-            — The OurEchoes Team
-          </p>
+            - The OurEchoes Team
+          </p>`
+  return `
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8" /></head>
+<body style="margin:0;padding:0;background:#f9fafb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f9fafb;padding:40px 0">
+    <tr><td align="center">
+      <table width="560" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;padding:40px;border:1px solid #e5e7eb">
+        <tr><td style="text-align:center;padding-bottom:24px">
+          <img src="https://www.ourechoes.org/brand/ads/png/echoes-landscape-600x150.png" alt="OurEchoes.org" width="200" style="display:inline-block;max-width:200px;height:auto" />
+        </td></tr>
+        <tr><td style="font-size:16px;line-height:1.6;color:#374151">
+          ${bodyContent}
         </td></tr>
         <tr><td style="padding-top:24px;border-top:1px solid #e5e7eb;font-size:13px;color:#9ca3af;text-align:center">
-          <p style="margin:0">OurEchoes.org — Preserving the memories that matter</p>
+          <p style="margin:0">OurEchoes.org - Preserving the memories that matter</p>
         </td></tr>
       </table>
     </td></tr>
@@ -160,54 +160,69 @@ function buildSetupReminderHtml(personName: string, adminUrl: string): string {
 </html>`.trim()
 }
 
+export type SetupReminderPreview = {
+  ok: true
+  recipientEmail: string
+  subject: string
+  htmlBody: string
+  textBody: string
+}
+
+export type SetupReminderPreviewResult = SetupReminderPreview | { ok: false; error: string }
+
 export type SendSetupReminderResult = { ok: true } | { ok: false; error: string }
 
-export async function sendSetupReminderAction(input: {
-  siteId: string
-}): Promise<SendSetupReminderResult> {
-  // 1. Verify caller is Platform Admin
+type ReminderContext =
+  | { error: string }
+  | {
+      user: { id: string }
+      admin: ReturnType<typeof createAdminClient>
+      site: { id: string; slug: string }
+      personName: string
+      recipientEmail: string
+      adminUrl: string
+    }
+
+async function resolveReminderContext(siteId: string): Promise<ReminderContext> {
   const supabase = await createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) return { ok: false, error: "Not authenticated" }
+  if (!user) return { error: "Not authenticated" }
 
   const authorized = await hasPlatformManagementRole(supabase, user.id)
-  if (!authorized) return { ok: false, error: "Not authorized" }
+  if (!authorized) return { error: "Not authorized" }
 
   const admin = createAdminClient()
 
-  // 2. Fetch site details
   const { data: site, error: siteErr } = await admin
     .from("sites")
     .select("id, slug")
-    .eq("id", input.siteId)
+    .eq("id", siteId)
     .single()
 
   if (siteErr || !site) {
-    return { ok: false, error: siteErr?.message ?? "Site not found" }
+    return { error: siteErr?.message ?? "Site not found" }
   }
 
-  // Fetch the person name from site_settings
   const { data: nameRow } = await admin
     .from("site_settings")
     .select("value")
-    .eq("site_id", input.siteId)
+    .eq("site_id", siteId)
     .eq("key", "memorial_name")
     .maybeSingle()
   const personName = (nameRow?.value as string) || "your loved one"
 
-  // 3. Find memorial admin's email
   const { data: membership, error: memErr } = await admin
     .from("site_memberships")
     .select("user_id")
-    .eq("site_id", input.siteId)
+    .eq("site_id", siteId)
     .eq("role", "memorial_admin")
     .limit(1)
     .single()
 
   if (memErr || !membership) {
-    return { ok: false, error: "No memorial admin found for this site" }
+    return { error: "No memorial admin found for this site" }
   }
 
   const { data: adminUser, error: userErr } = await admin.auth.admin.getUserById(
@@ -215,47 +230,99 @@ export async function sendSetupReminderAction(input: {
   )
 
   if (userErr || !adminUser?.user?.email) {
-    return { ok: false, error: "Could not retrieve memorial admin email" }
+    return { error: "Could not retrieve memorial admin email" }
   }
 
   const recipientEmail = adminUser.user.email
+  const { data: profile } = await admin
+    .from("profiles")
+    .select("full_name, first_name")
+    .eq("id", membership.user_id)
+    .maybeSingle()
+  const recipientName = profile?.first_name || profile?.full_name || null
   const adminUrl = `https://${site.slug}.ourechoes.org/admin/site-setup`
 
-  // 4. Send email via Resend
+  return { user, admin, site, personName, recipientEmail, recipientName, adminUrl }
+}
+
+function htmlToPlainText(html: string): string {
+  return html
+    .replace(/<a[^>]+href="([^"]*)"[^>]*>[^<]*<\/a>/gi, "$1")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/p>/gi, "\n\n")
+    .replace(/<\/tr>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/^[ \t]+/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+}
+
+export async function previewSetupReminderAction(input: {
+  siteId: string
+}): Promise<SetupReminderPreviewResult> {
+  const ctx = await resolveReminderContext(input.siteId)
+  if ("error" in ctx) return { ok: false, error: ctx.error }
+
+  const subject = `Your memorial for ${ctx.personName} needs your attention`
+  const htmlBody = buildSetupReminderHtml(ctx.personName, ctx.adminUrl, ctx.recipientName)
+  const textBody = htmlToPlainText(htmlBody)
+
+  return { ok: true, recipientEmail: ctx.recipientEmail, subject, htmlBody, textBody }
+}
+
+export async function sendSetupReminderAction(input: {
+  siteId: string
+  customTextBody?: string
+}): Promise<SendSetupReminderResult> {
+  const ctx = await resolveReminderContext(input.siteId)
+  if ("error" in ctx) return { ok: false, error: ctx.error }
+
+  if (!process.env.RESEND_API_KEY) {
+    return { ok: false, error: "Resend API key is not configured. Please set RESEND_API_KEY." }
+  }
+
+  const subject = `Your memorial for ${ctx.personName} needs your attention`
+  const html = input.customTextBody
+    ? buildSetupReminderHtml(ctx.personName, ctx.adminUrl, ctx.recipientName, input.customTextBody)
+    : buildSetupReminderHtml(ctx.personName, ctx.adminUrl, ctx.recipientName)
+
   const resend = new Resend(process.env.RESEND_API_KEY)
   const { error: sendErr } = await resend.emails.send({
-    from: "OurEchoes.org <noreply@ourechoes.org>",
-    to: recipientEmail,
-    subject: `Your memorial for ${personName} needs your attention`,
-    html: buildSetupReminderHtml(personName, adminUrl),
+    from: "OurEchoes.org <ourechoes@sequaint.com>",
+    to: ctx.recipientEmail,
+    subject,
+    html,
   })
 
   if (sendErr) {
     return { ok: false, error: `Failed to send email: ${sendErr.message}` }
   }
 
-  // 5. Update reminder_sent_at
-  await admin
+  await ctx.admin
     .from("sites")
     .update({ reminder_sent_at: new Date().toISOString() })
     .eq("id", input.siteId)
 
-  // 6. Log to site_activity_log (new table)
-  await admin.from("site_activity_log").insert({
+  await ctx.admin.from("site_activity_log").insert({
     site_id: input.siteId,
-    actor_id: user.id,
+    actor_id: ctx.user.id,
     action_type: "reminder_sent",
-    metadata: { recipient_email: recipientEmail },
+    metadata: { recipient_email: ctx.recipientEmail },
   })
 
-  // 7. Log to activity_logs for platform audit trail
   await logActivity({
-    userId: user.id,
+    userId: ctx.user.id,
     action: "admin_action",
     targetType: "site",
     targetId: input.siteId,
     siteId: input.siteId,
-    details: { action: "setup_reminder_sent", recipient_email: recipientEmail, person_name: personName },
+    details: { action: "setup_reminder_sent", recipient_email: ctx.recipientEmail, person_name: ctx.personName },
   })
 
   revalidatePath("/platform-admin/sites")
