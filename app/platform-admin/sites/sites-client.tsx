@@ -164,12 +164,12 @@ function HealthBadge({ score, steps }: { score: number; steps: { label: string; 
           <span className="cursor-default">{badge}</span>
         </TooltipTrigger>
         <TooltipContent side="bottom" align="start" className="w-72 p-3">
-          <p className="mb-2 text-xs font-semibold text-popover-foreground">Setup completeness</p>
+          <p className="mb-2 text-xs font-semibold">Setup completeness</p>
           <ul className="space-y-1.5">
             {steps.map((s) => (
               <li key={s.label} className="flex items-start gap-2 text-xs leading-snug">
                 <span className="mt-px shrink-0 w-3 text-center">{s.done ? "✓" : "○"}</span>
-                <span className={s.done ? "text-popover-foreground" : "text-popover-foreground/60"}>
+                <span className={s.done ? "" : "opacity-50"}>
                   {s.label} ({s.weight}%)
                 </span>
               </li>
