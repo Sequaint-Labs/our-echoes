@@ -4,13 +4,13 @@ import { useState, useEffect, useMemo, useRef } from "react"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { ChevronLeft, ChevronRight, Play, MessageSquare, Heart, PlayCircle, Filter, X, Link2, ImageOff } from "lucide-react"
+import { ChevronLeft, ChevronRight, Play, MessageSquare, Heart, PlayCircle, Filter, X, ImageOff } from "lucide-react"
+import { ShareDropdown } from "@/components/sharing/share-dropdown"
 import { GallerySlideshow } from "./gallery-slideshow"
 import { CommentSection } from "@/components/comments/comment-section"
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden"
 import { HeartButton } from "@/components/hearts/heart-button"
 import type { HeartData } from "@/app/actions/hearts"
-import { toast } from "sonner"
 import { getAuthorDisplayName, isDeletedAuthor } from "@/lib/users/display-name"
 
 const ITEMS_PER_PAGE = 16
@@ -183,15 +183,10 @@ export function GalleryGrid({
 
   const getAuthorName = (item: MediaItem) => getAuthorDisplayName(item.profiles)
 
-  const handleCopyMediaLink = async (mediaId: string) => {
-    const url = `${window.location.origin}/gallery?item=${mediaId}`
-    try {
-      await navigator.clipboard.writeText(url)
-      toast.success("Photo link copied")
-    } catch {
-      toast.error("Could not copy link")
-    }
-  }
+  const getMediaShareUrl = (mediaId: string) =>
+    typeof window !== "undefined"
+      ? `${window.location.origin}/gallery?item=${mediaId}`
+      : `/gallery?item=${mediaId}`
 
   const hasPhotos = filteredMedia.some(item => item.media_type === "photo")
   const hasActiveFilters = personFilter !== "all" || showHeartedOnly
@@ -442,9 +437,9 @@ export function GalleryGrid({
           </VisuallyHidden>
           
           {selectedItem && (
-            <div className="relative w-full h-full flex flex-col lg:flex-row overflow-hidden">
+            <div className="relative w-full flex flex-col lg:flex-row overflow-hidden" style={{ maxHeight: "calc(100vh - 3rem)" }}>
               {/* Left side - Photo/Video area (takes most of the space on desktop) */}
-              <div className="flex-1 relative bg-secondary/30 flex items-center justify-center min-h-[40vh] lg:min-h-0">
+              <div className="flex-1 relative bg-secondary/30 flex flex-col items-center justify-center min-h-0 lg:min-h-0">
                 {/* Navigation arrows */}
                 {selectedIndex !== null && selectedIndex > 0 && (
                   <Button
@@ -468,7 +463,7 @@ export function GalleryGrid({
                 )}
 
                 {/* Media - Large display */}
-                <div className="w-full h-full flex items-center justify-center p-4 lg:p-6">
+                <div className="w-full flex-1 min-h-0 flex items-center justify-center p-4 lg:p-6">
                   {selectedItem.media_type === "video" ? (
                     <video
                       src={selectedItem.file_url}
@@ -490,7 +485,7 @@ export function GalleryGrid({
                       src={selectedItem.file_url}
                       alt={selectedItem.description || "Shared memory"}
                       onError={() => markBroken(selectedItem.id)}
-                      className="h-auto max-h-[calc(100vh-8rem)] w-auto max-w-full rounded-lg object-contain shadow-lg"
+                      className="max-h-full max-w-full rounded-lg object-contain shadow-lg"
                     />
                   )}
                 </div>
@@ -533,18 +528,6 @@ export function GalleryGrid({
                       year: "numeric"
                     })}
                   </p>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="mt-1 h-6 px-1.5 text-xs text-muted-foreground/80 hover:text-primary"
-                    aria-label="Copy link to this memory"
-                    title="Copy link to this memory"
-                    onClick={() => handleCopyMediaLink(selectedItem.id)}
-                  >
-                    <Link2 className="mr-1 h-3 w-3" />
-                    Copy link
-                  </Button>
                   {selectedItem.visibility === "family_only" && (
                     <div className="mt-2 inline-flex items-center gap-1 bg-hydrangea/10 text-hydrangea-dark text-xs px-2 py-1 rounded-full">
                       <Heart className="w-3 h-3" />
@@ -552,12 +535,18 @@ export function GalleryGrid({
                     </div>
                   )}
                   
-                  {/* Heart button */}
-                  <div className="mt-3 pt-3 border-t border-gold/10">
+                  <div className="mt-3 pt-3 border-t border-gold/10 flex items-center gap-1">
                     <HeartButton
                       contentType="media"
                       contentId={selectedItem.id}
                       initialData={heartData[selectedItem.id] || { count: 0, hasHearted: false, users: [] }}
+                    />
+                    <ShareDropdown
+                      url={getMediaShareUrl(selectedItem.id)}
+                      title={selectedItem.description || "A shared memory"}
+                      variant="ghost"
+                      buttonClassName="h-8 w-8 text-muted-foreground/80 hover:text-primary"
+                      iconClassName="h-4 w-4"
                     />
                   </div>
                 </div>

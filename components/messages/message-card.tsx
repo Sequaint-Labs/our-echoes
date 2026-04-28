@@ -4,11 +4,11 @@ import { useState } from "react"
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { GoldFlourish } from "@/components/gold-flourish"
-import { MessageSquare, ChevronDown, ChevronUp, Heart, Link2 } from "lucide-react"
+import { MessageSquare, ChevronDown, ChevronUp, Heart } from "lucide-react"
+import { ShareDropdown } from "@/components/sharing/share-dropdown"
 import { CommentSection } from "@/components/comments/comment-section"
 import { HeartButton } from "@/components/hearts/heart-button"
 import type { HeartData } from "@/app/actions/hearts"
-import { toast } from "sonner"
 import { getAuthorDisplayName, isDeletedAuthor } from "@/lib/users/display-name"
 
 // Convert URLs in text to clickable links
@@ -60,15 +60,10 @@ export function MessageCard({ message, heartData, commentCount }: MessageCardPro
     ? message.content 
     : message.content.slice(0, 400) + "..."
 
-  const handleCopyMessageLink = async () => {
-    const url = `${window.location.origin}/messages#${message.id}`
-    try {
-      await navigator.clipboard.writeText(url)
-      toast.success("Message link copied")
-    } catch {
-      toast.error("Could not copy link")
-    }
-  }
+  const messageShareUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/messages#${message.id}`
+      : `/messages#${message.id}`
 
   return (
     <Card id={message.id} className="scroll-mt-24 border-gold/20 hover:shadow-lg transition-shadow overflow-hidden w-full max-w-full">
@@ -78,17 +73,14 @@ export function MessageCard({ message, heartData, commentCount }: MessageCardPro
             {message.title}
           </h3>
           <div className="flex items-center gap-1 shrink-0">
-            <Button
-              type="button"
+            <ShareDropdown
+              url={messageShareUrl}
+              title={message.title}
+              description={message.content.slice(0, 200)}
               variant="ghost"
-              size="icon"
-              onClick={handleCopyMessageLink}
-              className="h-7 w-7 text-muted-foreground/70 hover:text-primary"
-              aria-label="Copy link to this message"
-              title="Copy link to this message"
-            >
-              <Link2 className="h-3.5 w-3.5" />
-            </Button>
+              buttonClassName="h-7 w-7 text-muted-foreground/70 hover:text-primary"
+              iconClassName="h-3.5 w-3.5"
+            />
             {message.visibility === "family_only" && (
               <span className="bg-hydrangea-dark/80 text-white text-xs px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0">
                 <Heart className="w-3 h-3" />

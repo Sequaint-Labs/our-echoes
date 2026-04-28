@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { hasPlatformManagementRole } from "@/lib/authz/memberships"
 import { getMemorialBasics } from "@/lib/site-settings/memorial-basics"
 import { memorialDisplayName } from "@/lib/site-display/memorial-display-name"
+import { computeSiteCompleteness } from "@/lib/site-health/completeness"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { PlatformSitesClient, type PlatformSiteRow } from "./sites-client"
 import {
@@ -28,11 +29,15 @@ type SiteRow = {
   deleted_at: string | null
   scheduled_purge_at: string | null
   published_at: string | null
+  last_admin_activity_at: string | null
+  reminder_sent_at: string | null
 }
 
 type SitesPageState = {
   query: string
   status: "all" | "active" | "suspended" | "deleted" | "unpublished"
+  health: "all" | "low" | "medium" | "high"
+  sort: "created" | "activity_asc" | "activity_desc"
   page: number
 }
 
@@ -72,7 +77,7 @@ async function loadSitesWithCounts(state: SitesPageState, currentHost: string | 
   let query = admin
     .from("sites")
     .select(
-      "id, slug, name, created_at, updated_at, is_active, suspended_at, suspension_reason, deleted_at, scheduled_purge_at, published_at",
+      "id, slug, name, created_at, updated_at, is_active, suspended_at, suspension_reason, deleted_at, scheduled_purge_at, published_at, last_admin_activity_at, reminder_sent_at",
       { count: "exact" },
     )
     .order("created_at", { ascending: false })
@@ -140,6 +145,10 @@ async function loadSitesWithCounts(state: SitesPageState, currentHost: string | 
     }),
   )
 
+  const completenessScores = await Promise.all(
+    rows.map((row) => computeSiteCompleteness(row.id, admin)),
+  )
+
   const mappedRows = rows.map((row, i) => ({
     id: row.id,
     slug: row.slug,
@@ -155,6 +164,10 @@ async function loadSitesWithCounts(state: SitesPageState, currentHost: string | 
     publishedAt: row.published_at,
     adminUrl: memorialAdminUrlForSlug(row.slug, currentHost),
     counts: counts[i],
+    completeness: completenessScores[i].score,
+    completenessSteps: completenessScores[i].steps,
+    lastAdminActivityAt: row.last_admin_activity_at,
+    reminderSentAt: row.reminder_sent_at,
   }))
 
   const totalCount = count ?? 0
@@ -183,7 +196,34 @@ export default async function PlatformSitesPage({ searchParams }: SitesPageProps
   const pageState = parseSitesPageState(params) as SitesPageState
   const headerStore = await headers()
   const currentHost = headerStore.get("x-forwarded-host") ?? headerStore.get("host")
-  const { rows, totalCount, hasMore } = await loadSitesWithCounts(pageState, currentHost)
+  const { rows: allRows, totalCount, hasMore } = await loadSitesWithCounts(pageState, currentHost)
+
+  // Server-side health filtering
+  let rows = allRows
+  if (pageState.health !== "all") {
+    rows = allRows.filter((r) => {
+      if (pageState.health === "low") return r.completeness < 30
+      if (pageState.health === "medium") return r.completeness >= 30 && r.completeness <= 70
+      return r.completeness > 70
+    })
+  }
+
+  // Server-side sort
+  if (pageState.sort === "activity_desc") {
+    rows = [...rows].sort((a, b) => {
+      if (!a.lastAdminActivityAt && !b.lastAdminActivityAt) return 0
+      if (!a.lastAdminActivityAt) return 1
+      if (!b.lastAdminActivityAt) return -1
+      return new Date(b.lastAdminActivityAt).getTime() - new Date(a.lastAdminActivityAt).getTime()
+    })
+  } else if (pageState.sort === "activity_asc") {
+    rows = [...rows].sort((a, b) => {
+      if (!a.lastAdminActivityAt && !b.lastAdminActivityAt) return 0
+      if (!a.lastAdminActivityAt) return 1
+      if (!b.lastAdminActivityAt) return -1
+      return new Date(a.lastAdminActivityAt).getTime() - new Date(b.lastAdminActivityAt).getTime()
+    })
+  }
 
   return (
     <div className="space-y-6">
@@ -217,6 +257,8 @@ export default async function PlatformSitesPage({ searchParams }: SitesPageProps
         page={pageState.page}
         query={pageState.query}
         status={pageState.status}
+        health={pageState.health}
+        sort={pageState.sort}
       />
     </div>
   )

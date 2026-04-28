@@ -9,7 +9,6 @@ export type CanonicalRoleLabel =
   | "Platform Admin"
   | "Memorial Admin"
   | "Contributor"
-  | "Visitor"
 
 const ROLE_LABELS: Record<PlatformRole | MemorialRole, CanonicalRoleLabel> = {
   platform_owner: "Platform Owner",

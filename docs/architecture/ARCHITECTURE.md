@@ -238,6 +238,21 @@ Related decision: [ADR-0009](../adr/0009-non-stripe-moderation-and-media-reporti
 
 ### Roadmap (Not Yet Shipped)
 
+### Site Health Monitoring and Nudge Emails
+
+- `public.site_activity_log` tracks site-scoped content changes (media uploads, messages,
+  timeline events, settings updates, theme changes, publish state). Postgres triggers on
+  `media`, `messages`, and `timeline_events` auto-insert rows; server-side actions for
+  palette, memorial basics, and publish state also insert explicitly.
+- A trigger on `site_activity_log` keeps `public.sites.last_admin_activity_at` current.
+- `lib/site-health/completeness.ts` computes a 0-100 weighted completeness score across
+  7 steps: hero image (20%), about text (15%), gallery photo (20%), user-added timeline
+  event (15%), message/tribute (10%), color palette (5%), published state (15%).
+- Platform-admin `/platform-admin/sites` surfaces health badges, last-activity timestamps,
+  health-range/sort filters, and a "Send setup reminder" action (Resend email to the
+  Memorial Admin). `sites.reminder_sent_at` gates re-sends to once per 7 days.
+- RLS on `site_activity_log`: Platform Owner/Admin can SELECT; service_role has full access.
+
 - **Custom domains** — letting memorial admins map their own hostname (e.g. `peter.tudhopenelson.com`) to a memorial site is on the roadmap and tracked in Linear as **ECHO-20**. The current platform serves memorials only on `<slug>.ourechoes.org` until that work lands.
 
 ### Admin URL split and host routing

@@ -71,7 +71,9 @@ async function getDashboardStats(siteId: string | null) {
     pendingMediaQuery,
     pendingMessagesQuery,
     pendingCommentsQuery,
-    supabase.from("profiles").select("id", { count: "exact", head: true }),
+    siteId
+      ? supabase.from("site_memberships").select("user_id", { count: "exact", head: true }).eq("site_id", siteId)
+      : supabase.from("profiles").select("id", { count: "exact", head: true }),
     approvedMediaQuery,
     approvedMessagesQuery,
   ])
@@ -231,7 +233,7 @@ export default async function AdminDashboardPage({ searchParams }: AdminDashboar
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center gap-2">
               <Users className="w-4 h-4" />
-              Total Users
+              Total Members
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -278,7 +280,7 @@ export default async function AdminDashboardPage({ searchParams }: AdminDashboar
               <Link href={`/admin/members${siteQuery}`}>
                 <span className="flex items-center gap-2">
                   <Users className="w-4 h-4" />
-                  Manage Users
+                  Manage Members
                 </span>
                 <ArrowRight className="w-4 h-4" />
               </Link>

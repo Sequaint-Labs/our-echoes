@@ -24,7 +24,7 @@ Use these exact terms in architecture docs, ADRs, plans, and code comments:
 - Platform Admin - Has global administrative access across all memorial sites.
 - Memorial Admin - Manages a single memorial site (owners and admins were collapsed into this single role; see ADR-0019).
 - Contributor - Can create or edit memorial content according to site permissions.
-- Visitor - Public read-only viewer of memorial content.
+- Visitor — Unauthenticated public viewer of memorial content. Not a stored role.
 
 Per-site flags that ride alongside roles (not roles themselves):
 

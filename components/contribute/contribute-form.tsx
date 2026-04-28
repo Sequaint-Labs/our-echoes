@@ -18,6 +18,7 @@ import { GoldFlourish } from "@/components/gold-flourish"
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "sonner"
 import { Camera, FileText, Upload, X, Eye, Lock } from "lucide-react"
+import { ensureContributorMembership } from "@/app/actions/ensure-contributor"
 
 
 interface ContributeFormProps {
@@ -314,6 +315,7 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
           ? "Media uploaded and published."
           : "Media uploaded successfully! It will be visible after approval.",
       )
+      ensureContributorMembership(userId, siteId).catch(() => {})
       // Cleanup URLs before clearing
       fileUrls.forEach((url) => URL.revokeObjectURL(url))
       setFiles([])
@@ -394,6 +396,7 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
           ? "Message published."
           : "Message submitted successfully! It will be visible after approval.",
       )
+      ensureContributorMembership(userId, siteId).catch(() => {})
       setMessageTitle("")
       setMessageContent("")
       router.push(siteSlug ? `/my-contributions?site=${siteSlug}` : "/my-contributions")

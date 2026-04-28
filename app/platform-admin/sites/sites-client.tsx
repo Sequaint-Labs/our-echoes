@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import {
   AlertTriangle,
   ArrowUpRight,
+  Mail,
   MoreHorizontal,
   Pause,
   Play,
@@ -15,6 +16,13 @@ import {
   Users,
 } from "lucide-react"
 import { toast } from "sonner"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+import { formatDistanceToNow } from "date-fns"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -56,6 +64,7 @@ import {
   cancelSiteSoftDelete,
   hardPurgeSite,
   reinstateSite,
+  sendSetupReminderAction,
   softDeleteSite,
   suspendSite,
 } from "./actions"
@@ -88,9 +97,15 @@ export type PlatformSiteRow = {
     messages: number
     contributors: number
   }
+  completeness: number
+  completenessSteps: { label: string; done: boolean; weight: number }[]
+  lastAdminActivityAt: string | null
+  reminderSentAt: string | null
 }
 
 type SiteFilterStatus = "all" | "active" | "suspended" | "deleted" | "unpublished"
+type SiteHealthFilter = "all" | "low" | "medium" | "high"
+type SiteSortOption = "created" | "activity_asc" | "activity_desc"
 type Status = "active" | "suspended" | "pending-deletion" | "inactive" | "unpublished"
 
 function statusOf(row: PlatformSiteRow): Status {
@@ -133,6 +148,44 @@ function StatusBadge({ status }: { status: Status }) {
   )
 }
 
+function HealthBadge({ score, steps }: { score: number; steps: { label: string; done: boolean; weight: number }[] }) {
+  const badge = score > 70 ? (
+    <Badge className="bg-emerald-600 text-white">{score}%</Badge>
+  ) : score >= 30 ? (
+    <Badge variant="outline" className="border-amber-500/60 text-amber-700">{score}%</Badge>
+  ) : (
+    <Badge variant="outline" className="border-destructive/60 text-destructive">{score}%</Badge>
+  )
+
+  return (
+    <TooltipProvider delayDuration={200}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="cursor-default">{badge}</span>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" align="start" className="w-72 p-3">
+          <p className="mb-2 text-xs font-semibold text-popover-foreground">Setup completeness</p>
+          <ul className="space-y-1.5">
+            {steps.map((s) => (
+              <li key={s.label} className="flex items-start gap-2 text-xs leading-snug">
+                <span className="mt-px shrink-0 w-3 text-center">{s.done ? "✓" : "○"}</span>
+                <span className={s.done ? "text-popover-foreground" : "text-popover-foreground/60"}>
+                  {s.label} ({s.weight}%)
+                </span>
+              </li>
+            ))}
+          </ul>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  )
+}
+
+function formatRelativeActivity(dateStr: string | null): string {
+  if (!dateStr) return "No activity"
+  return formatDistanceToNow(new Date(dateStr), { addSuffix: true })
+}
+
 type SuspendState = { open: boolean; row: PlatformSiteRow | null; reason: string }
 type ConfirmState = { open: boolean; row: PlatformSiteRow | null; kind: "reinstate" | "cancel-delete" }
 type DeleteState = {
@@ -151,6 +204,8 @@ export function PlatformSitesClient({
   page,
   query,
   status,
+  health,
+  sort,
 }: {
   rows: PlatformSiteRow[]
   totalCount: number
@@ -158,6 +213,8 @@ export function PlatformSitesClient({
   page: number
   query: string
   status: SiteFilterStatus
+  health: SiteHealthFilter
+  sort: SiteSortOption
 }) {
   const router = useRouter()
   const [suspend, setSuspend] = useState<SuspendState>({ open: false, row: null, reason: "" })
@@ -175,6 +232,8 @@ export function PlatformSitesClient({
   const [navigationLabel, setNavigationLabel] = useState("Refreshing results...")
   const [queryDraft, setQueryDraft] = useState(query)
   const [statusDraft, setStatusDraft] = useState<SiteFilterStatus>(status)
+  const [healthDraft, setHealthDraft] = useState<SiteHealthFilter>(health)
+  const [sortDraft, setSortDraft] = useState<SiteSortOption>(sort)
 
   const sortedRows = useMemo(() => rows, [rows])
 
@@ -191,11 +250,15 @@ export function PlatformSitesClient({
       {
         query,
         status,
+        health,
+        sort,
         page,
       },
       {
         query: queryDraft.trim(),
         status: statusDraft,
+        health: healthDraft,
+        sort: sortDraft,
       },
       ["page"],
     )
@@ -206,11 +269,15 @@ export function PlatformSitesClient({
     {
       query,
       status,
+      health,
+      sort,
       page,
     },
     {
       query: "",
       status: "all",
+      health: "all",
+      sort: "created",
     },
     ["page"],
   )
@@ -300,7 +367,7 @@ export function PlatformSitesClient({
       <CardContent>
         <form
           onSubmit={applyFilters}
-          className="mb-4 grid gap-3 md:grid-cols-[1fr_220px_auto_auto]"
+          className="mb-4 grid gap-3 md:grid-cols-[1fr_180px_160px_140px_auto_auto]"
           aria-busy={isNavigating}
         >
           <Input
@@ -319,6 +386,27 @@ export function PlatformSitesClient({
               <SelectItem value="suspended">Suspended</SelectItem>
               <SelectItem value="deleted">Deleted</SelectItem>
               <SelectItem value="unpublished">Draft / Unpublished</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={healthDraft} onValueChange={(value) => setHealthDraft(value as SiteHealthFilter)}>
+            <SelectTrigger aria-label="Filter by health">
+              <SelectValue placeholder="Health" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All health</SelectItem>
+              <SelectItem value="low">Low &lt;30%</SelectItem>
+              <SelectItem value="medium">Medium 30-70%</SelectItem>
+              <SelectItem value="high">High &gt;70%</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={sortDraft} onValueChange={(value) => setSortDraft(value as SiteSortOption)}>
+            <SelectTrigger aria-label="Sort by">
+              <SelectValue placeholder="Sort" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="created">Newest</SelectItem>
+              <SelectItem value="activity_asc">Least active</SelectItem>
+              <SelectItem value="activity_desc">Most active</SelectItem>
             </SelectContent>
           </Select>
           <LoadingButton
@@ -355,6 +443,8 @@ export function PlatformSitesClient({
                   <th className="py-2 pr-4 font-medium">Memorial</th>
                   <th className="py-2 pr-4 font-medium">Subdomain</th>
                   <th className="py-2 pr-4 font-medium">Status</th>
+                  <th className="py-2 pr-4 font-medium">Health</th>
+                  <th className="py-2 pr-4 font-medium">Last activity</th>
                   <th className="py-2 pr-4 font-medium">Counts</th>
                   <th className="py-2 pr-4 font-medium">Created</th>
                   <th className="py-2 pr-4 font-medium">Last modified</th>
@@ -388,6 +478,12 @@ export function PlatformSitesClient({
                             </span>
                           ) : null}
                         </div>
+                      </td>
+                      <td className="py-3 pr-4 text-xs">
+                        <HealthBadge score={row.completeness} steps={row.completenessSteps} />
+                      </td>
+                      <td className="py-3 pr-4 text-xs text-muted-foreground whitespace-nowrap">
+                        {formatRelativeActivity(row.lastAdminActivityAt)}
                       </td>
                       <td className="py-3 pr-4 text-xs text-muted-foreground whitespace-nowrap">
                         {row.counts.media} media · {row.counts.messages} msgs · {row.counts.contributors} ppl
@@ -427,6 +523,29 @@ export function PlatformSitesClient({
                                   Manage members
                                 </Link>
                               </DropdownMenuItem>
+                              {(!row.reminderSentAt ||
+                                Date.now() - new Date(row.reminderSentAt).getTime() > 7 * 24 * 60 * 60 * 1000) && (
+                                <DropdownMenuItem
+                                  onSelect={() => {
+                                    startTransition(async () => {
+                                      const result = await sendSetupReminderAction({ siteId: row.id })
+                                      if (!result.ok) {
+                                        toast.error(result.error)
+                                        return
+                                      }
+                                      toast.success(`Setup reminder sent for ${row.slug}`)
+                                    })
+                                  }}
+                                >
+                                  <Mail className="mr-2 h-4 w-4" />
+                                  Send setup reminder
+                                  {row.reminderSentAt && (
+                                    <span className="ml-auto text-[10px] text-muted-foreground">
+                                      Last: {new Date(row.reminderSentAt).toLocaleDateString()}
+                                    </span>
+                                  )}
+                                </DropdownMenuItem>
+                              )}
                               <DropdownMenuSeparator />
                               {status === "suspended" ? (
                                 <DropdownMenuItem
@@ -452,8 +571,6 @@ export function PlatformSitesClient({
                                   Cancel deletion
                                 </DropdownMenuItem>
                               ) : null}
-
-                              <DropdownMenuSeparator />
 
                               {status !== "pending-deletion" ? (
                                 <DropdownMenuItem
@@ -499,7 +616,7 @@ export function PlatformSitesClient({
                   loadingText="Loading..."
                   onClick={() =>
                     navigateTo(
-                      buildSitesHref({ query, status, page }, { page: page - 1 }),
+                      buildSitesHref({ query, status, health, sort, page }, { page: page - 1 }),
                       "Loading previous page...",
                     )
                   }
@@ -516,7 +633,7 @@ export function PlatformSitesClient({
                   loadingText="Loading..."
                   onClick={() =>
                     navigateTo(
-                      buildSitesHref({ query, status, page }, { page: page + 1 }),
+                      buildSitesHref({ query, status, health, sort, page }, { page: page + 1 }),
                       "Loading next page...",
                     )
                   }

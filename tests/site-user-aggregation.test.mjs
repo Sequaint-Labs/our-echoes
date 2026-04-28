@@ -31,11 +31,9 @@ test("collectDistinctUserIds skips empty/non-string ids", () => {
   assert.deepEqual([...ids].sort(), ["a", "b"])
 })
 
-test("buildSiteMemberRows: explicit roles outrank visitors and sort by role then name", () => {
+test("buildSiteMemberRows: only users with membership rows are included", () => {
   const rows = buildSiteMemberRows({
     memberships: [
-      // owner-1 is a legacy memorial_owner row; aggregation normalizes it to
-      // memorial_admin so the two collapse to the same rank.
       { user_id: "owner-1", role: "memorial_owner", is_family: true },
       { user_id: "admin-1", role: "memorial_admin", is_family: false },
       { user_id: "contrib-1", role: "contributor" },
@@ -53,11 +51,10 @@ test("buildSiteMemberRows: explicit roles outrank visitors and sort by role then
     currentUserId: "owner-1",
   })
 
-  // owner-1 and admin-1 share the same rank (both memorial_admin after
-  // normalization); ties break by name -> "Adam Admin" sorts before "Zoe Owner".
+  // Only users with a membership row appear; content-only authors are excluded
   assert.deepEqual(
     rows.map((r) => r.userId),
-    ["admin-1", "owner-1", "contrib-1", "visitor-1", "visitor-2"],
+    ["admin-1", "owner-1", "contrib-1"],
   )
 
   const owner = rows.find((r) => r.userId === "owner-1")
@@ -71,20 +68,9 @@ test("buildSiteMemberRows: explicit roles outrank visitors and sort by role then
   assert.equal(owner.fullName, "Zoe Owner")
   assert.equal(owner.email, "z@x.io")
   assert.equal(owner.joinedAt, "2025-01-01T00:00:00Z")
-
-  const visitor1 = rows.find((r) => r.userId === "visitor-1")
-  assert.ok(visitor1)
-  assert.equal(visitor1.role, null)
-  assert.equal(visitor1.isFamily, false, "visitors are never family by default")
-  assert.deepEqual(visitor1.counts, { media: 1, messages: 1, comments: 0 })
-
-  const visitor2 = rows.find((r) => r.userId === "visitor-2")
-  assert.ok(visitor2)
-  assert.equal(visitor2.role, null)
-  assert.deepEqual(visitor2.counts, { media: 0, messages: 0, comments: 1 })
 })
 
-test("buildSiteMemberRows: visitors sorted alphabetically by name then email", () => {
+test("buildSiteMemberRows: content-only users without membership are excluded", () => {
   const rows = buildSiteMemberRows({
     memberships: [],
     media: [],
@@ -92,28 +78,15 @@ test("buildSiteMemberRows: visitors sorted alphabetically by name then email", (
     comments: [
       { user_id: "u-zed" },
       { user_id: "u-alpha" },
-      { user_id: "u-no-profile" },
-      { user_id: "u-no-name" },
     ],
     profiles: [
       { id: "u-zed", full_name: "Zed", email: "z@x.io" },
       { id: "u-alpha", full_name: "Alpha", email: "a@x.io" },
-      { id: "u-no-name", full_name: null, email: "mid@x.io" },
     ],
     currentUserId: null,
   })
 
-  // Orphan (no profile -> empty sort key) sorts first; rest alphabetical by name/email.
-  assert.deepEqual(
-    rows.map((r) => r.userId),
-    ["u-no-profile", "u-alpha", "u-no-name", "u-zed"],
-  )
-  // missing profile renders as fully-null row but still appears
-  const orphan = rows.find((r) => r.userId === "u-no-profile")
-  assert.ok(orphan)
-  assert.equal(orphan.fullName, null)
-  assert.equal(orphan.email, null)
-  assert.deepEqual(orphan.counts, { media: 0, messages: 0, comments: 1 })
+  assert.deepEqual(rows, [])
 })
 
 test("buildSiteMemberRows: ignores membership rows with unknown roles", () => {

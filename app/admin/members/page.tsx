@@ -102,6 +102,16 @@ export default async function MembersPage() {
     currentUserId: user.id,
   }) as MemberRow[]
 
+  // Filter out platform admins who have no explicit site membership (just "passing through")
+  const membershipUserIds = new Set(memberships.map((m) => m.user_id))
+  const { data: platformMembers } = await admin
+    .from("platform_memberships")
+    .select("user_id")
+  const platformUserIds = new Set((platformMembers ?? []).map((r: { user_id: string }) => r.user_id))
+  const filteredRows = rows.filter(
+    (r) => membershipUserIds.has(r.userId) || !platformUserIds.has(r.userId),
+  )
+
   const basics = await getMemorialBasics(site.id)
   const memorialName = memorialDisplayName({
     memorialName: basics.memorialName,
@@ -113,7 +123,7 @@ export default async function MembersPage() {
     <MembersClient
       siteId={site.id}
       siteName={memorialName}
-      members={rows}
+      members={filteredRows}
       canManage={canManage}
       canDeleteUser={isPlatformManager}
     />

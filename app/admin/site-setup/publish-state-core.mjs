@@ -159,5 +159,13 @@ export async function setPublishStateWithDeps(deps, input) {
     },
   })
 
+  // Also log to site_activity_log for health tracking
+  admin.from("site_activity_log").insert({
+    site_id: siteId,
+    actor_id: user.id,
+    action_type: "site_published",
+    metadata: { previous_state: previousState, new_state: desiredState },
+  }).then(() => {}, () => {})
+
   return { ok: true, siteId, slug: siteRow.slug, previousState, newState: desiredState, changed: true }
 }

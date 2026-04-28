@@ -52,10 +52,6 @@ export function HeartButton({
           hasHearted: !prev.hasHearted,
           count: prev.hasHearted ? prev.count - 1 : prev.count + 1,
         }))
-      } else {
-        // Fetch fresh data to get updated users list
-        const freshData = await getHeartData(contentType, contentId)
-        setData(freshData)
       }
     })
   }
@@ -91,7 +87,12 @@ export function HeartButton({
       </Button>
 
       {data.count > 0 && (
-        <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
+        <Popover open={isPopoverOpen} onOpenChange={(open) => {
+          setIsPopoverOpen(open)
+          if (open) {
+            getHeartData(contentType, contentId).then(setData).catch(() => {})
+          }
+        }}>
           <PopoverTrigger asChild>
             <Button
               variant="ghost"

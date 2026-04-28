@@ -122,6 +122,13 @@ export async function updateSiteThemeAction(input: UpdateThemeInput): Promise<Th
     },
   })
 
+  admin.from("site_activity_log").insert({
+    site_id: siteId,
+    actor_id: auth.userId,
+    action_type: "settings_updated",
+    metadata: { change: "theme_updated", preset: validated.theme?.preset ?? null },
+  }).then(() => {}, () => {})
+
   revalidateForSite(input.siteSlug)
   return { ok: true, theme: validated.theme }
 }
@@ -155,6 +162,13 @@ export async function resetSiteThemeAction(input: { siteId: string; siteSlug?: s
     siteId,
     details: { slug: input.siteSlug ?? null },
   })
+
+  admin.from("site_activity_log").insert({
+    site_id: siteId,
+    actor_id: auth.userId,
+    action_type: "settings_updated",
+    metadata: { change: "theme_reset" },
+  }).then(() => {}, () => {})
 
   revalidateForSite(input.siteSlug)
   return { ok: true, theme: null }

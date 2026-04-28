@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/popover"
 import type { User } from "@supabase/supabase-js"
 import { getAuthorDisplayName, isDeletedAuthor } from "@/lib/users/display-name"
+import { ensureContributorMembership } from "@/app/actions/ensure-contributor"
 
 interface Comment {
   id: string
@@ -158,6 +159,10 @@ export function CommentSection({ contentType, contentId, variant = "light" }: Co
       toast.error(formatClientError(error))
       setSubmitting(false)
       return
+    }
+
+    if (resolvedSiteId) {
+      ensureContributorMembership(user.id, resolvedSiteId).catch(() => {})
     }
 
     if (status === "approved" && row) {

@@ -6,7 +6,6 @@ import {
   Ban,
   CheckCircle2,
   Copy,
-  Eye,
   Heart,
   KeyRound,
   Mail,
@@ -120,8 +119,6 @@ const ROLE_LABEL: Record<SiteMemberRole, string> = {
   memorial_admin: "Memorial Admin",
   contributor: "Contributor",
 }
-
-const VISITOR_LABEL = "Visitor"
 
 function totalContributions(c: MemberContentCounts): number {
   return c.media + c.messages + c.comments
@@ -419,18 +416,10 @@ export function MembersClient({
         </Badge>
       )
     }
-    if (role === "contributor") {
-      return (
-        <Badge variant="secondary">
-          <Heart className="h-3 w-3 mr-1" />
-          Contributor
-        </Badge>
-      )
-    }
     return (
-      <Badge variant="outline" className="text-muted-foreground">
-        <Eye className="h-3 w-3 mr-1" />
-        {VISITOR_LABEL}
+      <Badge variant="secondary">
+        <Heart className="h-3 w-3 mr-1" />
+        Contributor
       </Badge>
     )
   }
@@ -439,11 +428,10 @@ export function MembersClient({
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-3 pl-12 md:pl-0">
         <div>
-          <h1 className="font-serif text-2xl md:text-3xl text-foreground">User Management</h1>
+          <h1 className="font-serif text-2xl md:text-3xl text-foreground">Member Management</h1>
           <p className="text-muted-foreground mt-1">
-            Everyone who has engaged with{" "}
-            <span className="font-medium">{siteName}</span>: managers, contributors, and
-            visitors who left media, messages, or comments.
+            Members of{" "}
+            <span className="font-medium">{siteName}</span>: admins and contributors.
           </p>
         </div>
         {canManage ? (
@@ -477,13 +465,13 @@ export function MembersClient({
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">All Engaged Users</CardTitle>
+            <CardTitle className="text-sm font-medium">All Engaged Members</CardTitle>
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{totalUsers}</div>
             <p className="text-xs text-muted-foreground">
-              Includes admins, contributors, and visitors
+              All admins and contributors
             </p>
           </CardContent>
         </Card>
@@ -493,16 +481,15 @@ export function MembersClient({
         <CardHeader>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0 sm:pr-4">
-              <CardTitle>All users on this memorial</CardTitle>
+              <CardTitle>All members on this memorial</CardTitle>
               <CardDescription>
-                Memorial Owners can promote, demote, or remove members. Visitors can be
-                invited as contributors.
+                Memorial Admins can promote, demote, or remove members.
               </CardDescription>
             </div>
             <div className="relative w-full min-w-0 sm:w-64 sm:shrink-0">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="Search users..."
+                placeholder="Search members..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="pl-9"
@@ -527,7 +514,7 @@ export function MembersClient({
                 {filtered.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={canManage ? 6 : 5} className="text-center text-muted-foreground">
-                      {members.length === 0 ? "No users yet." : "No users match your search."}
+                      {members.length === 0 ? "No members yet." : "No members match your search."}
                     </TableCell>
                   </TableRow>
                 ) : (

@@ -292,6 +292,19 @@ export async function saveMemorialBasicsWithDeps(deps, input) {
     } catch (err) {
       console.error("[admin/site-setup/memorial-basics] log failed:", err)
     }
+
+    // Also log to site_activity_log for health tracking
+    const actionType = changedKeys.includes("hero_image_url")
+      ? "hero_image_updated"
+      : changedKeys.includes("about_summary")
+        ? "about_updated"
+        : "settings_updated"
+    admin.from("site_activity_log").insert({
+      site_id: siteId,
+      actor_id: user.id,
+      action_type: actionType,
+      metadata: { changedKeys },
+    }).then(() => {}, () => {})
   }
 
   if (deps.logActivity && slugChange) {

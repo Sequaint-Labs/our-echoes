@@ -60,7 +60,7 @@ export interface ModerationQueueProps {
 export function ModerationQueue({
   defaultTab = "media",
   title = "Content Moderation",
-  description = "Review and approve user submissions",
+  description = "Review and approve member submissions",
 }: ModerationQueueProps) {
   const [pendingMedia, setPendingMedia] = useState<MediaItem[]>([])
   const [pendingMessages, setPendingMessages] = useState<MessageItem[]>([])

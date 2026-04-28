@@ -3,6 +3,15 @@
 Lightweight operational memory for notable decisions and events.
 Keep entries short, dated, linked to architecture/ADR documents, and attributed.
 
+## 2026-04-28 — Remove Visitor role; auto-promote content authors to Contributor
+
+- **actor_type**: agent | **actor_name**: Opus | **actor_version**: 4.6
+- Removed "Visitor" from `CanonicalRoleLabel` type and all UI references in members admin.
+- `buildSiteMemberRows` now only includes users with a `site_memberships` row; content-only authors are excluded.
+- Added `ensureContributorMembership` server action called after media upload, message submit, and comment creation to auto-promote authors.
+- Platform admins without explicit site membership are filtered from the members list.
+- Updated AGENTS.md: Visitor is now documented as "unauthenticated public viewer, not a stored role."
+
 ## Entry Format (Mandatory for All Future Entries)
 
 - Use this exact single-line format for all future entries:
@@ -14,6 +23,8 @@ Examples:
 - `2026-04-26 - Documentation - Required actor attribution metadata for memory entries - actor_type: agent - actor_name: Codex - actor_version: 5.3 (links: [Architecture](../architecture/ARCHITECTURE.md), [ADR-0001](../adr/0001-architecture-governance.md), [Agent Guide](../../AGENTS.md))`
 
 ## Entries
+
+- 2026-04-28 - Feature - Added site health monitoring and nudge email system. Migration `20260428110000_site_health_tracking.sql` creates `public.site_activity_log` table with RLS, adds `last_admin_activity_at` and `reminder_sent_at` columns to `public.sites`, and installs Postgres triggers on `media`, `messages`, and `timeline_events` to auto-log content changes. New `lib/site-health/completeness.ts` computes a 0-100 completeness score across 7 weighted steps (hero image, about text, gallery, timeline, messages, palette, publish state). Platform-admin `/platform-admin/sites` now shows health percentage badges, relative last-activity timestamps, health/sort filters, and a "Send setup reminder" dropdown action that sends a warm HTML email via Resend to the Memorial Admin and records `reminder_sent_at`. Server-side activity logging added to palette actions, memorial basics updates, and publish state changes. Operator action: apply migration with `supabase db push` - actor_type: agent - actor_name: Cursor / Claude Opus 4.6 - actor_version: claude-opus-4.6 (links: [Architecture](../architecture/ARCHITECTURE.md), [Migration](../../supabase/migrations/20260428110000_site_health_tracking.sql), [Completeness](../../lib/site-health/completeness.ts), [Sites Page](../../app/platform-admin/sites/page.tsx), [Actions](../../app/platform-admin/sites/actions.ts))
 
 - 2026-04-27 - Feature - Added per-donation internal test-flag controls for platform reporting. Migration `20260427190000_phase14_donation_test_flags.sql` adds `is_test BOOLEAN NOT NULL DEFAULT false` to both `public.donation_intents` and `public.donation_receipts`. Platform-admin `/platform-admin/donations` now exposes row-level "Mark test / Mark live" actions for started and succeeded rows (Platform Owner / Platform Admin only), keeps test rows hidden by default with an optional "Show test donations" filter, and excludes flagged test rows from funnel/KPI aggregates (started, succeeded, conversion, refunded, and total raised net). Stripe checkout/webhook capture semantics remain unchanged; this is reporting-only classification. Added tests `tests/donation-funnel-dashboard.test.mjs` and `tests/donation-test-flag.test.mjs` plus donation suite verification. Operator follow-up remains to apply the staged migration with Supabase push - actor_type: agent - actor_name: Codex - actor_version: 5.3 (links: [Plan](../plans/our-echoes-multisite-plan.md), [Migration](../../supabase/migrations/20260427190000_phase14_donation_test_flags.sql), [Dashboard](../../app/platform-admin/donations/page.tsx), [Dashboard Helper](../../lib/donations/funnel-dashboard.ts), [Actions](../../app/platform-admin/donations/actions.ts), [Tests](../../tests/donation-funnel-dashboard.test.mjs))
 

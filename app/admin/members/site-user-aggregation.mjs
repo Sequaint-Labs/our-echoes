@@ -79,7 +79,6 @@ export function buildSiteMemberRows({
 
   const userIds = new Set()
   for (const u of roleByUser.keys()) userIds.add(u)
-  for (const u of counts.keys()) userIds.add(u)
 
   const profileById = new Map()
   for (const p of profiles) {

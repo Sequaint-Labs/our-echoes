@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useState, useEffect, useTransition } from "react"
 import { Menu, Settings, LogOut, MessageSquarePlus, Clock3, Bell, BellOff } from "lucide-react"
+import { ShareDropdown } from "@/components/sharing/share-dropdown"
 import { Button } from "@/components/ui/button"
 import { FeedbackDialog } from "@/components/feedback/feedback-dialog"
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
@@ -189,6 +190,18 @@ export function HeaderClient({
               </Link>
             </div>
           )}
+          <div className="flex items-center gap-1">
+            {hasSiteContext && (
+              <ShareDropdown
+                url=""
+                title={brandLabel}
+                description={siteName ? `Visit the memorial site for ${brandLabel}` : undefined}
+                useCurrentOrigin
+                variant="ghost"
+                buttonClassName="h-9 w-9 text-muted-foreground hover:text-primary"
+                iconClassName="h-4 w-4"
+              />
+            )}
           <Sheet open={isOpen} onOpenChange={setIsOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" aria-label="Open menu">
@@ -313,6 +326,7 @@ export function HeaderClient({
               </div>
             </SheetContent>
           </Sheet>
+          </div>
         </div>
       </div>
       <GoldFlourish />
