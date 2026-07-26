@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Style B · Quiet Letter — OurEchoes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #1f1c18;
+      --ink-soft: #3a342c;
+      --ivory: #f3ebe0;
+      --ivory-deep: #e7dccb;
+      --clay: #a67c52;
+      --moss: #5f6f55;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: Figtree, system-ui, sans-serif;
+      color: var(--ivory);
+      background: var(--ink);
+    }
+
+    .page {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      background:
+        radial-gradient(800px 500px at 0% 100%, rgba(166, 124, 82, 0.14), transparent 60%),
+        radial-gradient(700px 420px at 100% 0%, rgba(95, 111, 85, 0.16), transparent 55%),
+        var(--ink);
+    }
+
+    .letter-pane {
+      position: relative;
+      padding: clamp(28px, 5vw, 64px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      border-right: 1px solid rgba(243, 235, 224, 0.08);
+      overflow: hidden;
+    }
+    .letter-pane::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+      opacity: 0.9;
+      pointer-events: none;
+    }
+
+    .brand-row {
+      position: relative;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: clamp(36px, 6vh, 64px);
+    }
+    .brand {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: 1.85rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--ivory);
+      text-decoration: none;
+    }
+    .back {
+      color: rgba(243, 235, 224, 0.55);
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+
+    .salutation {
+      position: relative;
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-style: italic;
+      font-size: clamp(1.7rem, 3vw, 2.15rem);
+      color: var(--ivory-deep);
+      margin: 0 0 20px;
+      opacity: 0;
+      animation: fadeUp 800ms 100ms ease forwards;
+    }
+    .letter-body {
+      position: relative;
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: clamp(1.35rem, 2.4vw, 1.7rem);
+      line-height: 1.45;
+      font-weight: 500;
+      color: var(--ivory);
+      max-width: 28ch;
+      margin: 0;
+      opacity: 0;
+      animation: fadeUp 900ms 240ms ease forwards;
+    }
+    .signoff {
+      position: relative;
+      margin-top: 28px;
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-style: italic;
+      font-size: 1.35rem;
+      color: rgba(243, 235, 224, 0.72);
+      opacity: 0;
+      animation: fadeUp 800ms 420ms ease forwards;
+    }
+    .signoff strong {
+      display: block;
+      margin-top: 4px;
+      font-style: normal;
+      font-weight: 600;
+      color: var(--ivory);
+    }
+
+    .rule {
+      position: relative;
+      width: 56px;
+      height: 1px;
+      background: linear-gradient(90deg, var(--clay), transparent);
+      margin: 32px 0;
+      opacity: 0;
+      animation: grow 900ms 500ms ease forwards;
+      transform-origin: left;
+    }
+
+    .mission {
+      position: relative;
+      max-width: 34ch;
+      color: rgba(243, 235, 224, 0.58);
+      font-size: 0.98rem;
+      line-height: 1.55;
+      margin: 0;
+      opacity: 0;
+      animation: fadeUp 800ms 620ms ease forwards;
+    }
+
+    .form-pane {
+      padding: clamp(28px, 5vw, 64px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      background:
+        linear-gradient(165deg, rgba(243, 235, 224, 0.04), transparent 40%),
+        #181612;
+    }
+    .form-pane h2 {
+      margin: 0 0 8px;
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: clamp(2rem, 3.5vw, 2.6rem);
+      font-weight: 600;
+      color: var(--ivory);
+      opacity: 0;
+      animation: fadeUp 800ms 300ms ease forwards;
+    }
+    .form-pane .hint {
+      margin: 0 0 28px;
+      color: rgba(243, 235, 224, 0.55);
+      font-size: 1rem;
+      opacity: 0;
+      animation: fadeUp 800ms 400ms ease forwards;
+    }
+
+    label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(243, 235, 224, 0.48);
+      margin-bottom: 8px;
+    }
+    .field {
+      margin-bottom: 22px;
+      opacity: 0;
+      animation: fadeUp 800ms 500ms ease forwards;
+    }
+    .field:nth-of-type(2) { animation-delay: 580ms; }
+    input[type="text"] {
+      width: 100%;
+      background: transparent;
+      border: 1px solid rgba(243, 235, 224, 0.18);
+      border-radius: 10px;
+      color: var(--ivory);
+      font: inherit;
+      font-size: 1.15rem;
+      padding: 14px 16px;
+      outline: none;
+      transition: border-color 180ms ease, background 180ms ease;
+    }
+    input[type="text"]::placeholder { color: rgba(243, 235, 224, 0.28); }
+    input[type="text"]:focus {
+      border-color: rgba(166, 124, 82, 0.7);
+      background: rgba(243, 235, 224, 0.03);
+    }
+
+    .optional-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      opacity: 0;
+      animation: fadeUp 800ms 660ms ease forwards;
+    }
+
+    .cta {
+      margin-top: 10px;
+      width: 100%;
+      appearance: none;
+      border: none;
+      cursor: pointer;
+      background: var(--ivory);
+      color: var(--ink);
+      font: inherit;
+      font-weight: 600;
+      font-size: 1rem;
+      padding: 15px 20px;
+      border-radius: 10px;
+      opacity: 0;
+      animation: fadeUp 800ms 760ms ease forwards;
+      transition: transform 180ms ease;
+    }
+    .cta:hover { transform: translateY(-1px); }
+
+    .trust {
+      margin: 16px 0 0;
+      text-align: center;
+      color: rgba(243, 235, 224, 0.42);
+      font-size: 0.88rem;
+      opacity: 0;
+      animation: fadeUp 800ms 860ms ease forwards;
+    }
+
+    .style-tag {
+      margin-top: 36px;
+      color: rgba(243, 235, 224, 0.3);
+      font-size: 0.8rem;
+    }
+    .style-tag a {
+      color: rgba(243, 235, 224, 0.55);
+      text-decoration: none;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes grow {
+      from { opacity: 0; transform: scaleX(0); }
+      to { opacity: 1; transform: scaleX(1); }
+    }
+
+    @media (max-width: 860px) {
+      .page { grid-template-columns: 1fr; }
+      .letter-pane {
+        border-right: none;
+        border-bottom: 1px solid rgba(243, 235, 224, 0.08);
+        min-height: auto;
+        padding-bottom: 36px;
+      }
+      .letter-body { max-width: none; }
+      .optional-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <section class="letter-pane" aria-labelledby="letter-title">
+      <div class="brand-row">
+        <a class="brand" href="./index.html">OurEchoes</a>
+        <a class="back" href="./index.html">All styles</a>
+      </div>
+
+      <p class="salutation" id="letter-title">A note from Bryan</p>
+      <p class="letter-body">
+        I built this after my father passed — a simple, lasting place for families to keep someone’s story alive together.
+      </p>
+      <p class="signoff">
+        With care,
+        <strong>Bryan Nelson</strong>
+      </p>
+      <div class="rule" aria-hidden="true"></div>
+      <p class="mission">
+        Free forever. No advertising. Your memorial stays a draft until you choose to share it.
+      </p>
+    </section>
+
+    <section class="form-pane" aria-labelledby="form-title">
+      <h2 id="form-title">Begin their memorial</h2>
+      <p class="hint">Just a name is enough to start. Everything else can wait.</p>
+
+      <div class="field">
+        <label for="personName">Who is this for?</label>
+        <input id="personName" type="text" placeholder="Full name" autocomplete="off" />
+      </div>
+
+      <div class="optional-row">
+        <div class="field" style="margin:0">
+          <label for="knownAs">Known as</label>
+          <input id="knownAs" type="text" placeholder="Optional" autocomplete="off" />
+        </div>
+        <div class="field" style="margin:0">
+          <label for="relation">Your relation</label>
+          <input id="relation" type="text" placeholder="Optional" autocomplete="off" />
+        </div>
+      </div>
+
+      <button class="cta" type="button">Continue to create account</button>
+      <p class="trust">We’ll save this and bring you right back.</p>
+
+      <p class="style-tag">
+        Style B · Quiet Letter ·
+        <a href="./style-c-living-address.html">Next: Living Address →</a>
+      </p>
+    </section>
+  </div>
+</body>
+</html>

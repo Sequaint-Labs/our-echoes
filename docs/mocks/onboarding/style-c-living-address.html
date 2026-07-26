@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Style C · Living Address — OurEchoes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --leaf: #2f4a38;
+      --leaf-mid: #4d6b56;
+      --sage: #d9e4d8;
+      --mist: #f2f6f1;
+      --ink: #1e2a22;
+      --muted: #5d6b60;
+      --line: #c5d2c4;
+      --sun: #c4a35a;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: Manrope, system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--mist);
+    }
+
+    .shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      background:
+        radial-gradient(900px 480px at 85% -10%, rgba(77, 107, 86, 0.16), transparent 60%),
+        radial-gradient(700px 400px at -10% 90%, rgba(196, 163, 90, 0.12), transparent 55%),
+        linear-gradient(180deg, #eef4ee 0%, var(--mist) 45%, #e7efe6 100%);
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px clamp(18px, 4vw, 40px);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--leaf);
+    }
+    .logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #6f9178, var(--leaf));
+      display: grid;
+      place-items: center;
+      color: #f7fbf6;
+    }
+    .logo svg { width: 18px; height: 18px; }
+    .brand strong {
+      font-family: Literata, Georgia, serif;
+      font-size: 1.3rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .all {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.92rem;
+      font-weight: 500;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+      gap: clamp(24px, 4vw, 48px);
+      align-items: center;
+      padding: 12px clamp(18px, 4vw, 48px) 48px;
+      max-width: 1180px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .copy h1 {
+      margin: 0 0 14px;
+      font-family: Literata, Georgia, serif;
+      font-weight: 600;
+      font-size: clamp(2.2rem, 4.4vw, 3.4rem);
+      line-height: 1.12;
+      letter-spacing: -0.025em;
+      color: var(--leaf);
+      max-width: 12ch;
+      opacity: 0;
+      animation: up 800ms 80ms ease forwards;
+    }
+    .lede {
+      margin: 0 0 28px;
+      color: var(--muted);
+      font-size: 1.08rem;
+      line-height: 1.55;
+      max-width: 34ch;
+      opacity: 0;
+      animation: up 800ms 200ms ease forwards;
+    }
+
+    .fields {
+      display: grid;
+      gap: 14px;
+      opacity: 0;
+      animation: up 800ms 340ms ease forwards;
+    }
+    label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--leaf-mid);
+      margin-bottom: 7px;
+    }
+    input[type="text"] {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.72);
+      border-radius: 12px;
+      padding: 14px 16px;
+      font: inherit;
+      font-size: 1.05rem;
+      color: var(--ink);
+      outline: none;
+      transition: border-color 160ms ease, box-shadow 160ms ease;
+    }
+    input[type="text"]:focus {
+      border-color: var(--leaf-mid);
+      box-shadow: 0 0 0 4px rgba(77, 107, 86, 0.12);
+    }
+
+    .actions {
+      margin-top: 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      opacity: 0;
+      animation: up 800ms 480ms ease forwards;
+    }
+    .cta {
+      appearance: none;
+      border: none;
+      cursor: pointer;
+      background: var(--leaf);
+      color: #f7fbf6;
+      font: inherit;
+      font-weight: 700;
+      font-size: 0.98rem;
+      padding: 14px 22px;
+      border-radius: 999px;
+      transition: transform 160ms ease, background 160ms ease;
+    }
+    .cta:hover { transform: translateY(-1px); background: #243b2c; }
+    .trust {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    /* Destination preview — not a "card product grid"; it's the visual hero plane */
+    .preview-plane {
+      position: relative;
+      min-height: 520px;
+      border-radius: 28px;
+      overflow: hidden;
+      background:
+        linear-gradient(165deg, rgba(47, 74, 56, 0.92), rgba(47, 74, 56, 0.72)),
+        linear-gradient(135deg, #8fad93, #3d5a45);
+      box-shadow: 0 30px 60px rgba(30, 42, 34, 0.16);
+      opacity: 0;
+      animation: up 900ms 220ms ease forwards;
+    }
+    .preview-plane::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(255,255,255,0.12), transparent 35%),
+        radial-gradient(circle at 80% 70%, rgba(196, 163, 90, 0.2), transparent 40%);
+      pointer-events: none;
+    }
+    .preview-plane::after {
+      content: "";
+      position: absolute;
+      width: 280px;
+      height: 280px;
+      right: -40px;
+      bottom: -60px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.12);
+      animation: pulse 6s ease-in-out infinite;
+    }
+
+    .preview-inner {
+      position: relative;
+      z-index: 1;
+      height: 100%;
+      min-height: 520px;
+      padding: 36px 32px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      color: #f4f8f3;
+    }
+    .preview-kicker {
+      margin: 0;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      opacity: 0.7;
+    }
+    .address {
+      margin: 18px 0 0;
+      font-family: Literata, Georgia, serif;
+      font-size: clamp(1.7rem, 3vw, 2.35rem);
+      font-weight: 600;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      word-break: break-word;
+    }
+    .address .slug {
+      color: #e7f0df;
+      border-bottom: 2px solid rgba(196, 163, 90, 0.75);
+      transition: color 200ms ease;
+    }
+    .address .host {
+      opacity: 0.72;
+      font-weight: 500;
+    }
+
+    .preview-story {
+      margin: 0;
+      max-width: 28ch;
+      font-size: 1.05rem;
+      line-height: 1.5;
+      opacity: 0.82;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chip {
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.14);
+    }
+
+    .footnote {
+      grid-column: 1 / -1;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    .footnote a { color: var(--leaf-mid); text-decoration: none; }
+
+    @keyframes up {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 0.55; }
+      50% { transform: scale(1.06); opacity: 0.9; }
+    }
+
+    @media (max-width: 880px) {
+      .layout {
+        grid-template-columns: 1fr;
+        padding-top: 8px;
+      }
+      .copy h1 { max-width: none; }
+      .preview-plane, .preview-inner { min-height: 380px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <a class="brand" href="./index.html">
+        <span class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+            <path d="M4 15c3.5-7 6.5-9 8-9s4.5 2 8 9" />
+            <path d="M7 17c2-3.2 3.4-4.2 5-4.2s3 1 5 4.2" />
+          </svg>
+        </span>
+        <strong>OurEchoes</strong>
+      </a>
+      <a class="all" href="./index.html">All styles</a>
+    </header>
+
+    <div class="layout">
+      <section class="copy" aria-labelledby="title">
+        <h1 id="title">Their own place on the web</h1>
+        <p class="lede">
+          Create a free memorial website your family can visit, fill with photos, and return to for years.
+        </p>
+
+        <div class="fields">
+          <div>
+            <label for="personName">Who is this memorial for?</label>
+            <input id="personName" type="text" placeholder="e.g. Margaret Helen Walsh" autocomplete="off" />
+          </div>
+          <div>
+            <label for="slug">Memorial address</label>
+            <input id="slug" type="text" value="margaret" autocomplete="off" />
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="cta" type="button">Create this memorial</button>
+          <p class="trust">Free forever · No ads · Draft until you publish</p>
+        </div>
+      </section>
+
+      <aside class="preview-plane" aria-label="Live memorial address preview">
+        <div class="preview-inner">
+          <div>
+            <p class="preview-kicker">Your memorial will live at</p>
+            <p class="address">
+              <span class="slug" id="slugPreview">margaret</span><span class="host">.OurEchoes.org</span>
+            </p>
+          </div>
+          <p class="preview-story">
+            Family and friends will gather here to share photos, messages, and the story of a life.
+          </p>
+          <div class="chips">
+            <span class="chip">Private while you prepare</span>
+            <span class="chip">Invite others to contribute</span>
+            <span class="chip">Publish when ready</span>
+          </div>
+        </div>
+      </aside>
+
+      <p class="footnote">
+        Style C · Living Address · exploratory mock ·
+        <a href="./style-a-mist-harbor.html">Back to Mist Harbor</a>
+      </p>
+    </div>
+  </div>
+
+  <script>
+    const nameInput = document.getElementById("personName");
+    const slugInput = document.getElementById("slug");
+    const slugPreview = document.getElementById("slugPreview");
+
+    function toSlug(value) {
+      return value
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 40);
+    }
+
+    let slugTouched = false;
+    slugInput.addEventListener("input", () => {
+      slugTouched = true;
+      const next = toSlug(slugInput.value) || "name";
+      slugInput.value = next === "name" && !slugInput.value ? "" : next;
+      slugPreview.textContent = next || "name";
+    });
+
+    nameInput.addEventListener("input", () => {
+      if (slugTouched && slugInput.value) return;
+      const next = toSlug(nameInput.value.split(/\s+/)[0] || "") || "name";
+      slugInput.value = next === "name" ? "" : next;
+      slugPreview.textContent = next;
+    });
+  </script>
+</body>
+</html>

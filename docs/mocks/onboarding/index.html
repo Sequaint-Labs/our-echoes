@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OurEchoes — Onboarding Style Explorations</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #1c2420;
+      --muted: #5a655e;
+      --line: #d5ddd7;
+      --bg: #f3f6f4;
+      --card: #ffffff;
+      --accent: #2f6f5e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Source Sans 3", system-ui, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(900px 420px at 10% -10%, rgba(47, 111, 94, 0.10), transparent 60%),
+        radial-gradient(700px 380px at 100% 0%, rgba(120, 140, 160, 0.12), transparent 55%),
+        var(--bg);
+      min-height: 100vh;
+    }
+    main {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 48px 24px 80px;
+    }
+    .eyebrow {
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--accent);
+      margin: 0 0 12px;
+    }
+    h1 {
+      font-family: Fraunces, Georgia, serif;
+      font-weight: 560;
+      font-size: clamp(2rem, 4vw, 3rem);
+      line-height: 1.15;
+      margin: 0 0 12px;
+      max-width: 16ch;
+    }
+    .lede {
+      font-size: 1.125rem;
+      line-height: 1.55;
+      color: var(--muted);
+      max-width: 52ch;
+      margin: 0 0 40px;
+    }
+    .grid {
+      display: grid;
+      gap: 20px;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    }
+    a.card {
+      display: flex;
+      flex-direction: column;
+      text-decoration: none;
+      color: inherit;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      overflow: hidden;
+      transition: transform 220ms ease, box-shadow 220ms ease;
+      min-height: 360px;
+    }
+    a.card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 18px 40px rgba(28, 36, 32, 0.1);
+    }
+    .swatch {
+      height: 150px;
+      position: relative;
+    }
+    .swatch span {
+      position: absolute;
+      left: 16px;
+      bottom: 14px;
+      color: #fff;
+      font-family: Fraunces, Georgia, serif;
+      font-size: 1.35rem;
+      text-shadow: 0 1px 8px rgba(0,0,0,0.35);
+    }
+    .a { background: linear-gradient(135deg, #6f8f9a 0%, #2b3d44 55%, #1a2a30 100%); }
+    .b { background: linear-gradient(145deg, #2a2824 0%, #4a4036 45%, #c9b8a0 100%); }
+    .c { background: linear-gradient(140deg, #dfe8df 0%, #7f9a7a 48%, #3d5240 100%); }
+    .body {
+      padding: 20px 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+    .body h2 {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 600;
+    }
+    .body p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 0.98rem;
+      flex: 1;
+    }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .chip {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #eef3f0;
+      color: var(--accent);
+    }
+    .note {
+      margin-top: 36px;
+      padding: 18px 20px;
+      border-left: 3px solid var(--accent);
+      background: rgba(255,255,255,0.65);
+      color: var(--muted);
+      max-width: 70ch;
+      line-height: 1.55;
+    }
+    .note strong { color: var(--ink); }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">OurEchoes · exploratory mocks</p>
+    <h1>Onboarding as a first impression</h1>
+    <p class="lede">
+      Three visual directions for the create flow’s opening moment — before account creation.
+      Each sells value differently: name, story, or destination.
+    </p>
+
+    <div class="grid">
+      <a class="card" href="./style-a-mist-harbor.html">
+        <div class="swatch a"><span>Mist Harbor</span></div>
+        <div class="body">
+          <h2>A · Name first</h2>
+          <p>Atmospheric full-bleed. One question — who are we remembering? Trust line carries free / ad-free / draft.</p>
+          <div class="meta">
+            <span class="chip">Promise: speed + outcome</span>
+            <span class="chip">Sea mist · slate</span>
+          </div>
+        </div>
+      </a>
+
+      <a class="card" href="./style-b-quiet-letter.html">
+        <div class="swatch b"><span>Quiet Letter</span></div>
+        <div class="body">
+          <h2>B · Story first</h2>
+          <p>Bryan’s note leads. Intimate ink-and-paper letter. Name field arrives after trust is established.</p>
+          <div class="meta">
+            <span class="chip">Promise: mission + trust</span>
+            <span class="chip">Charcoal · ivory</span>
+          </div>
+        </div>
+      </a>
+
+      <a class="card" href="./style-c-living-address.html">
+        <div class="swatch c"><span>Living Address</span></div>
+        <div class="body">
+          <h2>C · Destination first</h2>
+          <p>Live subdomain preview as the hero. Typing a name makes <em>their</em> site appear. Collaboration implied.</p>
+          <div class="meta">
+            <span class="chip">Promise: family gathers here</span>
+            <span class="chip">Sage · botanical</span>
+          </div>
+        </div>
+      </a>
+    </div>
+
+    <p class="note">
+      <strong>Not production UI.</strong> These mocks deliberately step away from the current cream / sepia / gold
+      product theme to test whether a fresher first impression better carries the marketing story.
+      Motion is intentional and sparse. No cards in the heroes themselves.
+    </p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Style A · Mist Harbor — OurEchoes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,480;9..144,600&family=Outfit:wght@360;450;550&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --fog: #e8eef1;
+      --mist: #c5d4db;
+      --slate: #24343c;
+      --slate-soft: #3d545f;
+      --foam: #f7fafb;
+      --teal: #3d7a6c;
+      --teal-deep: #2a584e;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: Outfit, system-ui, sans-serif;
+      color: var(--slate);
+      background: #0f1a1f;
+    }
+    a { color: inherit; }
+
+    /* Full-bleed atmospheric plane */
+    .stage {
+      min-height: 100vh;
+      position: relative;
+      overflow: hidden;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      background:
+        linear-gradient(180deg, rgba(15, 26, 31, 0.25) 0%, rgba(15, 26, 31, 0.55) 48%, rgba(15, 26, 31, 0.78) 100%),
+        radial-gradient(1200px 600px at 70% 20%, rgba(125, 168, 176, 0.35), transparent 60%),
+        radial-gradient(900px 500px at 10% 80%, rgba(61, 122, 108, 0.28), transparent 55%),
+        linear-gradient(160deg, #6a8794 0%, #3d555f 42%, #1c2c33 100%);
+    }
+    .stage::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        radial-gradient(circle at 20% 30%, rgba(255,255,255,0.08) 0 1px, transparent 2px),
+        radial-gradient(circle at 70% 60%, rgba(255,255,255,0.05) 0 1px, transparent 2px);
+      background-size: 140px 140px, 220px 220px;
+      opacity: 0.45;
+      animation: drift 28s linear infinite;
+      pointer-events: none;
+    }
+    @keyframes drift {
+      from { transform: translate3d(0, 0, 0); }
+      to { transform: translate3d(-40px, -24px, 0); }
+    }
+
+    header {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 22px clamp(20px, 4vw, 48px);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--foam);
+    }
+    .mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(247, 250, 251, 0.55);
+      display: grid;
+      place-items: center;
+    }
+    .mark svg { width: 18px; height: 18px; }
+    .brand-name {
+      font-family: Fraunces, Georgia, serif;
+      font-size: 1.35rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .nav-link {
+      color: rgba(247, 250, 251, 0.78);
+      text-decoration: none;
+      font-size: 0.95rem;
+      font-weight: 450;
+    }
+
+    .hero {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 24px clamp(20px, 5vw, 72px) 48px;
+      max-width: 920px;
+    }
+    .brand-hero {
+      font-family: Fraunces, Georgia, serif;
+      font-size: clamp(2.6rem, 6vw, 4.4rem);
+      font-weight: 600;
+      color: var(--foam);
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      margin: 0 0 18px;
+      opacity: 0;
+      animation: rise 900ms 120ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .question {
+      margin: 0 0 10px;
+      color: rgba(247, 250, 251, 0.78);
+      font-size: clamp(1.15rem, 2.4vw, 1.45rem);
+      font-weight: 360;
+      opacity: 0;
+      animation: rise 900ms 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .name-wrap {
+      position: relative;
+      max-width: 640px;
+      opacity: 0;
+      animation: rise 900ms 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .name-input {
+      width: 100%;
+      border: none;
+      border-bottom: 1.5px solid rgba(247, 250, 251, 0.45);
+      background: transparent;
+      color: var(--foam);
+      font-family: Fraunces, Georgia, serif;
+      font-size: clamp(2rem, 5vw, 3.25rem);
+      font-weight: 480;
+      padding: 8px 0 14px;
+      outline: none;
+      caret-color: #9fd4c4;
+    }
+    .name-input::placeholder {
+      color: rgba(247, 250, 251, 0.32);
+      font-weight: 480;
+    }
+    .name-input:focus {
+      border-bottom-color: #9fd4c4;
+    }
+    .underline-glow {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 2px;
+      width: 0;
+      background: linear-gradient(90deg, #9fd4c4, transparent);
+      transition: width 400ms ease;
+    }
+    .name-input:focus + .underline-glow { width: 100%; }
+
+    .support {
+      margin: 22px 0 0;
+      max-width: 38ch;
+      color: rgba(247, 250, 251, 0.68);
+      font-size: 1.05rem;
+      line-height: 1.55;
+      font-weight: 360;
+      opacity: 0;
+      animation: rise 900ms 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .actions {
+      margin-top: 32px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px 22px;
+      opacity: 0;
+      animation: rise 900ms 700ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .cta {
+      appearance: none;
+      border: none;
+      cursor: pointer;
+      background: var(--foam);
+      color: var(--slate);
+      font: inherit;
+      font-weight: 550;
+      font-size: 1rem;
+      padding: 14px 26px;
+      border-radius: 999px;
+      transition: transform 180ms ease, background 180ms ease;
+    }
+    .cta:hover { transform: translateY(-1px); background: #fff; }
+    .trust {
+      color: rgba(247, 250, 251, 0.62);
+      font-size: 0.92rem;
+      font-weight: 360;
+    }
+    .trust span { opacity: 0.45; margin: 0 0.4em; }
+
+    footer {
+      position: relative;
+      z-index: 2;
+      padding: 18px clamp(20px, 4vw, 48px) 28px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      color: rgba(247, 250, 251, 0.45);
+      font-size: 0.85rem;
+    }
+    footer a { color: rgba(247, 250, 251, 0.65); text-decoration: none; }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 640px) {
+      .brand-hero { max-width: 10ch; }
+      .actions { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <header>
+      <a class="brand" href="./index.html" aria-label="OurEchoes home">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M4 14c3-6 6-8 8-8s5 2 8 8" />
+            <path d="M7 16c2-3.5 3.5-4.5 5-4.5s3 1 5 4.5" />
+          </svg>
+        </span>
+        <span class="brand-name">OurEchoes</span>
+      </a>
+      <a class="nav-link" href="./index.html">All styles</a>
+    </header>
+
+    <section class="hero" aria-labelledby="brand-title">
+      <h1 id="brand-title" class="brand-hero">OurEchoes</h1>
+      <p class="question">Who are we remembering?</p>
+      <div class="name-wrap">
+        <input
+          class="name-input"
+          type="text"
+          name="personName"
+          placeholder="Their full name"
+          autocomplete="off"
+          aria-label="Name of the person this memorial is for"
+        />
+        <span class="underline-glow" aria-hidden="true"></span>
+      </div>
+      <p class="support">
+        A free memorial website for someone you love — quiet, ad-free, and ready when you are.
+      </p>
+      <div class="actions">
+        <button class="cta" type="button">Continue</button>
+        <p class="trust">Free forever <span>·</span> No ads <span>·</span> Publish when ready</p>
+      </div>
+    </section>
+
+    <footer>
+      <span>Style A · Mist Harbor · exploratory mock</span>
+      <a href="./style-b-quiet-letter.html">Next: Quiet Letter →</a>
+    </footer>
+  </div>
+</body>
+</html>
