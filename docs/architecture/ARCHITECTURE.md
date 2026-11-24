@@ -364,6 +364,17 @@ Related decision: [ADR-0009](../adr/0009-non-stripe-moderation-and-media-reporti
   Memorial Owner role (ADR-0019). The All-memorials kebab now exposes "Manage members" alongside the
   Phase 12 lifecycle items.
 
+## Editorial UI, Pre-Auth Onboarding & Share Kit (ECHO-40, ECHO-41 & ECHO-43)
+
+- **Marketing & Conversion (`ECHO-40`)**: `components/marketing/platform-landing-page.tsx`, `components/marketing/interactive-memorial-preview.tsx`, `/for-services`, `/our-story` cleanup, and `?from=<slug>` `<MemorialReturnBanner />` on `www.ourechoes.org`.
+- **Onboarding, First-Run Setup & Share Kit (`ECHO-41`)**:
+  - `/create` serves `<PreAuthCreateIntake />` before sign-in with auto-suggested slugs (`lib/create-flow/slug-suggestions.mjs`) and optional cropped portrait handoff; `createMemorialSiteAction` no longer inserts fake approved starter messages.
+  - `/admin` and `/admin/site-setup` render `<GettingReadyChecklist />` (`computeSiteCompleteness`); `MemorialBasicsEditor` uses progressive `<details>` sections; **Preview as Visitor** uses the `oe_preview_visitor` cookie (`app/admin/actions/preview-visitor.ts`) to inspect public view without admin chrome.
+  - Publishing opens `<ShareServiceKitModal />` with pre-written WhatsApp/Email copy, self-contained QR SVG/PNG exports (`lib/qr/qr-svg.mjs`), and a reusable HMAC-signed Family Invite link (`/join-family?token=...`, `lib/invites/family-invite-core.mjs`) granting `is_family = true` with version-based rotation.
+- **Visual System & Contribution UX (`ECHO-43`)**: `Cormorant_Garamond` + `Plus_Jakarta_Sans` fonts, palette-aware `currentColor` botanical motifs with `show_botanical_motifs` toggle, crisp `data-surface="platform"` / stone admin chrome, cross-dissolve `AnimatedMemoryGrid` (`prefers-reduced-motion` safe), natural-aspect `GalleryGrid`, inline desktop nav + *My Memorials* switcher, and compose-first `/contribute` with 50MB video alignment, `.heic` conversion (`app/api/media/convert-heic/route.ts`), and client-side EXIF/GPS stripping (`lib/media/client-image-prep.ts`).
+
+Related decision: [ADR-0028](../adr/0028-editorial-ui-refresh-onboarding-and-share-kit.md)
+
 ## Update Protocol
 
 Use the lightest update that preserves context.

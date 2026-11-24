@@ -1,3 +1,4 @@
+import { cookies } from "next/headers"
 import { hasPlatformManagementRole } from "@/lib/authz/memberships"
 import { filterManageableMemorialSites, getAccessibleSitesForUser } from "@/lib/authz/user-sites"
 import { createClient } from "@/lib/supabase/server"
@@ -5,10 +6,15 @@ import { HeaderClient, type AccessibleMemorialItem, type HeaderUserData } from "
 import { memorialDisplayName } from "@/lib/site-display/memorial-display-name"
 import { getMemorialBasics } from "@/lib/site-settings/memorial-basics"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
+import { PREVIEW_VISITOR_COOKIE_NAME } from "@/lib/tenancy/preview-cookie"
 
 export async function HeaderWrapper() {
   const supabase = await createClient()
   const siteContext = await resolveCurrentSite()
+  const cookieStore = await cookies()
+  const previewVisitor =
+    Boolean(siteContext.site?.slug)
+    && cookieStore.get(PREVIEW_VISITOR_COOKIE_NAME)?.value === siteContext.site?.slug
   const memorialBasics = siteContext.site?.id
     ? await getMemorialBasics(siteContext.site.id)
     : null
@@ -22,7 +28,7 @@ export async function HeaderWrapper() {
 
   let userData: HeaderUserData | null = null
 
-  if (user) {
+  if (user && !previewVisitor) {
     const [
       profileResult,
       pendingMediaResult,

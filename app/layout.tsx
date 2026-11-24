@@ -98,6 +98,7 @@ export default async function RootLayout({
         data-memorial-name={memorialPersonName}
         data-memorial-known-as={memorialKnownAs}
         data-site-source={siteContext.source}
+        data-surface={onTenantSurface ? 'memorial' : 'platform'}
         data-theme-key={resolvedTheme.theme.key}
         data-theme-pinned={resolvedTheme.pinned ? 'true' : 'false'}
         data-theme-source={resolvedTheme.source}

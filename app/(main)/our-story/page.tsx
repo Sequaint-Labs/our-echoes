@@ -40,7 +40,7 @@ export default async function OurStoryPage() {
           <CardContent className="space-y-6 p-7 sm:p-10 md:p-12">
             <div className="space-y-5 text-base leading-relaxed text-foreground/85 sm:text-[17px]">
               {paragraphs.map((para, idx) => (
-                <p key={idx} className={idx === 0 ? "first-letter:float-left first-letter:mr-3 first-letter:font-serif first-letter:text-5xl first-letter:leading-none first-letter:text-primary" : ""}>
+                <p key={idx}>
                   {para}
                 </p>
               ))}

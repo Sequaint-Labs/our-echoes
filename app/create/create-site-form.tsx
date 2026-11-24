@@ -2,7 +2,8 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Check, CheckCircle2, ExternalLink, X } from "lucide-react"
+import { Check, CheckCircle2, ExternalLink, ImagePlus, Trash2, X } from "lucide-react"
+import { toast } from "sonner"
 import { EchoesSpinner } from "@/components/loading/echoes-spinner"
 import { LoadingButton } from "@/components/loading/loading-button"
 import { Button } from "@/components/ui/button"
@@ -11,7 +12,13 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { PronounsField } from "@/components/forms/pronouns-field"
+import { ImageCropDialog } from "@/components/admin/image-crop-dialog"
+import { PENDING_CREATE_PORTRAIT_STORAGE_KEY } from "./pre-auth-intake"
+import { suggestMemorialSlugs } from "@/lib/create-flow/slug-suggestions.mjs"
 import type { CreateMemorialIntakeDraft } from "@/lib/create-flow/intake-draft"
+import { createClient } from "@/lib/supabase/client"
+import { MEMORIAL_MEDIA_BUCKET } from "@/lib/supabase/storage"
+import { saveMemorialBasics } from "@/app/admin/site-setup/memorial-basics-actions"
 import {
   checkSlugAvailability,
   createMemorialSiteAction,
@@ -29,6 +36,11 @@ type CreateSiteFormProps = {
   initialDraft?: CreateMemorialIntakeDraft
 }
 
+async function dataUrlToJpegBlob(dataUrl: string): Promise<Blob> {
+  const res = await fetch(dataUrl)
+  return res.blob()
+}
+
 export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
   const router = useRouter()
   const [state, formAction, isPending] = useActionState(
@@ -36,43 +48,143 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
     INITIAL_CREATE_SITE_STATE,
   )
 
+  const personNameDefault = initialDraft?.personName ?? ""
+  const knownAsDefault = initialDraft?.knownAs ?? ""
+
+  const [personName, setPersonName] = useState(personNameDefault)
+  const [deathDate, setDeathDate] = useState(initialDraft?.deathDate ?? "")
+  const suggestedSlugs = useMemo(
+    () => suggestMemorialSlugs(personName, deathDate),
+    [personName, deathDate],
+  )
+  const [slug, setSlug] = useState(initialDraft?.siteSlug || suggestedSlugs[0] || "")
+  const [slugTouched, setSlugTouched] = useState(Boolean(initialDraft?.siteSlug))
+  const [slugCheck, setSlugCheck] = useState<SlugCheckState>({ kind: "idle" })
+  const [stagedPortraitFile, setStagedPortraitFile] = useState<File | null>(null)
+  const [stagedDataUrl, setStagedDataUrl] = useState<string | null>(null)
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null)
+  const [cropDialogOpen, setCropDialogOpen] = useState(false)
+  const [uploadingPortrait, setUploadingPortrait] = useState(false)
+  const portraitInputRef = useRef<HTMLInputElement | null>(null)
+  const portraitUploadedRef = useRef(false)
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const requestIdRef = useRef(0)
+
+  const portraitPreview = useMemo(() => {
+    if (stagedPortraitFile) return URL.createObjectURL(stagedPortraitFile)
+    return stagedDataUrl
+  }, [stagedPortraitFile, stagedDataUrl])
+
   useEffect(() => {
-    if (state.status === "success" && state.siteSlug) {
-      trackCta("create_memorial", {
-        site_slug: state.siteSlug,
-        source: "create_form",
-      })
+    if (!stagedPortraitFile || !portraitPreview || !portraitPreview.startsWith("blob:")) return
+    return () => URL.revokeObjectURL(portraitPreview)
+  }, [stagedPortraitFile, portraitPreview])
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    try {
+      const saved = window.sessionStorage.getItem(PENDING_CREATE_PORTRAIT_STORAGE_KEY)
+      if (saved && saved.startsWith("data:image/")) {
+        setStagedDataUrl(saved)
+      }
+    } catch {
+      // ignore
     }
+  }, [])
+
+  useEffect(() => {
+    if (slugTouched) return
+    if (suggestedSlugs[0]) {
+      setSlug(suggestedSlugs[0])
+    }
+  }, [suggestedSlugs, slugTouched])
+
+  useEffect(() => {
+    if (state.status !== "success" || !state.siteSlug) return
+    trackCta("create_memorial", {
+      site_slug: state.siteSlug,
+      source: "create_form",
+    })
   }, [state.status, state.siteSlug])
 
-  function buildAdminUrl(slug: string, adminPath: string): string {
+  useEffect(() => {
+    if (
+      state.status !== "success"
+      || !state.siteId
+      || !state.siteSlug
+      || portraitUploadedRef.current
+    ) {
+      return
+    }
+    if (!stagedPortraitFile && !stagedDataUrl) return
+
+    portraitUploadedRef.current = true
+    const targetSiteId = state.siteId
+    const targetSiteSlug = state.siteSlug
+
+    ;(async () => {
+      setUploadingPortrait(true)
+      try {
+        const supabase = createClient()
+        const {
+          data: { user: authedUser },
+        } = await supabase.auth.getUser()
+        if (!authedUser) return
+
+        const blobToUpload: Blob = stagedPortraitFile
+          ? stagedPortraitFile
+          : await dataUrlToJpegBlob(stagedDataUrl!)
+
+        const path = `${authedUser.id}/hero/${targetSiteId}-${Date.now()}.jpg`
+        const { error: uploadErr } = await supabase.storage
+          .from(MEMORIAL_MEDIA_BUCKET)
+          .upload(path, blobToUpload, {
+            contentType: blobToUpload.type || "image/jpeg",
+            upsert: false,
+          })
+        if (uploadErr) {
+          toast.error(`Memorial created, but portrait upload failed: ${uploadErr.message}`)
+          return
+        }
+
+        const { data: pub } = supabase.storage.from(MEMORIAL_MEDIA_BUCKET).getPublicUrl(path)
+        await saveMemorialBasics({
+          siteId: targetSiteId,
+          siteSlug: targetSiteSlug,
+          heroImageUrl: pub.publicUrl,
+        })
+
+        if (typeof window !== "undefined") {
+          window.sessionStorage.removeItem(PENDING_CREATE_PORTRAIT_STORAGE_KEY)
+        }
+      } catch {
+        toast.error("Memorial created, but portrait upload failed. You can upload it in Memorial Setup.")
+      } finally {
+        setUploadingPortrait(false)
+      }
+    })()
+  }, [state.status, state.siteId, state.siteSlug, stagedPortraitFile, stagedDataUrl])
+
+  function buildAdminUrl(targetSlug: string, adminPath: string): string {
     const cleanPath = adminPath.split("?")[0] || "/admin/site-setup"
     if (typeof window === "undefined") return cleanPath
     const host = window.location.host
     const isLocalhost = /(^|\.)localhost(:\d+)?$/i.test(host)
     if (isLocalhost) {
       const port = window.location.port || "3000"
-      return `http://${slug}.localhost:${port}${cleanPath}`
+      return `http://${targetSlug}.localhost:${port}${cleanPath}`
     }
-    return `https://${slug}.ourechoes.org${cleanPath}`
+    return `https://${targetSlug}.ourechoes.org${cleanPath}`
   }
 
-  function handleContinueToSetup(slug: string, adminPath: string) {
-    const url = buildAdminUrl(slug, adminPath)
+  function handleContinueToSetup(targetSlug: string, adminPath: string) {
+    const url = buildAdminUrl(targetSlug, adminPath)
     if (typeof window !== "undefined") {
       window.location.href = url
       return
     }
     router.push(adminPath)
   }
-
-  const personNameDefault = initialDraft?.personName ?? ""
-  const knownAsDefault = initialDraft?.knownAs ?? ""
-
-  const [slug, setSlug] = useState("")
-  const [slugCheck, setSlugCheck] = useState<SlugCheckState>({ kind: "idle" })
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const requestIdRef = useRef(0)
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current)
@@ -129,9 +241,9 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
   }, [slugCheck, slug])
 
   if (state.status === "success" && state.siteSlug && state.adminPath) {
-    const slug = state.siteSlug
+    const createdSlug = state.siteSlug
     const adminPath = state.adminPath
-    const adminUrl = typeof window !== "undefined" ? buildAdminUrl(slug, adminPath) : ""
+    const adminUrl = typeof window !== "undefined" ? buildAdminUrl(createdSlug, adminPath) : ""
 
     return (
       <Card className="max-w-2xl mx-auto border-gold/20">
@@ -140,8 +252,13 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
             <CheckCircle2 className="mt-1 h-6 w-6 flex-shrink-0 text-green-600" />
             <div className="space-y-1">
               <h2 className="text-2xl font-semibold text-primary">
-                {slug}.OurEchoes.org
+                {createdSlug}.OurEchoes.org
               </h2>
+              {uploadingPortrait ? (
+                <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <EchoesSpinner size="sm" /> Saving cropped portrait...
+                </p>
+              ) : null}
             </div>
           </div>
         </CardHeader>
@@ -150,24 +267,19 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
             <p className="font-medium text-foreground">What happens next</p>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
               <li>
-                You&apos;ll be taken to the Memorial Setup page on{" "}
+                You&apos;ll continue to Memorial Setup on{" "}
                 <span className="font-medium text-foreground">
-                  {slug}.OurEchoes.org
+                  {createdSlug}.OurEchoes.org
                 </span>
-                . That subdomain is now your private workspace for this memorial.
+                , your private workspace for preparing the memorial.
               </li>
               <li>
-                The site is <span className="font-medium text-foreground">unpublished</span> by default
-                while you get it ready. Only admins (and you) can see it until you publish from
-                Memorial Setup.
+                The site starts as a <span className="font-medium text-foreground">draft</span> so
+                only you and invited admins see it until you click <em>Publish memorial</em>.
               </li>
               <li>
-                On the next page you can add a memorial photo, dates, an &ldquo;about&rdquo; summary,
-                gallery photos and timeline events.
-              </li>
-              <li>
-                When you&apos;re ready, hit <em>Publish</em> in Memorial Setup and share the link
-                with family and friends.
+                When you publish, you&apos;ll immediately receive ready-to-share WhatsApp/email copy, a
+                printable funeral-program QR code, and a reusable Family Invite link.
               </li>
             </ul>
           </div>
@@ -175,10 +287,11 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
           <div className="flex flex-col items-stretch gap-3 sm:flex-row">
             <Button
               size="lg"
+              disabled={uploadingPortrait}
               className="bg-primary hover:bg-primary/90"
-              onClick={() => handleContinueToSetup(slug, adminPath)}
+              onClick={() => handleContinueToSetup(createdSlug, adminPath)}
             >
-              Continue to Memorial Setup
+              {uploadingPortrait ? "Finishing portrait upload..." : "Continue to Memorial Setup"}
             </Button>
             <Button asChild size="lg" variant="outline">
               <a href={adminUrl || "#"} target="_blank" rel="noopener noreferrer">
@@ -187,134 +300,244 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
               </a>
             </Button>
           </div>
-
-          <p className="text-xs text-muted-foreground">
-            Tip: bookmark <span className="font-mono">{slug}.OurEchoes.org/admin</span> so you
-            can come back to manage this memorial any time.
-          </p>
         </CardContent>
       </Card>
     )
   }
 
   return (
-    <Card className="max-w-2xl mx-auto border-gold/20">
-      {personNameDefault ? (
-        <CardHeader>
-          <p className="text-sm text-muted-foreground">
-            Your memorial details from the first step are prefilled below. You can edit anything before creating.
-          </p>
-        </CardHeader>
-      ) : null}
-      <CardContent>
-        <form
-          action={formAction}
-          onSubmit={() =>
-            trackCta("submit_create_memorial", { source: "create_form" })
-          }
-          className="space-y-5"
-        >
-          <div className="space-y-2">
-            <Label htmlFor="personName">Full name</Label>
-            <Input
-              id="personName"
-              name="personName"
-              placeholder="Full name"
-              defaultValue={personNameDefault}
-              required
-            />
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="knownAs">Known as (optional)</Label>
-              <Input
-                id="knownAs"
-                name="knownAs"
-                placeholder=""
-                defaultValue={knownAsDefault}
-              />
-              <p className="text-xs text-muted-foreground">
-                Optional day-to-day name used for personalised links. Leave blank to use the full name.
-              </p>
-            </div>
-            <PronounsField initialValue={initialDraft?.pronouns ?? ""} />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="siteSlug">Memorial subdomain</Label>
-            <div className="flex items-stretch rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring/50 focus-within:border-ring overflow-hidden">
-              <input
-                id="siteSlug"
-                name="siteSlug"
-                value={slug}
-                onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
-                placeholder="name"
-                pattern="[a-z0-9][a-z0-9-]{1,61}[a-z0-9]"
-                required
-                autoComplete="off"
-                inputMode="url"
-                spellCheck={false}
-                className="min-w-0 flex-1 bg-transparent px-3 py-2 text-base outline-none md:text-sm"
-              />
-              <span className="flex select-none items-center bg-muted px-3 text-sm text-muted-foreground border-l border-input">
-                .OurEchoes.org
-              </span>
-            </div>
-            {slugStatusContent ?? (
-              <p className="text-xs text-muted-foreground">
-                Example: <span className="font-medium">name.OurEchoes.org</span>
-              </p>
-            )}
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="birthDate">Birth date (optional)</Label>
-              <Input
-                id="birthDate"
-                name="birthDate"
-                type="date"
-                defaultValue={initialDraft?.birthDate ?? ""}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="deathDate">Passing date (optional)</Label>
-              <Input
-                id="deathDate"
-                name="deathDate"
-                type="date"
-                defaultValue={initialDraft?.deathDate ?? ""}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="about">About summary (optional)</Label>
-            <Textarea
-              id="about"
-              name="about"
-              placeholder="A short summary about this life and legacy."
-              className="min-h-[120px]"
-            />
-          </div>
-
-          {state.status === "error" && state.message ? (
-            <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              {state.message}
+    <>
+      <Card className="max-w-2xl mx-auto border-gold/20">
+        {personNameDefault ? (
+          <CardHeader>
+            <p className="text-sm text-muted-foreground">
+              Your memorial details from the first step are prefilled below. You can adjust anything before creating.
             </p>
-          ) : null}
-
-          <LoadingButton
-            type="submit"
-            loading={isPending}
-            loadingText="Creating memorial site..."
-            className="w-full bg-primary hover:bg-primary/90"
+          </CardHeader>
+        ) : null}
+        <CardContent className={personNameDefault ? undefined : "pt-6"}>
+          <form
+            action={formAction}
+            onSubmit={() =>
+              trackCta("submit_create_memorial", { source: "create_form" })
+            }
+            className="space-y-5"
           >
-            Create memorial site
-          </LoadingButton>
-        </form>
-      </CardContent>
-    </Card>
+            <div className="space-y-2">
+              <Label htmlFor="personName">Full name</Label>
+              <Input
+                id="personName"
+                name="personName"
+                placeholder="Full name"
+                value={personName}
+                onChange={(e) => setPersonName(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="knownAs">Known as (optional)</Label>
+                <Input
+                  id="knownAs"
+                  name="knownAs"
+                  placeholder=""
+                  defaultValue={knownAsDefault}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Optional day-to-day name used for personalised links.
+                </p>
+              </div>
+              <PronounsField initialValue={initialDraft?.pronouns ?? ""} />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="siteSlug">Memorial subdomain</Label>
+              {suggestedSlugs.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5 pb-1">
+                  <span className="text-xs text-muted-foreground mr-1">Suggestions:</span>
+                  {suggestedSlugs.map((suggestion) => {
+                    const selected = slug === suggestion
+                    return (
+                      <button
+                        key={suggestion}
+                        type="button"
+                        onClick={() => {
+                          setSlugTouched(true)
+                          setSlug(suggestion)
+                        }}
+                        className={`rounded-full border px-2.5 py-0.5 text-xs transition-colors ${
+                          selected
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-gold/30 bg-secondary/50 text-foreground hover:border-primary/60"
+                        }`}
+                      >
+                        {suggestion}.OurEchoes.org
+                      </button>
+                    )
+                  })}
+                </div>
+              ) : null}
+              <div className="flex items-stretch rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring/50 focus-within:border-ring overflow-hidden">
+                <input
+                  id="siteSlug"
+                  name="siteSlug"
+                  value={slug}
+                  onChange={(e) => {
+                    setSlugTouched(true)
+                    setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))
+                  }}
+                  placeholder="name"
+                  pattern="[a-z0-9][a-z0-9-]{1,61}[a-z0-9]"
+                  required
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  inputMode="url"
+                  spellCheck={false}
+                  className="min-w-0 flex-1 bg-transparent px-3 py-2 text-base outline-none md:text-sm"
+                />
+                <span className="flex select-none items-center bg-muted px-3 text-sm text-muted-foreground border-l border-input">
+                  .OurEchoes.org
+                </span>
+              </div>
+              {slugStatusContent ?? (
+                <p className="text-xs text-muted-foreground">
+                  Example: <span className="font-medium">name.OurEchoes.org</span>
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="create-portrait">Front page portrait (optional)</Label>
+              <div className="flex flex-wrap items-center gap-4">
+                {portraitPreview ? (
+                  <div className="relative h-24 w-20 overflow-hidden rounded-full border-2 border-gold/40 bg-secondary/40 shadow-sm">
+                    <img
+                      src={portraitPreview}
+                      alt="Selected portrait preview"
+                      className="h-full w-full object-cover object-center"
+                    />
+                  </div>
+                ) : null}
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={portraitInputRef}
+                    id="create-portrait"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0]
+                      if (!f) return
+                      setPendingCropFile(f)
+                      setCropDialogOpen(true)
+                    }}
+                    className="hidden"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => portraitInputRef.current?.click()}
+                  >
+                    <ImagePlus className="mr-2 h-4 w-4" />
+                    {portraitPreview ? "Change portrait" : "Upload & crop portrait"}
+                  </Button>
+                  {portraitPreview ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setStagedPortraitFile(null)
+                        setStagedDataUrl(null)
+                        if (portraitInputRef.current) portraitInputRef.current.value = ""
+                        if (typeof window !== "undefined") {
+                          try {
+                            window.sessionStorage.removeItem(PENDING_CREATE_PORTRAIT_STORAGE_KEY)
+                          } catch {
+                            // ignore
+                          }
+                        }
+                      }}
+                    >
+                      <Trash2 className="mr-1.5 h-4 w-4" /> Remove
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="birthDate">Birth date (optional)</Label>
+                <Input
+                  id="birthDate"
+                  name="birthDate"
+                  type="date"
+                  defaultValue={initialDraft?.birthDate ?? ""}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="deathDate">Passing date (optional)</Label>
+                <Input
+                  id="deathDate"
+                  name="deathDate"
+                  type="date"
+                  value={deathDate}
+                  onChange={(e) => setDeathDate(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="about">About summary (optional)</Label>
+              <Textarea
+                id="about"
+                name="about"
+                placeholder="A short summary about this life and legacy."
+                className="min-h-[110px]"
+              />
+            </div>
+
+            {state.status === "error" && state.message ? (
+              <p
+                role="status"
+                aria-live="polite"
+                className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              >
+                {state.message}
+              </p>
+            ) : null}
+
+            <LoadingButton
+              type="submit"
+              loading={isPending}
+              loadingText="Creating memorial site..."
+              className="w-full bg-primary hover:bg-primary/90"
+            >
+              Create memorial site
+            </LoadingButton>
+          </form>
+        </CardContent>
+      </Card>
+
+      <ImageCropDialog
+        open={cropDialogOpen}
+        file={pendingCropFile}
+        defaultAspect={4 / 5}
+        onCancel={() => {
+          setCropDialogOpen(false)
+          setPendingCropFile(null)
+          if (portraitInputRef.current) portraitInputRef.current.value = ""
+        }}
+        onConfirm={(croppedFile) => {
+          setCropDialogOpen(false)
+          setPendingCropFile(null)
+          setStagedDataUrl(null)
+          setStagedPortraitFile(croppedFile)
+        }}
+      />
+    </>
   )
 }

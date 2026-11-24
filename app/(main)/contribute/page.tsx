@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { ContributeForm } from "@/components/contribute/contribute-form"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
@@ -15,46 +14,40 @@ type ContributePageProps = {
 
 export default async function ContributePage({ searchParams }: ContributePageProps) {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
   const siteContext = await resolveCurrentSite(searchParams)
-
-  if (!user) {
-    redirect("/auth/login?redirect=/contribute")
-  }
 
   const basics = await getMemorialBasics(siteContext.site?.id ?? null)
   const personName = (basics.memorialName ?? siteContext.site?.name ?? "").trim()
   const firstName = personName.split(/\s+/)[0] || ""
   const possessive = firstName
-    ? firstName.endsWith("s") ? `${firstName}'` : `${firstName}'s`
+    ? firstName.endsWith("s")
+      ? `${firstName}'`
+      : `${firstName}'s`
     : "their"
 
   return (
     <div className="py-8 md:py-12">
       <div className="container mx-auto px-4">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="text-3xl md:text-4xl font-semibold text-primary mb-2">
+        <div className="mb-8 text-center">
+          <h1 className="font-serif text-3xl font-medium text-primary md:text-4xl mb-2">
             Share a Memory
           </h1>
-          <p className="text-muted-foreground max-w-2xl mx-auto">
+          <p className="mx-auto max-w-2xl text-muted-foreground">
             Help us celebrate {possessive} life by sharing your photos, videos, and stories
           </p>
-          {siteContext.site ? (
+          {!siteContext.site ? (
             <p className="mt-2 text-xs text-muted-foreground">
-              Site context: <span className="font-medium">{siteContext.site.name}</span> (
-              <span className="font-mono">{siteContext.site.slug}</span>)
+              Open a family memorial link (for example <span className="font-mono">name.OurEchoes.org</span>) to share a
+              memory on that specific memorial.
             </p>
-          ) : (
-            <p className="mt-2 text-xs text-destructive">
-              Site context could not be resolved. Run migrations before submitting content.
-            </p>
-          )}
+          ) : null}
         </div>
-        
-        {/* Form */}
+
         <ContributeForm
-          userId={user.id}
+          userId={user?.id ?? null}
           siteId={siteContext.site?.id ?? null}
           siteSlug={siteContext.site?.slug ?? siteContext.requestedSlug ?? undefined}
         />

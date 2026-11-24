@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   ClipboardCheck,
   Clock,
+  Eye,
   Home,
   LayoutDashboard,
   LogOut,
@@ -19,6 +20,7 @@ import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { createClient } from "@/lib/supabase/client"
 import { logClientAuthEvent } from "@/lib/auth/log-auth-event"
+import { enterVisitorPreviewAction } from "@/app/admin/actions/preview-visitor"
 import { cn } from "@/lib/utils"
 import { EchoesMark } from "@/components/branding/echoes-mark"
 
@@ -182,6 +184,18 @@ function NavLinks({
       </nav>
 
       <div className="border-t border-border p-2">
+        {effectiveSlug ? (
+          <form action={enterVisitorPreviewAction.bind(null, effectiveSlug)}>
+            <button
+              type="submit"
+              onClick={onClose}
+              className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            >
+              <Eye className="h-4 w-4" />
+              Preview as Visitor
+            </button>
+          </form>
+        ) : null}
         <Link
           href={withSiteQuery("/")}
           onClick={onClose}

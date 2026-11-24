@@ -276,7 +276,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
   return (
     <div className="relative">
-      <HydrangeaDecoration />
+      {basics.showBotanicalMotifs !== false ? <HydrangeaDecoration /> : null}
 
       {/* Heirloom Memorial Hero */}
       <section className="relative z-10 overflow-hidden pb-10 pt-12 md:pb-14 md:pt-16">

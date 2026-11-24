@@ -6,17 +6,20 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { Switch } from "@/components/ui/switch"
 import { toast } from "sonner"
 import { Save, RotateCcw } from "lucide-react"
 
 interface Settings {
   memory_flip_min_seconds: string
   memory_flip_max_seconds: string
+  show_botanical_motifs: string
 }
 
 const DEFAULT_SETTINGS: Settings = {
   memory_flip_min_seconds: "3",
   memory_flip_max_seconds: "6",
+  show_botanical_motifs: "true",
 }
 
 function isSiteColumnError(message: string): boolean {
@@ -187,6 +190,22 @@ export function SiteSettingsEditor({ siteId }: SiteSettingsEditorProps) {
               <p className="text-xs text-muted-foreground">Recommended: 5-8 seconds</p>
             </div>
           </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-4 border-t pt-4">
+          <div className="space-y-0.5">
+            <Label htmlFor="show_botanical_motifs">Botanical corner motifs</Label>
+            <p className="text-xs text-muted-foreground">
+              Display subtle palette-aware hydrangea line-art in the lower corners of the memorial homepage.
+            </p>
+          </div>
+          <Switch
+            id="show_botanical_motifs"
+            checked={settings.show_botanical_motifs !== "false"}
+            onCheckedChange={(checked) =>
+              setSettings({ ...settings, show_botanical_motifs: checked ? "true" : "false" })
+            }
+          />
         </div>
 
         <div className="flex items-center gap-2 pt-4 border-t">

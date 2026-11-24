@@ -13,8 +13,12 @@ export async function Footer() {
 
   const isTenantSubdomain = siteContext.source === "tenant-host"
   const canonicalOrigin = isTenantSubdomain ? getSiteOrigin() : null
+  const fromQuery =
+    isTenantSubdomain && siteContext.site?.slug
+      ? `?from=${encodeURIComponent(siteContext.site.slug)}`
+      : ""
   const canonicalHref = (path: string) =>
-    canonicalOrigin ? `${canonicalOrigin}${path}` : path
+    canonicalOrigin ? `${canonicalOrigin}${path}${fromQuery}` : path
 
   return (
     <footer className="mt-auto relative z-10">
