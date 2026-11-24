@@ -34,12 +34,15 @@ import {
 
 interface FeedbackDialogProps {
   trigger?: React.ReactNode
+  open?: boolean
   onOpenChange?: (open: boolean) => void
 }
 
-export function FeedbackDialog({ trigger, onOpenChange }: FeedbackDialogProps) {
+export function FeedbackDialog({ trigger, open: controlledOpen, onOpenChange }: FeedbackDialogProps) {
   const pathname = usePathname()
-  const [open, setOpen] = useState(false)
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false)
+  const isControlled = controlledOpen !== undefined
+  const open = isControlled ? controlledOpen : uncontrolledOpen
   const [type, setType] = useState<"bug" | "suggestion" | "other">("suggestion")
   const [message, setMessage] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -101,7 +104,7 @@ export function FeedbackDialog({ trigger, onOpenChange }: FeedbackDialogProps) {
       toast.success("Thank you for your feedback!")
       setMessage("")
       setType("suggestion")
-      setOpen(false)
+      if (!isControlled) setUncontrolledOpen(false)
       onOpenChange?.(false)
     } catch (error) {
       console.error("Error submitting feedback:", error)
@@ -130,20 +133,22 @@ export function FeedbackDialog({ trigger, onOpenChange }: FeedbackDialogProps) {
       }
     }
 
-    setOpen(newOpen)
+    if (!isControlled) setUncontrolledOpen(newOpen)
     onOpenChange?.(newOpen)
   }
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        {trigger || (
-          <Button variant="outline" size="sm">
-            <MessageSquarePlus className="h-4 w-4 mr-2" />
-            Feedback
-          </Button>
-        )}
-      </DialogTrigger>
+      {(!isControlled || trigger) && (
+        <DialogTrigger asChild>
+          {trigger || (
+            <Button variant="outline" size="sm">
+              <MessageSquarePlus className="h-4 w-4 mr-2" />
+              Feedback
+            </Button>
+          )}
+        </DialogTrigger>
+      )}
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Send Feedback</DialogTitle>

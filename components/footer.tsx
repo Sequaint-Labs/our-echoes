@@ -1,47 +1,77 @@
+import Link from "next/link"
 import { CookiePreferencesLink } from "@/components/analytics/cookie-preferences-link"
 import { DignitySupportPrompt } from "@/components/support/dignity-support-prompt"
 import { GoldFlourish } from "@/components/gold-flourish"
 import { EchoesMark } from "@/components/branding/echoes-mark"
+import { CANONICAL_PLATFORM_ORIGIN, getSiteOrigin } from "@/lib/env/site-origin"
 import { getOriginStorySettings } from "@/lib/platform-settings/origin-story"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
-import Link from "next/link"
 
 export async function Footer() {
   const siteContext = await resolveCurrentSite()
   const originStory = await getOriginStorySettings()
 
+  const isTenantSubdomain = siteContext.source === "tenant-host"
+  const canonicalOrigin = isTenantSubdomain ? getSiteOrigin() : null
+  const canonicalHref = (path: string) =>
+    canonicalOrigin ? `${canonicalOrigin}${path}` : path
+
   return (
-    <footer className="mt-auto">
+    <footer className="mt-auto relative z-10">
       <GoldFlourish />
-      <div className="bg-secondary/50 py-8">
+      <div className="bg-secondary/45 py-10">
         <div className="container mx-auto px-4">
-          <div className="mx-auto mb-4 max-w-3xl">
-            <DignitySupportPrompt content={originStory} siteSlug={siteContext.site?.slug ?? null} />
+          <div className="mx-auto mb-6 max-w-3xl">
+            <DignitySupportPrompt
+              content={originStory}
+              siteSlug={siteContext.site?.slug ?? null}
+              canonicalOrigin={canonicalOrigin}
+            />
           </div>
-          <div className="flex flex-col items-center text-center gap-4">
-            <EchoesMark size={26} plain className="text-primary/40" />
-            <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-muted-foreground">
-              <Link href="/acceptable-use" className="hover:text-primary">
+
+          <div className="flex flex-col items-center gap-4 text-center">
+            <EchoesMark size={26} plain className="text-primary/45" />
+
+            {siteContext.site ? (
+              <p className="text-xs text-muted-foreground">
+                <a
+                  href={CANONICAL_PLATFORM_ORIGIN}
+                  className="font-medium text-primary/85 underline decoration-gold/40 underline-offset-4 hover:text-primary"
+                >
+                  Created on OurEchoes.org — free, ad-free memorials
+                </a>
+              </p>
+            ) : null}
+
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
+              <Link href={canonicalHref("/our-story")} className="hover:text-primary transition-colors">
+                Our Story
+              </Link>
+              <Link href={canonicalHref("/for-services")} className="hover:text-primary transition-colors">
+                For Memorial Services
+              </Link>
+              <Link href={canonicalHref("/support")} className="hover:text-primary transition-colors">
+                Support OurEchoes.org
+              </Link>
+              <Link href={canonicalHref("/acceptable-use")} className="hover:text-primary transition-colors">
                 Acceptable Use
               </Link>
-              <Link href="/privacy-policy" className="hover:text-primary">
+              <Link href={canonicalHref("/privacy-policy")} className="hover:text-primary transition-colors">
                 Privacy Policy
               </Link>
-              <Link href="/terms-of-service" className="hover:text-primary">
+              <Link href={canonicalHref("/terms-of-service")} className="hover:text-primary transition-colors">
                 Terms of Service
-              </Link>
-              <Link href="/support" className="hover:text-primary">
-                Support OurEchoes.org
               </Link>
               <CookiePreferencesLink />
             </div>
+
             <p className="text-xs text-muted-foreground/70">
-              Made by{" "}
+              Stewarded by{" "}
               <a
                 href="https://www.sequaint.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-medium text-muted-foreground hover:text-primary"
+                className="font-medium text-muted-foreground hover:text-primary transition-colors"
               >
                 Sequaint Labs
               </a>
