@@ -1,13 +1,10 @@
+import type { Metadata } from "next"
 import { createClient } from "@/lib/supabase/server"
 import { TimelineView } from "@/components/timeline/timeline-view"
 import { withLinkedMedia } from "@/lib/timeline-linked-media"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
 import { getMemorialBasics } from "@/lib/site-settings/memorial-basics"
-
-export const metadata = {
-  title: "Life Timeline",
-  description: "Journey through the key moments and milestones of a life remembered",
-}
+import { resolveMemorialPageMetadata } from "@/lib/seo/memorial-metadata"
 
 async function getTimelineEvents(siteId: string) {
   const supabase = await createClient()
@@ -21,7 +18,13 @@ async function getTimelineEvents(siteId: string) {
 }
 
 type TimelinePageProps = {
-  searchParams?: Record<string, string | string[] | undefined>
+  searchParams?:
+    | Promise<Record<string, string | string[] | undefined>>
+    | Record<string, string | string[] | undefined>
+}
+
+export async function generateMetadata({ searchParams }: TimelinePageProps): Promise<Metadata> {
+  return resolveMemorialPageMetadata("/timeline", searchParams)
 }
 
 export default async function TimelinePage({ searchParams }: TimelinePageProps) {

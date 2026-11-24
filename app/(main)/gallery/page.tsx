@@ -1,3 +1,4 @@
+import type { Metadata } from "next"
 import { Suspense } from "react"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
@@ -9,10 +10,14 @@ import { getMultipleHeartData } from "@/app/actions/hearts"
 import { getPlatformRolesForUser, getSiteRolesForUser } from "@/lib/authz/memberships"
 import { canManagePlatform } from "@/lib/authz/roles"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
+import { resolveMemorialPageMetadata } from "@/lib/seo/memorial-metadata"
 
-export const metadata = {
-  title: "Photo Gallery",
-  description: "Browse photos and videos shared in memory",
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>
+}): Promise<Metadata> {
+  return resolveMemorialPageMetadata("/gallery", searchParams)
 }
 
 type GalleryMediaItem = {

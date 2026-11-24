@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
 import { SiteSettingsEditor } from "@/components/admin/site-settings-editor"
 import { PaletteEditor } from "@/components/admin/palette-editor"
+import { PrivacyAccessCard } from "@/components/admin/privacy-access-card"
 import { Card, CardContent } from "@/components/ui/card"
 import { hasMemorialManagementRole, hasPlatformManagementRole } from "@/lib/authz/memberships"
 import { createClient } from "@/lib/supabase/server"
@@ -8,6 +9,7 @@ import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
 import { getMemorialBasics } from "@/lib/site-settings/memorial-basics"
 import { memorialDisplayName } from "@/lib/site-display/memorial-display-name"
 import { getSiteTheme } from "@/lib/site-theme/site-theme"
+import { getSitePrivacySettings } from "@/lib/privacy/site-access"
 
 export const dynamic = "force-dynamic"
 
@@ -48,9 +50,10 @@ export default async function SiteSettingsPage() {
     redirect("/admin")
   }
 
-  const [basics, currentTheme] = await Promise.all([
+  const [basics, currentTheme, privacySettings] = await Promise.all([
     getMemorialBasics(site.id),
     getSiteTheme(site.id),
+    getSitePrivacySettings(site.id),
   ])
   const memorialName = memorialDisplayName({
     memorialName: basics.memorialName,
@@ -63,10 +66,12 @@ export default async function SiteSettingsPage() {
       <div className="pl-12 md:pl-0">
         <h1 className="text-2xl font-semibold text-primary md:text-3xl">Site Settings</h1>
         <p className="text-muted-foreground">
-          Configure presentation and palette for{" "}
+          Configure privacy, presentation, and palette for{" "}
           <span className="font-medium">{memorialName}</span>.
         </p>
       </div>
+
+      <PrivacyAccessCard siteId={site.id} initial={privacySettings} />
 
       <PaletteEditor siteId={site.id} siteSlug={site.slug} initialTheme={currentTheme} />
 
