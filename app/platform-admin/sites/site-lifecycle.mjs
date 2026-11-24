@@ -17,7 +17,7 @@
 // Activity log actions emitted: site_suspended, site_reinstated,
 // site_soft_deleted, site_reinstated_from_delete, site_hard_purged.
 
-import { SITE_DELETION_GRACE_MS } from "../../../lib/site-lifecycle/cascade.mjs"
+import { SITE_DELETION_GRACE_MS, SITE_STORAGE_BUCKETS } from "../../../lib/site-lifecycle/cascade.mjs"
 
 const ERROR_MESSAGES = {
   not_authenticated: "You must be signed in.",
@@ -366,9 +366,9 @@ export async function hardPurgeSiteWithDeps(deps, input) {
     return { ok: false, error: lifecycleErrorMessage("invalid_slug_confirm") }
   }
 
-  // 1. Collect storage paths from media rows.
-  const bucket = "memorial-media"
-  const storagePaths = []
+  // 1. Collect storage paths from media rows grouped by bucket.
+  const pathsByBucket = new Map(SITE_STORAGE_BUCKETS.map((b) => [b, []]))
+  let totalStorageObjects = 0
   try {
     const { data: mediaRows, error: mediaErr } = await admin
       .from("media")
@@ -376,10 +376,16 @@ export async function hardPurgeSiteWithDeps(deps, input) {
       .eq("site_id", siteId)
     if (mediaErr) throw mediaErr
     for (const row of mediaRows ?? []) {
-      const file = parseStorageObjectPath(row.file_url, bucket)
-      const thumb = parseStorageObjectPath(row.thumbnail_url, bucket)
-      if (file) storagePaths.push(file)
-      if (thumb) storagePaths.push(thumb)
+      for (const candidateUrl of [row.file_url, row.thumbnail_url]) {
+        for (const bucketName of SITE_STORAGE_BUCKETS) {
+          const parsed = parseStorageObjectPath(candidateUrl, bucketName)
+          if (parsed) {
+            pathsByBucket.get(bucketName).push(parsed)
+            totalStorageObjects += 1
+            break
+          }
+        }
+      }
     }
   } catch (err) {
     if (!relationMissing(err, "media")) {
@@ -399,26 +405,28 @@ export async function hardPurgeSiteWithDeps(deps, input) {
       actorUserId: auth.callerId,
       slug: site.slug,
       name: site.name,
-      storageObjectsRemoved: storagePaths.length,
+      storageObjectsRemoved: totalStorageObjects,
       tablesPurged: "cascade",
     },
   })
 
-  // 3. Remove storage objects in batches.
+  // 3. Remove storage objects in batches per bucket.
   let removedStorageCount = 0
-  if (storagePaths.length > 0 && admin.storage?.from) {
+  if (totalStorageObjects > 0 && admin.storage?.from) {
     const batchSize = 100
-    for (let i = 0; i < storagePaths.length; i += batchSize) {
-      const batch = storagePaths.slice(i, i + batchSize)
-      try {
-        const { data, error } = await admin.storage.from(bucket).remove(batch)
-        if (error) {
-          console.error("[site-lifecycle] storage remove error:", error)
-        } else {
-          removedStorageCount += (data ?? []).length
+    for (const [bucketName, storagePaths] of pathsByBucket.entries()) {
+      for (let i = 0; i < storagePaths.length; i += batchSize) {
+        const batch = storagePaths.slice(i, i + batchSize)
+        try {
+          const { data, error } = await admin.storage.from(bucketName).remove(batch)
+          if (error) {
+            console.error("[site-lifecycle] storage remove error:", error)
+          } else {
+            removedStorageCount += (data ?? []).length
+          }
+        } catch (err) {
+          console.error("[site-lifecycle] storage remove threw:", err)
         }
-      } catch (err) {
-        console.error("[site-lifecycle] storage remove threw:", err)
       }
     }
   }

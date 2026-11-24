@@ -461,4 +461,50 @@ $$;
 REVOKE ALL ON FUNCTION public.get_own_profile_email() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_own_profile_email() TO authenticated, service_role;
 
+-- Private storage bucket for `visibility = 'family_only'` uploads.
+-- Only the uploader can SELECT directly via storage RLS; authorized family members
+-- and site/platform admins receive short-lived server-signed URLs.
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'memorial-family-media',
+  'memorial-family-media',
+  false,
+  52428800,
+  ARRAY['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'video/mp4', 'video/webm', 'video/quicktime']
+)
+ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS "Authenticated users can upload family media" ON storage.objects;
+CREATE POLICY "Authenticated users can upload family media"
+ON storage.objects FOR INSERT
+WITH CHECK (
+  bucket_id = 'memorial-family-media'
+  AND auth.role() = 'authenticated'
+  AND auth.uid()::text = (storage.foldername(name))[1]
+);
+
+DROP POLICY IF EXISTS "Authors can read their own family media" ON storage.objects;
+CREATE POLICY "Authors can read their own family media"
+ON storage.objects FOR SELECT
+USING (
+  bucket_id = 'memorial-family-media'
+  AND auth.uid()::text = (storage.foldername(name))[1]
+);
+
+DROP POLICY IF EXISTS "Users can update their own family media" ON storage.objects;
+CREATE POLICY "Users can update their own family media"
+ON storage.objects FOR UPDATE
+USING (
+  bucket_id = 'memorial-family-media'
+  AND auth.uid()::text = (storage.foldername(name))[1]
+);
+
+DROP POLICY IF EXISTS "Users can delete their own family media" ON storage.objects;
+CREATE POLICY "Users can delete their own family media"
+ON storage.objects FOR DELETE
+USING (
+  bucket_id = 'memorial-family-media'
+  AND auth.uid()::text = (storage.foldername(name))[1]
+);
+
 COMMIT;

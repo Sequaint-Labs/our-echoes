@@ -96,8 +96,14 @@ Related decision: [ADR-0002](../adr/0002-canonical-host-routing-foundation.md)
 - Authorization checks do not depend on mutable `user_metadata`; role checks flow through membership tables and controlled helper functions.
 - App-side authorization utilities now provide canonical role mapping and scope-aware checks to support later phases.
 - Narrow `SECURITY DEFINER` helpers are used only for policy role predicates; if public-facing views are added later they should prefer `security_invoker`.
+- **P0 RLS, privacy, and auth hardening ([ADR-0025](../adr/0025-p0-rls-family-privacy-and-auth-hardening.md))**:
+  - Migration `20261124193000_echo39_p0_security_and_rls_fixes.sql` restricts `visibility = 'family_only'` reads to authors, active `Platform Owner`/`Platform Admin`, active `Memorial Admin`, or active `is_family = true` members (`can_view_family_content`), lets non-suspended authenticated visitors insert on available sites before `ensureContributorMembership` completes while preventing browser spoofing of `status = 'approved'` (`can_auto_approve_content`), revokes `SELECT (email)` on `public.profiles` from `anon`/`authenticated`, and creates the private `memorial-family-media` storage bucket (`public = false`).
+  - `family_only` uploads target `memorial-family-media` and are served via short-lived server-signed URLs (`lib/authz/family-media-urls.*`); failed DB inserts remove newly uploaded storage objects.
+  - `Memorial Admin` password resets and cross-site member renames are blocked; member email lookups paginate via `lib/users/find-user-by-email.mjs`.
+  - `/api/notifications/send` requires an authenticated, authorized caller, escapes HTML in `lib/email-templates.mjs`, and builds links via `lib/notifications/tenant-view-url.mjs` (preferring primary custom domain, then `<slug>.ourechoes.org`).
+  - Instant signup and `/create` apply sliding-window rate limits (`lib/security/rate-limit.mjs`) and Cloudflare Turnstile (`lib/security/turnstile.*`); instant-signup accounts must verify via email link before publishing a memorial (`setPublishStateWithDeps`).
 
-Related decision: [ADR-0003](../adr/0003-tenant-role-model-and-rls-foundation.md)
+Related decisions: [ADR-0003](../adr/0003-tenant-role-model-and-rls-foundation.md), [ADR-0025](../adr/0025-p0-rls-family-privacy-and-auth-hardening.md)
 
 ### Template-On-Create and Site-Scoped Admin Starter (Phase 4)
 

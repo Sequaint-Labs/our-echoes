@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { PronounsField } from "@/components/forms/pronouns-field"
+import { TurnstileWidget } from "@/components/security/turnstile-widget"
 import type { CreateMemorialIntakeDraft } from "@/lib/create-flow/intake-draft"
 import {
   checkSlugAvailability,
@@ -71,6 +72,7 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
 
   const [slug, setSlug] = useState("")
   const [slugCheck, setSlugCheck] = useState<SlugCheckState>({ kind: "idle" })
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const requestIdRef = useRef(0)
 
@@ -298,6 +300,12 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
               className="min-h-[120px]"
             />
           </div>
+
+          <input type="hidden" name="turnstileToken" value={turnstileToken ?? ""} />
+          <TurnstileWidget
+            onTokenChange={setTurnstileToken}
+            className="flex justify-center"
+          />
 
           {state.status === "error" && state.message ? (
             <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">

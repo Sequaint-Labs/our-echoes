@@ -13,6 +13,7 @@ import { Check, X, Eye, Clock, EyeOff, Trash2, AlertTriangle } from "lucide-reac
 import { format } from "date-fns"
 import { toast } from "sonner"
 import { getAuthorDisplayName, isDeletedAuthor } from "@/lib/users/display-name"
+import { signAdminFamilyMediaItems } from "@/app/admin/media/actions"
 
 export type ModerationDefaultTab = "media" | "messages" | "comments"
 
@@ -178,13 +179,28 @@ export function ModerationQueue({
       scopedFromComments("rejected"),
     ])
 
-    if (mediaPendingRes.data) setPendingMedia(mediaPendingRes.data as MediaItem[])
-    if (mediaApprovedRes.data) setApprovedMedia(mediaApprovedRes.data as MediaItem[])
+    const signIfNeeded = async (rows: MediaItem[]) => {
+      if (!rows.some((r) => r.visibility === "family_only")) return rows
+      try {
+        return await signAdminFamilyMediaItems(activeSiteId, rows)
+      } catch {
+        return rows
+      }
+    }
+
+    const [signedPendingMedia, signedApprovedMedia, signedRejectedMedia] = await Promise.all([
+      mediaPendingRes.data ? signIfNeeded(mediaPendingRes.data as MediaItem[]) : Promise.resolve(null),
+      mediaApprovedRes.data ? signIfNeeded(mediaApprovedRes.data as MediaItem[]) : Promise.resolve(null),
+      mediaRejectedRes.data ? signIfNeeded(mediaRejectedRes.data as MediaItem[]) : Promise.resolve(null),
+    ])
+
+    if (signedPendingMedia) setPendingMedia(signedPendingMedia)
+    if (signedApprovedMedia) setApprovedMedia(signedApprovedMedia)
     if (messagesPendingRes.data) setPendingMessages(messagesPendingRes.data)
     if (messagesApprovedRes.data) setApprovedMessages(messagesApprovedRes.data)
     if (commentsPendingRes.data) setPendingComments(commentsPendingRes.data as CommentItem[])
     if (commentsApprovedRes.data) setApprovedComments(commentsApprovedRes.data as CommentItem[])
-    if (mediaRejectedRes.data) setRejectedMedia(mediaRejectedRes.data as MediaItem[])
+    if (signedRejectedMedia) setRejectedMedia(signedRejectedMedia)
     if (messagesRejectedRes.data) setRejectedMessages(messagesRejectedRes.data as MessageItem[])
     if (commentsRejectedRes.data) setRejectedComments(commentsRejectedRes.data as CommentItem[])
 

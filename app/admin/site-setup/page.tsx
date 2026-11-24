@@ -73,6 +73,7 @@ export default async function SiteSetupPage(props: PageProps<"/admin/site-setup"
         siteId={siteContext.site.id}
         siteSlug={siteContext.site.slug}
         initialPublished={Boolean(siteContext.site.published_at)}
+        userEmail={user.email ?? null}
       />
 
       <MemorialBasicsEditor

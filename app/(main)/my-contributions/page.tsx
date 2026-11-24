@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { Plus } from "lucide-react"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
+import { signFamilyOnlyMediaItems } from "@/lib/authz/family-media-urls"
 
 export const metadata = {
   title: "My Contributions",
@@ -36,8 +37,10 @@ async function getUserContributions(userId: string, siteId: string | null) {
     messageQuery,
   ])
 
+  const signedMedia = await signFamilyOnlyMediaItems(mediaResult.data || [], true)
+
   return {
-    media: mediaResult.data || [],
+    media: signedMedia,
     messages: messagesResult.data || [],
   }
 }

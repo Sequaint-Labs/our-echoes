@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server"
 import { toCanonicalRoleLabel, type MemorialRole, type PlatformRole } from "@/lib/authz/roles"
 import { getMemorialBasics } from "@/lib/site-settings/memorial-basics"
 import { memorialDisplayName } from "@/lib/site-display/memorial-display-name"
+import { listAllAuthUsers } from "@/lib/users/find-user-by-email.mjs"
 import {
   AdminsManagementClient,
   type AdminUserRow,
@@ -86,14 +87,11 @@ async function loadUsers(
 ): Promise<AdminUserRow[]> {
   const admin = createAdminClient()
 
-  const { data: authPage, error: authError } = await admin.auth.admin.listUsers({
-    page: 1,
-    perPage: PAGE_SIZE,
-  })
-  if (authError) {
-    throw new Error(`Failed to list auth users: ${authError.message}`)
+  const authListResult = await listAllAuthUsers(admin, { perPage: PAGE_SIZE })
+  if (!authListResult.ok) {
+    throw new Error(`Failed to list auth users: ${authListResult.error}`)
   }
-  const authUsers = authPage?.users ?? []
+  const authUsers = authListResult.users
   const userIds = authUsers.map((u) => u.id)
 
   if (userIds.length === 0) return []

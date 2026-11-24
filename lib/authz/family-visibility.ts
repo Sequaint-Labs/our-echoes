@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server"
 import {
   canUserViewFamilyContentWithDeps,
   evaluateFamilyContentVisibility as evaluateFamilyContentVisibilityRaw,
-} from "./family-visibility.mjs"
+} from "./family-visibility-core.mjs"
 
 type AnySupabaseClient = SupabaseClient<any, "public", any>
 

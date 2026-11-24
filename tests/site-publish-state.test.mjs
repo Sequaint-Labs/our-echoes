@@ -60,6 +60,15 @@ function makeAdminClient({ site } = {}) {
     __log: log,
     __getSite: () => (current ? { ...current } : null),
     from(table) {
+      if (table === "site_activity_log") {
+        return {
+          insert(row) {
+            log.activityInserts = log.activityInserts ?? []
+            log.activityInserts.push(row)
+            return Promise.resolve({ error: null })
+          },
+        }
+      }
       if (table !== "sites") {
         throw new Error(`admin client: unexpected table ${table}`)
       }
@@ -257,4 +266,79 @@ test("setPublishState: legacy memorial_owner role normalizes to memorial_admin",
   )
   assert.equal(r.ok, true)
   assert.equal(admin.__getSite().published_at, null)
+})
+
+function makeAuthClientWithUser({ user, platformRoles = [], siteRolesBySite = {} }) {
+  const base = makeAuthClient({
+    userId: user?.id ?? null,
+    platformRoles,
+    siteRolesBySite,
+  })
+  return {
+    ...base,
+    auth: {
+      async getUser() {
+        return { data: { user } }
+      },
+    },
+  }
+}
+
+test("setPublishState: unverified instant-signup memorial_admin is blocked from publishing", async () => {
+  const admin = makeAdminClient({ site: draftSite })
+  const r = await setPublishStateWithDeps(
+    {
+      authClient: makeAuthClientWithUser({
+        user: {
+          id: "u-inst",
+          app_metadata: { signup_method: "instant", email_verified_by_link: false },
+        },
+        siteRolesBySite: { "site-2": ["memorial_admin"] },
+      }),
+      adminClientFactory: () => admin,
+    },
+    { siteId: "site-2", desiredState: "published" },
+  )
+  assert.equal(r.ok, false)
+  assert.equal(r.code, "email_unverified")
+  assert.match(r.error, /verify your email/i)
+  assert.equal(admin.__getSite().published_at, null)
+})
+
+test("setPublishState: verified instant-signup memorial_admin can publish", async () => {
+  const admin = makeAdminClient({ site: draftSite })
+  const r = await setPublishStateWithDeps(
+    {
+      authClient: makeAuthClientWithUser({
+        user: {
+          id: "u-inst",
+          app_metadata: { signup_method: "instant", email_verified_by_link: true },
+        },
+        siteRolesBySite: { "site-2": ["memorial_admin"] },
+      }),
+      adminClientFactory: () => admin,
+    },
+    { siteId: "site-2", desiredState: "published" },
+  )
+  assert.equal(r.ok, true)
+  assert.ok(admin.__getSite().published_at)
+})
+
+test("setPublishState: platform_admin bypasses instant email verification gate", async () => {
+  const admin = makeAdminClient({ site: draftSite })
+  const r = await setPublishStateWithDeps(
+    {
+      authClient: makeAuthClientWithUser({
+        user: {
+          id: "p1",
+          app_metadata: { signup_method: "instant", email_verified_by_link: false },
+        },
+        platformRoles: ["platform_admin"],
+      }),
+      adminClientFactory: () => admin,
+    },
+    { siteId: "site-2", desiredState: "published" },
+  )
+  assert.equal(r.ok, true)
+  assert.ok(admin.__getSite().published_at)
 })

@@ -31,17 +31,41 @@ export const getNotificationServiceClient = (): SupabaseClient | null => {
   })
 }
 
-async function lookupSiteSlug(
+async function lookupSiteNotificationHost(
   serviceClient: SupabaseClient,
   siteId: string | null | undefined,
-): Promise<string | null> {
-  if (!siteId) return null
-  const { data } = await serviceClient
+): Promise<{ siteSlug: string | null; primaryCustomDomain: string | null }> {
+  if (!siteId) return { siteSlug: null, primaryCustomDomain: null }
+
+  const { data: siteData } = await serviceClient
     .from("sites")
     .select("slug")
     .eq("id", siteId)
     .maybeSingle()
-  return typeof data?.slug === "string" && data.slug.trim() ? data.slug.trim() : null
+
+  const siteSlug =
+    typeof siteData?.slug === "string" && siteData.slug.trim() ? siteData.slug.trim() : null
+
+  // Opportunistically prefer a verified primary custom domain (ECHO-20);
+  // silently ignore if `site_domains` is not yet migrated.
+  let primaryCustomDomain: string | null = null
+  try {
+    const { data: domainData, error: domainError } = await serviceClient
+      .from("site_domains")
+      .select("hostname")
+      .eq("site_id", siteId)
+      .eq("is_primary", true)
+      .eq("status", "live")
+      .maybeSingle()
+
+    if (!domainError && typeof domainData?.hostname === "string" && domainData.hostname.trim()) {
+      primaryCustomDomain = domainData.hostname.trim()
+    }
+  } catch {
+    // Ignore when site_domains table is absent.
+  }
+
+  return { siteSlug, primaryCustomDomain }
 }
 
 export type NotificationDispatchResult =
@@ -102,13 +126,17 @@ export async function dispatchStatusChangeNotification(params: {
       ? `${String(content.comment_text ?? "").substring(0, 50)}...`
       : String(content.title || "Untitled")
 
-  const siteSlug = await lookupSiteSlug(serviceClient, contentSiteId)
+  const { siteSlug, primaryCustomDomain } = await lookupSiteNotificationHost(
+    serviceClient,
+    contentSiteId,
+  )
   const fallbackSiteUrl = getSiteOrigin()
 
   let viewUrl: string | undefined
   if (newStatus === "approved" && (contentType === "media" || contentType === "message")) {
     viewUrl = buildNotificationViewUrl({
       siteSlug,
+      primaryCustomDomain,
       fallbackSiteUrl,
       contentType,
       contentId,
@@ -193,11 +221,15 @@ export async function dispatchNewCommentNotification(params: {
     .single()
 
   const contentSiteId = (content as { site_id?: string | null }).site_id ?? null
-  const siteSlug = await lookupSiteSlug(serviceClient, contentSiteId)
+  const { siteSlug, primaryCustomDomain } = await lookupSiteNotificationHost(
+    serviceClient,
+    contentSiteId,
+  )
   const fallbackSiteUrl = getSiteOrigin()
 
   const viewUrl = buildNotificationViewUrl({
     siteSlug,
+    primaryCustomDomain,
     fallbackSiteUrl,
     contentType,
     contentId,
@@ -287,11 +319,15 @@ export async function dispatchNewHeartNotification(params: {
     .single()
 
   const contentSiteId = (content as { site_id?: string | null }).site_id ?? null
-  const siteSlug = await lookupSiteSlug(serviceClient, contentSiteId)
+  const { siteSlug, primaryCustomDomain } = await lookupSiteNotificationHost(
+    serviceClient,
+    contentSiteId,
+  )
   const fallbackSiteUrl = getSiteOrigin()
 
   const viewUrl = buildNotificationViewUrl({
     siteSlug,
+    primaryCustomDomain,
     fallbackSiteUrl,
     contentType,
     contentId,

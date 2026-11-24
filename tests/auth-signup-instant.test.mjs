@@ -79,7 +79,15 @@ test("happy path: creates user with email_confirm + metadata, returns base64url 
   assert.equal(attrs.email, "new.user@example.com")
   assert.equal(attrs.email_confirm, true)
   assert.equal(attrs.password, result.password)
-  assert.deepEqual(attrs.user_metadata, { full_name: "Jane Doe" })
+  assert.deepEqual(attrs.user_metadata, {
+    full_name: "Jane Doe",
+    first_name: null,
+    last_name: null,
+  })
+  assert.deepEqual(attrs.app_metadata, {
+    signup_method: "instant",
+    email_verified_by_link: false,
+  })
 
   assert.equal(logCalls.length, 1)
   assert.equal(logCalls[0].action, "user_signup")
@@ -191,4 +199,36 @@ test("default password generator yields base64url string >= 32 chars", () => {
   assert.ok(b.length >= 32)
   assert.match(a, BASE64URL_RE)
   assert.notEqual(a, b, "generator should return distinct values")
+})
+
+test("rejects instant signup when Turnstile verification fails", async () => {
+  const { client: authClient } = makeAuthClient({ existingProfile: null })
+  const admin = makeAdminClient()
+  const result = await signUpNewVisitorInstantWithDeps(
+    {
+      authClient,
+      adminClientFactory: () => admin.client,
+      verifyTurnstile: async () => ({ ok: false, error: "Please complete the human verification check." }),
+    },
+    { email: "bot@example.com", fullName: "Bot User", turnstileToken: "" },
+  )
+  assert.equal(result.ok, false)
+  assert.match(result.error, /human verification/i)
+  assert.equal(admin.calls.length, 0)
+})
+
+test("rejects instant signup when rate limit is exceeded", async () => {
+  const { client: authClient } = makeAuthClient({ existingProfile: null })
+  const admin = makeAdminClient()
+  const result = await signUpNewVisitorInstantWithDeps(
+    {
+      authClient,
+      adminClientFactory: () => admin.client,
+      checkRateLimit: () => ({ ok: false, remaining: 0, retryAfterSeconds: 60 }),
+    },
+    { email: "flood@example.com", fullName: "Flood User", clientIp: "203.0.113.10" },
+  )
+  assert.equal(result.ok, false)
+  assert.match(result.error, /Too many sign-up attempts/i)
+  assert.equal(admin.calls.length, 0)
 })

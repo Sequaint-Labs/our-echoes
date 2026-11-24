@@ -2,13 +2,26 @@ import "server-only"
 
 import { createAdminClient } from "@/lib/supabase/admin"
 import {
+  FAMILY_MEDIA_BUCKET,
   FAMILY_MEDIA_SIGNED_URL_TTL_SECONDS,
   MEMORIAL_MEDIA_BUCKET,
   extractMemorialMediaObjectPath as extractMemorialMediaObjectPathRaw,
+  extractStorageBucketAndPath as extractStorageBucketAndPathRaw,
   signFamilyOnlyMediaItemsWithDeps,
-} from "./family-media-urls.mjs"
+} from "./family-media-urls-core.mjs"
 
-export { FAMILY_MEDIA_SIGNED_URL_TTL_SECONDS }
+export {
+  FAMILY_MEDIA_BUCKET,
+  FAMILY_MEDIA_SIGNED_URL_TTL_SECONDS,
+  MEMORIAL_MEDIA_BUCKET,
+}
+
+export function extractStorageBucketAndPath(
+  rawUrl: string | null | undefined,
+  defaultBucket: string = MEMORIAL_MEDIA_BUCKET,
+): { bucket: string; path: string } | null {
+  return extractStorageBucketAndPathRaw(rawUrl, defaultBucket)
+}
 
 export function extractMemorialMediaObjectPath(
   rawUrl: string | null | undefined,

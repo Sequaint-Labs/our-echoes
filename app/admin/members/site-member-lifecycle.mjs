@@ -17,6 +17,7 @@
 // role per site; we update in place rather than insert duplicates.
 
 import { randomBytes } from "node:crypto"
+import { findExistingUserIdByEmail as findUserByEmailShared } from "../../../lib/users/find-user-by-email.mjs"
 
 const VALID_ROLES = new Set(["memorial_admin", "contributor"])
 
@@ -182,51 +183,14 @@ function tryLog(deps, params) {
 }
 
 async function findExistingUserIdByEmail(adminClient, email) {
-  const profileRes = await adminClient
-    .from("profiles")
-    .select("id, email")
-    .eq("email", email)
-    .maybeSingle()
-
-  if (profileRes.error && !relationMissing(profileRes.error, "profiles")) {
+  const result = await findUserByEmailShared(adminClient, email)
+  if (!result.ok) {
     return {
       ok: false,
-      error: memberLifecycleErrorMessage("supabase_error", profileRes.error.message),
+      error: memberLifecycleErrorMessage("supabase_error", result.error),
     }
   }
-  if (profileRes.data?.id) {
-    return { ok: true, userId: String(profileRes.data.id) }
-  }
-
-  const perPage = 200
-  const maxPages = 50
-  let firstPageLeadId = null
-
-  for (let page = 1; page <= maxPages; page += 1) {
-    const existing = await adminClient.auth.admin.listUsers({ page, perPage })
-    if (existing.error) {
-      return {
-        ok: false,
-        error: memberLifecycleErrorMessage("supabase_error", existing.error.message),
-      }
-    }
-    const users = existing.data?.users ?? []
-    if (page === 1) {
-      firstPageLeadId = users[0]?.id ?? null
-    } else if (!existing.data?.nextPage && firstPageLeadId && users[0]?.id === firstPageLeadId) {
-      break
-    }
-
-    const match = users.find((u) => (u.email ?? "").toLowerCase() === email)
-    if (match) {
-      return { ok: true, userId: match.id }
-    }
-
-    if (users.length === 0) break
-    if (!existing.data?.nextPage && users.length < perPage) break
-  }
-
-  return { ok: true, userId: null }
+  return result
 }
 
 export async function addOrUpdateSiteMemberWithDeps(deps, input) {

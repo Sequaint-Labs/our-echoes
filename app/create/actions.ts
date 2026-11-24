@@ -3,6 +3,9 @@
 import { revalidatePath } from "next/cache"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
+import { getClientIpFromHeaders } from "@/lib/security/client-ip"
+import { checkRateLimit } from "@/lib/security/rate-limit.mjs"
+import { verifyTurnstileToken } from "@/lib/security/turnstile"
 import { DEFAULT_TIMELINE_TYPES } from "@/lib/timeline-event-types/site-scoped-fetch.mjs"
 import type { CreateSiteState } from "./create-site-state"
 
@@ -78,6 +81,42 @@ export async function createMemorialSiteAction(
     return {
       status: "error",
       message: "Please sign in to create a memorial site.",
+      siteSlug: null,
+      adminPath: null,
+    }
+  }
+
+  const clientIp = await getClientIpFromHeaders()
+  const CREATE_WINDOW_MS = 60 * 60 * 1000
+  const userRate = checkRateLimit(`create_site:user:${user.id}`, {
+    limit: 5,
+    windowMs: CREATE_WINDOW_MS,
+  })
+  const ipRate = clientIp
+    ? checkRateLimit(`create_site:ip:${clientIp}`, {
+        limit: 10,
+        windowMs: CREATE_WINDOW_MS,
+      })
+    : { ok: true }
+
+  if (!userRate.ok || !ipRate.ok) {
+    return {
+      status: "error",
+      message: "Too many memorial creation requests. Please wait a little while before trying again.",
+      siteSlug: null,
+      adminPath: null,
+    }
+  }
+
+  const turnstileToken = cleanText(formData.get("turnstileToken")) || null
+  const turnstileRes = await verifyTurnstileToken({
+    token: turnstileToken,
+    remoteIp: clientIp,
+  })
+  if (!turnstileRes.ok) {
+    return {
+      status: "error",
+      message: turnstileRes.error,
       siteSlug: null,
       adminPath: null,
     }
