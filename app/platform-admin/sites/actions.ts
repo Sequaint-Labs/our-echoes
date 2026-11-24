@@ -180,6 +180,7 @@ type ReminderContext =
       site: { id: string; slug: string }
       personName: string
       recipientEmail: string
+      recipientName: string | null
       adminUrl: string
     }
 

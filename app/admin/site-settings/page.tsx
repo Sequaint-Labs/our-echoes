@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation"
+import { CustomDomainsEditor } from "@/components/admin/custom-domains-editor"
 import { SiteSettingsEditor } from "@/components/admin/site-settings-editor"
 import { PaletteEditor } from "@/components/admin/palette-editor"
 import { Card, CardContent } from "@/components/ui/card"
 import { hasMemorialManagementRole, hasPlatformManagementRole } from "@/lib/authz/memberships"
+import { listSiteDomains } from "@/lib/domains/resolve-custom-domain"
 import { createClient } from "@/lib/supabase/server"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
 import { getMemorialBasics } from "@/lib/site-settings/memorial-basics"
@@ -48,9 +50,10 @@ export default async function SiteSettingsPage() {
     redirect("/admin")
   }
 
-  const [basics, currentTheme] = await Promise.all([
+  const [basics, currentTheme, initialDomains] = await Promise.all([
     getMemorialBasics(site.id),
     getSiteTheme(site.id),
+    listSiteDomains(site.id),
   ])
   const memorialName = memorialDisplayName({
     memorialName: basics.memorialName,
@@ -63,10 +66,16 @@ export default async function SiteSettingsPage() {
       <div className="pl-12 md:pl-0">
         <h1 className="text-2xl font-semibold text-primary md:text-3xl">Site Settings</h1>
         <p className="text-muted-foreground">
-          Configure presentation and palette for{" "}
+          Configure presentation, custom domains, and palette for{" "}
           <span className="font-medium">{memorialName}</span>.
         </p>
       </div>
+
+      <CustomDomainsEditor
+        siteId={site.id}
+        siteSlug={site.slug}
+        initialDomains={initialDomains}
+      />
 
       <PaletteEditor siteId={site.id} siteSlug={site.slug} initialTheme={currentTheme} />
 

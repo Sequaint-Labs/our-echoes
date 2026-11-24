@@ -9,11 +9,17 @@ export const MEMORIAL_BASICS_KEYS = [
   "memorial_birth_date",
   "memorial_death_date",
   "hero_image_url",
+  "about_image_url",
   "about_summary",
   "hero_quote",
   "about_intro",
   "about_body",
+  "about_poem_title",
+  "about_poem_body",
+  "about_poem_attribution",
+  "about_family_note",
   "about_service_details",
+  "footer_tribute_line",
 ] as const
 
 export type MemorialBasicsKey = (typeof MEMORIAL_BASICS_KEYS)[number]
@@ -25,11 +31,17 @@ export type MemorialBasics = {
   memorialBirthDate: string | null
   memorialDeathDate: string | null
   heroImageUrl: string | null
+  aboutImageUrl: string | null
   aboutSummary: string | null
   heroQuote: string | null
   aboutIntro: string | null
   aboutBody: string | null
+  aboutPoemTitle: string | null
+  aboutPoemBody: string | null
+  aboutPoemAttribution: string | null
+  aboutFamilyNote: string | null
   aboutServiceDetails: string | null
+  footerTributeLine: string | null
 }
 
 const DEFAULT_BASICS: MemorialBasics = {
@@ -39,11 +51,17 @@ const DEFAULT_BASICS: MemorialBasics = {
   memorialBirthDate: null,
   memorialDeathDate: null,
   heroImageUrl: null,
+  aboutImageUrl: null,
   aboutSummary: null,
   heroQuote: null,
   aboutIntro: null,
   aboutBody: null,
+  aboutPoemTitle: null,
+  aboutPoemBody: null,
+  aboutPoemAttribution: null,
+  aboutFamilyNote: null,
   aboutServiceDetails: null,
+  footerTributeLine: null,
 }
 
 /**
@@ -54,7 +72,13 @@ const DEFAULT_BASICS: MemorialBasics = {
 export async function getMemorialBasics(siteId: string | null): Promise<MemorialBasics> {
   if (!siteId) return { ...DEFAULT_BASICS }
 
-  const admin = createAdminClient()
+  let admin: ReturnType<typeof createAdminClient>
+  try {
+    admin = createAdminClient()
+  } catch {
+    return { ...DEFAULT_BASICS }
+  }
+
   const { data, error } = await admin
     .from("site_settings")
     .select("key, value")
@@ -84,11 +108,17 @@ export async function getMemorialBasics(siteId: string | null): Promise<Memorial
     memorialBirthDate: pick("memorial_birth_date"),
     memorialDeathDate: pick("memorial_death_date"),
     heroImageUrl: pick("hero_image_url"),
+    aboutImageUrl: pick("about_image_url"),
     aboutSummary: pick("about_summary"),
     heroQuote: pick("hero_quote"),
     aboutIntro: pick("about_intro"),
     aboutBody: pick("about_body"),
+    aboutPoemTitle: pick("about_poem_title"),
+    aboutPoemBody: pick("about_poem_body"),
+    aboutPoemAttribution: pick("about_poem_attribution"),
+    aboutFamilyNote: pick("about_family_note"),
     aboutServiceDetails: pick("about_service_details"),
+    footerTributeLine: pick("footer_tribute_line"),
   }
 }
 

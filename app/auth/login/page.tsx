@@ -13,7 +13,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Mail, CheckCircle, ArrowLeft, KeyRound, Eye, EyeOff } from "lucide-react"
 import { checkEmailRegistered, signUpNewVisitorInstant } from "@/app/auth/actions"
 import { createClient } from "@/lib/supabase/client"
-import { getAuthSiteOrigin, getEmailAuthCallbackUrl, normalizePostAuthPath } from "@/lib/site-url"
+import { getAuthSiteOrigin, getEmailAuthCallbackUrl, isCustomDomainAuthOrigin, normalizePostAuthPath } from "@/lib/site-url"
 
 type Step = "email" | "name" | "sent" | "password" | "signup_fallback"
 const POST_AUTH_REDIRECT_COOKIE = "ourechoes_post_auth_next"
@@ -110,7 +110,11 @@ function LoginForm() {
       // (Server Action + server Supabase client breaks exchangeCodeForSession).
       const supabase = createClient()
       setPostAuthRedirectCookie(redirectTo)
-      const emailRedirectTo = getEmailAuthCallbackUrl(getAuthSiteOrigin(), "/")
+      const origin = getAuthSiteOrigin()
+      const emailRedirectTo = getEmailAuthCallbackUrl(
+        origin,
+        isCustomDomainAuthOrigin(origin) ? redirectTo : "/",
+      )
       const { error } = await supabase.auth.signInWithOtp({
         email: trimmedEmail,
         options: {
@@ -232,7 +236,11 @@ function LoginForm() {
       const trimmedEmail = email.trim().toLowerCase()
       const supabase = createClient()
       setPostAuthRedirectCookie(redirectTo)
-      const emailRedirectTo = getEmailAuthCallbackUrl(getAuthSiteOrigin(), "/")
+      const origin = getAuthSiteOrigin()
+      const emailRedirectTo = getEmailAuthCallbackUrl(
+        origin,
+        isCustomDomainAuthOrigin(origin) ? redirectTo : "/",
+      )
       const { error } = await supabase.auth.signInWithOtp({
         email: trimmedEmail,
         options: {
