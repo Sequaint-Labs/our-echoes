@@ -6,8 +6,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Button } from "@/components/ui/button"
 import { Plus, MessageSquare } from "lucide-react"
 import { getMultipleHeartData } from "@/app/actions/hearts"
-import { getPlatformRolesForUser, getSiteRolesForUser } from "@/lib/authz/memberships"
-import { canManagePlatform } from "@/lib/authz/roles"
+import { signFamilyOnlyMediaItems } from "@/lib/authz/family-media-urls"
+import { canCurrentUserViewFamilyContent } from "@/lib/authz/family-visibility"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
 
 export const metadata = {
@@ -62,7 +62,7 @@ async function getMedia(siteId: string | null, canViewFamily: boolean = false) {
 
   const { data } = await query
 
-  return (data || []).map((item) => {
+  const normalized = (data || []).map((item) => {
     const rawProfile = item.profiles
     const profile = Array.isArray(rawProfile) ? rawProfile[0] || null : rawProfile
 
@@ -71,18 +71,8 @@ async function getMedia(siteId: string | null, canViewFamily: boolean = false) {
       profiles: profile ? { full_name: profile.full_name } : null,
     }
   }) as GalleryMediaItem[]
-}
 
-async function canViewFamilyContent(siteId: string | null) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  
-  if (!user) return false
-  const [platformRoles, siteRoles] = await Promise.all([
-    getPlatformRolesForUser(supabase, user.id),
-    siteId ? getSiteRolesForUser(supabase, user.id, siteId) : Promise.resolve([]),
-  ])
-  return canManagePlatform(platformRoles) || siteRoles.length > 0
+  return signFamilyOnlyMediaItems(normalized, canViewFamily)
 }
 
 async function getMediaCommentCounts(mediaIds: string[], siteId: string | null) {
@@ -123,7 +113,7 @@ export default async function GalleryPage({
   const siteId = siteContext.site?.id ?? null
   const siteQuery = siteContext.site ? `?site=${siteContext.site.slug}` : ""
 
-  const canViewFamily = await canViewFamilyContent(siteId)
+  const canViewFamily = await canCurrentUserViewFamilyContent(siteId)
 
   const media = await getMedia(siteId, canViewFamily)
   

@@ -22,23 +22,36 @@ export async function moderationStatusForUser(
   userId: string,
   siteId?: string | null,
 ): Promise<ContributionModerationStatus> {
+  const { data: platformMemberships } = await supabase
+    .from("platform_memberships")
+    .select("role, suspended_at")
+    .eq("user_id", userId)
+
+  const isPlatformManager = (platformMemberships ?? []).some(
+    (pm) =>
+      !pm.suspended_at &&
+      (pm.role === "platform_owner" || pm.role === "platform_admin"),
+  )
+  if (isPlatformManager) return "approved"
+
   if (siteId) {
     const { data: memberships, error } = await supabase
       .from("site_memberships")
-      .select("role, is_family, is_unmoderated")
+      .select("role, is_family, is_unmoderated, suspended_at")
       .eq("user_id", userId)
       .eq("site_id", siteId)
 
     if (!error && memberships) {
       const elevatedRoles: MemorialRole[] = ["memorial_admin"]
       const canBypass = memberships.some((m) => {
+        if (m.suspended_at) return false
         if (m.is_unmoderated === true) return true
         if (m.is_family === true) return true
         const normalizedRole =
           m.role === "memorial_owner" ? "memorial_admin" : (m.role as string)
         return elevatedRoles.includes(normalizedRole as MemorialRole)
       })
-      if (canBypass) return "approved"
+      return canBypass ? "approved" : "pending"
     }
   }
 

@@ -220,6 +220,11 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
     setLoading(true)
 
     try {
+      const membershipResult = await ensureContributorMembership(userId, siteId)
+      if (!membershipResult.ok) {
+        throw new Error(membershipResult.error)
+      }
+
       const status = await moderationStatusForUser(supabase, userId, siteId)
 
       for (let i = 0; i < files.length; i++) {
@@ -315,7 +320,6 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
           ? "Media uploaded and published."
           : "Media uploaded successfully! It will be visible after approval.",
       )
-      ensureContributorMembership(userId, siteId).catch(() => {})
       // Cleanup URLs before clearing
       fileUrls.forEach((url) => URL.revokeObjectURL(url))
       setFiles([])
@@ -361,6 +365,11 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
     setLoading(true)
 
     try {
+      const membershipResult = await ensureContributorMembership(userId, siteId)
+      if (!membershipResult.ok) {
+        throw new Error(membershipResult.error)
+      }
+
       const status = await moderationStatusForUser(supabase, userId, siteId)
 
       const { data: insertedMessage, error } = await supabase
@@ -396,7 +405,6 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
           ? "Message published."
           : "Message submitted successfully! It will be visible after approval.",
       )
-      ensureContributorMembership(userId, siteId).catch(() => {})
       setMessageTitle("")
       setMessageContent("")
       router.push(siteSlug ? `/my-contributions?site=${siteSlug}` : "/my-contributions")

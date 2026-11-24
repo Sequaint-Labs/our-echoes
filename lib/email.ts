@@ -2,6 +2,14 @@ import { Resend } from "resend"
 import { createClient } from "@supabase/supabase-js"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { buildEmailLogRow, truncateString as truncateForLog } from "./email-log.mjs"
+import {
+  escapeHtml as escapeHtmlRaw,
+  contentApprovedEmail as contentApprovedEmailRaw,
+  contentRejectedEmail as contentRejectedEmailRaw,
+  newCommentEmail as newCommentEmailRaw,
+  newHeartEmail as newHeartEmailRaw,
+  contentStatusChangedEmail as contentStatusChangedEmailRaw,
+} from "./email-templates.mjs"
 
 const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || "OurEchoes <admin@ourechoes.org>"
 const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || "OurEchoes"
@@ -9,6 +17,10 @@ const EMAIL_LOG_TIMEOUT_MS = 1500
 
 let cachedResendClient: Resend | null | undefined
 let cachedServiceClient: SupabaseClient | null | undefined
+
+export function escapeHtml(value: unknown): string {
+  return escapeHtmlRaw(value)
+}
 
 const getResendClient = () => {
   if (cachedResendClient !== undefined) return cachedResendClient
@@ -110,10 +122,10 @@ async function logEmail(params: {
   }
 }
 
-export async function sendEmail({ 
-  to, 
-  subject, 
-  html, 
+export async function sendEmail({
+  to,
+  subject,
+  html,
   emailType = "general",
   relatedContentType,
   relatedContentId,
@@ -130,7 +142,7 @@ export async function sendEmail({
       emailType,
       subject: truncateString(subject, 120),
     })
-    
+
     await logEmail({
       to,
       subject,
@@ -146,7 +158,7 @@ export async function sendEmail({
         ...metadata,
       },
     })
-    
+
     return { success: true, mock: true }
   }
 
@@ -166,7 +178,7 @@ export async function sendEmail({
         durationMs,
         providerError: error,
       })
-      
+
       await logEmail({
         to,
         subject,
@@ -183,7 +195,7 @@ export async function sendEmail({
           ...metadata,
         },
       })
-      
+
       return { success: false, error }
     }
 
@@ -213,7 +225,7 @@ export async function sendEmail({
       durationMs,
       error: err instanceof Error ? err.message : String(err),
     })
-    
+
     await logEmail({
       to,
       subject,
@@ -230,12 +242,10 @@ export async function sendEmail({
         ...metadata,
       },
     })
-    
+
     return { success: false, error: err }
   }
 }
-
-// Email templates
 
 export function contentApprovedEmail(params: {
   userName: string
@@ -243,47 +253,7 @@ export function contentApprovedEmail(params: {
   contentTitle: string
   viewUrl: string
 }) {
-  const { userName, contentType, contentTitle, viewUrl } = params
-  
-  return {
-    subject: `Your ${contentType} has been approved - ${SITE_NAME}`,
-    html: `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-</head>
-<body style="font-family: Georgia, serif; line-height: 1.6; color: #5D4E37; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #FAF6F1;">
-  <div style="background-color: #FFFFFF; border-radius: 8px; padding: 32px; border: 1px solid #E8E0D5;">
-    <h1 style="color: #5D4E37; font-size: 24px; margin-bottom: 24px; font-weight: normal;">
-      Good news, ${userName}!
-    </h1>
-    
-    <p style="margin-bottom: 16px;">
-      Your ${contentType} <strong>"${contentTitle}"</strong> has been approved and is now live on the ${SITE_NAME} website.
-    </p>
-    
-    <p style="margin-bottom: 24px;">
-      Thank you for sharing this memory. Your contribution helps keep their legacy alive.
-    </p>
-    
-    <div style="text-align: center; margin: 32px 0;">
-      <a href="${viewUrl}" style="display: inline-block; background-color: #8B7355; color: #FFFFFF; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 16px;">
-        View Your ${contentType.charAt(0).toUpperCase() + contentType.slice(1)}
-      </a>
-    </div>
-    
-    <hr style="border: none; border-top: 1px solid #E8E0D5; margin: 32px 0;">
-    
-    <p style="font-size: 14px; color: #8B7355; text-align: center;">
-      ${SITE_NAME}
-    </p>
-  </div>
-</body>
-</html>
-    `,
-  }
+  return contentApprovedEmailRaw(params, SITE_NAME)
 }
 
 export function contentRejectedEmail(params: {
@@ -292,53 +262,7 @@ export function contentRejectedEmail(params: {
   contentTitle: string
   reason?: string | null
 }) {
-  const { userName, contentType, contentTitle, reason } = params
-  
-  return {
-    subject: `Update on your ${contentType} submission - ${SITE_NAME}`,
-    html: `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-</head>
-<body style="font-family: Georgia, serif; line-height: 1.6; color: #5D4E37; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #FAF6F1;">
-  <div style="background-color: #FFFFFF; border-radius: 8px; padding: 32px; border: 1px solid #E8E0D5;">
-    <h1 style="color: #5D4E37; font-size: 24px; margin-bottom: 24px; font-weight: normal;">
-      Hello ${userName},
-    </h1>
-    
-    <p style="margin-bottom: 16px;">
-      We wanted to let you know that your ${contentType} <strong>"${contentTitle}"</strong> could not be published at this time.
-    </p>
-    
-    ${reason ? `
-    <div style="background-color: #FAF6F1; border-left: 4px solid #8B7355; padding: 16px; margin: 24px 0;">
-      <p style="margin: 0; font-style: italic;">
-        <strong>Reason:</strong> ${reason}
-      </p>
-    </div>
-    ` : ""}
-    
-    <p style="margin-bottom: 16px;">
-      If you have questions or believe this was in error, please reach out to the site administrators.
-    </p>
-    
-    <p style="margin-bottom: 24px;">
-      Thank you for your understanding.
-    </p>
-    
-    <hr style="border: none; border-top: 1px solid #E8E0D5; margin: 32px 0;">
-    
-    <p style="font-size: 14px; color: #8B7355; text-align: center;">
-      ${SITE_NAME}
-    </p>
-  </div>
-</body>
-</html>
-    `,
-  }
+  return contentRejectedEmailRaw(params, SITE_NAME)
 }
 
 export function newCommentEmail(params: {
@@ -349,49 +273,7 @@ export function newCommentEmail(params: {
   commentText: string
   viewUrl: string
 }) {
-  const { userName, contentType, contentTitle, commenterName, commentText, viewUrl } = params
-  
-  return {
-    subject: `New comment on your ${contentType} - ${SITE_NAME}`,
-    html: `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-</head>
-<body style="font-family: Georgia, serif; line-height: 1.6; color: #5D4E37; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #FAF6F1;">
-  <div style="background-color: #FFFFFF; border-radius: 8px; padding: 32px; border: 1px solid #E8E0D5;">
-    <h1 style="color: #5D4E37; font-size: 24px; margin-bottom: 24px; font-weight: normal;">
-      Hello ${userName},
-    </h1>
-    
-    <p style="margin-bottom: 16px;">
-      <strong>${commenterName}</strong> left a comment on your ${contentType} <strong>"${contentTitle}"</strong>.
-    </p>
-    
-    <div style="background-color: #FAF6F1; border-radius: 8px; padding: 16px; margin: 24px 0;">
-      <p style="margin: 0; font-style: italic;">
-        "${commentText}"
-      </p>
-    </div>
-    
-    <div style="text-align: center; margin: 32px 0;">
-      <a href="${viewUrl}" style="display: inline-block; background-color: #8B7355; color: #FFFFFF; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 16px;">
-        View Comment
-      </a>
-    </div>
-    
-    <hr style="border: none; border-top: 1px solid #E8E0D5; margin: 32px 0;">
-    
-    <p style="font-size: 14px; color: #8B7355; text-align: center;">
-      ${SITE_NAME}
-    </p>
-  </div>
-</body>
-</html>
-    `,
-  }
+  return newCommentEmailRaw(params, SITE_NAME)
 }
 
 export function newHeartEmail(params: {
@@ -401,51 +283,7 @@ export function newHeartEmail(params: {
   hearterName: string
   viewUrl: string
 }) {
-  const { userName, contentType, contentTitle, hearterName, viewUrl } = params
-  
-  return {
-    subject: `${hearterName} hearted your ${contentType} - ${SITE_NAME}`,
-    html: `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-</head>
-<body style="font-family: Georgia, serif; line-height: 1.6; color: #5D4E37; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #FAF6F1;">
-  <div style="background-color: #FFFFFF; border-radius: 8px; padding: 32px; border: 1px solid #E8E0D5;">
-    <div style="text-align: center; margin-bottom: 24px;">
-      <span style="display: inline-block; font-size: 48px;">❤️</span>
-    </div>
-    
-    <h1 style="color: #5D4E37; font-size: 24px; margin-bottom: 24px; font-weight: normal; text-align: center;">
-      Someone loved your ${contentType}!
-    </h1>
-    
-    <p style="margin-bottom: 16px;">
-      Hello ${userName},
-    </p>
-    
-    <p style="margin-bottom: 16px;">
-      <strong>${hearterName}</strong> hearted your ${contentType} <strong>"${contentTitle}"</strong>.
-    </p>
-    
-    <div style="text-align: center; margin: 32px 0;">
-      <a href="${viewUrl}" style="display: inline-block; background-color: #8B7355; color: #FFFFFF; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 16px;">
-        View Your ${contentType.charAt(0).toUpperCase() + contentType.slice(1)}
-      </a>
-    </div>
-    
-    <hr style="border: none; border-top: 1px solid #E8E0D5; margin: 32px 0;">
-    
-    <p style="font-size: 14px; color: #8B7355; text-align: center;">
-      ${SITE_NAME}
-    </p>
-  </div>
-</body>
-</html>
-    `,
-  }
+  return newHeartEmailRaw(params, SITE_NAME)
 }
 
 export function contentStatusChangedEmail(params: {
@@ -456,81 +294,5 @@ export function contentStatusChangedEmail(params: {
   reason?: string | null
   viewUrl?: string
 }) {
-  const { userName, contentType, newStatus, contentTitle, reason, viewUrl } = params
-  
-  const statusMessages = {
-    approved: {
-      title: "Your content has been approved!",
-      message: `Your ${contentType} <strong>"${contentTitle}"</strong> has been approved and is now live.`,
-      color: "#4A7C4E",
-    },
-    rejected: {
-      title: "Update on your submission",
-      message: `Your ${contentType} <strong>"${contentTitle}"</strong> could not be published at this time.`,
-      color: "#9B4E4E",
-    },
-    pending: {
-      title: "Your content is under review",
-      message: `Your ${contentType} <strong>"${contentTitle}"</strong> has been moved back to pending review.`,
-      color: "#8B7355",
-    },
-  }
-  
-  const status = statusMessages[newStatus]
-  
-  return {
-    subject: `${status.title} - ${SITE_NAME}`,
-    html: `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-</head>
-<body style="font-family: Georgia, serif; line-height: 1.6; color: #5D4E37; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #FAF6F1;">
-  <div style="background-color: #FFFFFF; border-radius: 8px; padding: 32px; border: 1px solid #E8E0D5;">
-    <div style="text-align: center; margin-bottom: 24px;">
-      <span style="display: inline-block; background-color: ${status.color}; color: #FFFFFF; padding: 6px 16px; border-radius: 16px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px;">
-        ${newStatus}
-      </span>
-    </div>
-    
-    <h1 style="color: #5D4E37; font-size: 24px; margin-bottom: 24px; font-weight: normal; text-align: center;">
-      ${status.title}
-    </h1>
-    
-    <p style="margin-bottom: 16px;">
-      Hello ${userName},
-    </p>
-    
-    <p style="margin-bottom: 16px;">
-      ${status.message}
-    </p>
-    
-    ${reason ? `
-    <div style="background-color: #FAF6F1; border-left: 4px solid ${status.color}; padding: 16px; margin: 24px 0;">
-      <p style="margin: 0;">
-        <strong>Reason:</strong> ${reason}
-      </p>
-    </div>
-    ` : ""}
-    
-    ${newStatus === "approved" && viewUrl ? `
-    <div style="text-align: center; margin: 32px 0;">
-      <a href="${viewUrl}" style="display: inline-block; background-color: #8B7355; color: #FFFFFF; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 16px;">
-        View Your Content
-      </a>
-    </div>
-    ` : ""}
-    
-    <hr style="border: none; border-top: 1px solid #E8E0D5; margin: 32px 0;">
-    
-    <p style="font-size: 14px; color: #8B7355; text-align: center;">
-      ${SITE_NAME}
-    </p>
-  </div>
-</body>
-</html>
-    `,
-  }
+  return contentStatusChangedEmailRaw(params, SITE_NAME)
 }

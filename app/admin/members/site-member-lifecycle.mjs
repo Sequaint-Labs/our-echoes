@@ -38,6 +38,10 @@ const ERROR_MESSAGES = {
   already_suspended: "That user is already suspended on this site.",
   already_active: "That user is not currently suspended on this site.",
   cannot_suspend_self: "You cannot suspend your own membership on this site.",
+  password_reset_forbidden:
+    "Only a Platform Admin can reset user passwords. Send a magic-link sign-in invite instead.",
+  cross_site_member_rename:
+    "Cannot edit display name for a member who belongs to multiple memorials. Only the member or a Platform Admin can change their global profile name.",
 }
 
 export function memberLifecycleErrorMessage(code, detail) {
@@ -177,6 +181,54 @@ function tryLog(deps, params) {
     })
 }
 
+async function findExistingUserIdByEmail(adminClient, email) {
+  const profileRes = await adminClient
+    .from("profiles")
+    .select("id, email")
+    .eq("email", email)
+    .maybeSingle()
+
+  if (profileRes.error && !relationMissing(profileRes.error, "profiles")) {
+    return {
+      ok: false,
+      error: memberLifecycleErrorMessage("supabase_error", profileRes.error.message),
+    }
+  }
+  if (profileRes.data?.id) {
+    return { ok: true, userId: String(profileRes.data.id) }
+  }
+
+  const perPage = 200
+  const maxPages = 50
+  let firstPageLeadId = null
+
+  for (let page = 1; page <= maxPages; page += 1) {
+    const existing = await adminClient.auth.admin.listUsers({ page, perPage })
+    if (existing.error) {
+      return {
+        ok: false,
+        error: memberLifecycleErrorMessage("supabase_error", existing.error.message),
+      }
+    }
+    const users = existing.data?.users ?? []
+    if (page === 1) {
+      firstPageLeadId = users[0]?.id ?? null
+    } else if (!existing.data?.nextPage && firstPageLeadId && users[0]?.id === firstPageLeadId) {
+      break
+    }
+
+    const match = users.find((u) => (u.email ?? "").toLowerCase() === email)
+    if (match) {
+      return { ok: true, userId: match.id }
+    }
+
+    if (users.length === 0) break
+    if (!existing.data?.nextPage && users.length < perPage) break
+  }
+
+  return { ok: true, userId: null }
+}
+
 export async function addOrUpdateSiteMemberWithDeps(deps, input) {
   const { authClient, adminClientFactory } = deps
   const generator =
@@ -208,15 +260,11 @@ export async function addOrUpdateSiteMemberWithDeps(deps, input) {
     const email = normalizeEmail(input.email)
     if (!email) return { ok: false, error: memberLifecycleErrorMessage("invalid_email") }
 
-    const existing = await admin.auth.admin.listUsers({ page: 1, perPage: 200 })
-    if (existing.error) {
-      return { ok: false, error: memberLifecycleErrorMessage("supabase_error", existing.error.message) }
-    }
-    const match = (existing.data?.users ?? []).find(
-      (u) => (u.email ?? "").toLowerCase() === email,
-    )
-    if (match) {
-      targetUserId = match.id
+    const found = await findExistingUserIdByEmail(admin, email)
+    if (!found.ok) return found
+
+    if (found.userId) {
+      targetUserId = found.userId
     } else {
       const tempPassword = generator()
       const created = await admin.auth.admin.createUser({
@@ -328,7 +376,14 @@ export async function addOrUpdateSiteMemberWithDeps(deps, input) {
     },
   })
 
-  return { ok: true, targetUserId, role, createdTempPassword }
+  return {
+    ok: true,
+    targetUserId,
+    role,
+    createdNewAccount: isNewUser,
+    // Never expose plaintext temporary passwords to Memorial Admins (cross-tenant ATO risk).
+    createdTempPassword: auth.isPlatformManager ? createdTempPassword : null,
+  }
 }
 
 export async function removeSiteMemberWithDeps(deps, input) {
@@ -418,6 +473,24 @@ export async function updateSiteMemberNameWithDeps(deps, input) {
   const member = await assertTargetIsMember(admin, siteId, targetUserId)
   if (!member) return { ok: false, error: memberLifecycleErrorMessage("not_a_member") }
 
+  // Prevent a Memorial Admin on one site from overwriting the global `profiles.full_name`
+  // of a user who also belongs to any other memorial site.
+  if (!auth.isPlatformManager) {
+    const { data: allMemberships, error: membershipsErr } = await admin
+      .from("site_memberships")
+      .select("site_id")
+      .eq("user_id", targetUserId)
+    if (membershipsErr && !relationMissing(membershipsErr, "site_memberships")) {
+      return { ok: false, error: memberLifecycleErrorMessage("supabase_error", membershipsErr.message) }
+    }
+    const belongsToOtherSite = (allMemberships ?? []).some(
+      (row) => row?.site_id && String(row.site_id) !== siteId,
+    )
+    if (belongsToOtherSite) {
+      return { ok: false, error: memberLifecycleErrorMessage("cross_site_member_rename") }
+    }
+  }
+
   const { data: existingProfile, error: profileFetchErr } = await admin
     .from("profiles")
     .select("full_name, email")
@@ -492,6 +565,12 @@ export async function resetSiteMemberPasswordWithDeps(deps, input) {
 
   const auth = await authorizeCaller({ authClient, adminClient: admin, siteId })
   if (!auth.ok) return auth
+
+  // Password resets are restricted to Platform Owner / Platform Admin only so a
+  // Memorial Admin cannot take over another user's cross-tenant account.
+  if (!auth.isPlatformManager) {
+    return { ok: false, error: memberLifecycleErrorMessage("password_reset_forbidden") }
+  }
 
   const member = await assertTargetIsMember(admin, siteId, targetUserId)
   if (!member) return { ok: false, error: memberLifecycleErrorMessage("not_a_member") }

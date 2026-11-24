@@ -23,7 +23,7 @@ export async function sendAdminTestEmail(): Promise<{
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("email, full_name")
+    .select("full_name")
     .eq("id", user.id)
     .single()
 
@@ -31,13 +31,14 @@ export async function sendAdminTestEmail(): Promise<{
     return { success: false, message: "Unable to load your profile." }
   }
 
-  if (!profile.email) {
+  const recipientEmail = user.email?.trim() || null
+  if (!recipientEmail) {
     return { success: false, message: "Your profile has no email set" }
   }
 
   const now = new Date().toISOString()
   const result = await sendEmail({
-    to: profile.email,
+    to: recipientEmail,
     subject: "Test Email from Admin Panel",
     html: `
       <div style="font-family: Georgia, serif; line-height: 1.6; color: #5D4E37;">
@@ -62,5 +63,5 @@ export async function sendAdminTestEmail(): Promise<{
     return { success: true, mock: true, message: "Mock send succeeded (RESEND_API_KEY missing)." }
   }
 
-  return { success: true, message: `Test email sent to ${profile.email}.` }
+  return { success: true, message: `Test email sent to ${recipientEmail}.` }
 }

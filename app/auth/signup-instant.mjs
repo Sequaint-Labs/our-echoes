@@ -74,7 +74,17 @@ export async function signUpNewVisitorInstantWithDeps(deps, { email, fullName, f
     return { ok: false, error: SIGNUP_INSTANT_ERRORS.empty_name }
   }
 
-  const { data: existing, error: lookupError } = await authClient
+  let admin
+  try {
+    admin = adminClientFactory()
+  } catch {
+    return { ok: false, error: SIGNUP_INSTANT_ERRORS.service_unavailable }
+  }
+
+  // `profiles.email` is revoked from anon/authenticated roles to prevent enumeration,
+  // so uniqueness lookup runs through the service-role client.
+  const lookupClient = typeof admin.from === "function" ? admin : authClient
+  const { data: existing, error: lookupError } = await lookupClient
     .from("profiles")
     .select("id")
     .eq("email", trimmedEmail)
@@ -85,13 +95,6 @@ export async function signUpNewVisitorInstantWithDeps(deps, { email, fullName, f
   }
   if (existing) {
     return { ok: false, error: SIGNUP_INSTANT_ERRORS.already_registered }
-  }
-
-  let admin
-  try {
-    admin = adminClientFactory()
-  } catch {
-    return { ok: false, error: SIGNUP_INSTANT_ERRORS.service_unavailable }
   }
 
   const password = generatePassword()

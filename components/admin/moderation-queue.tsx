@@ -27,7 +27,7 @@ type MediaItem = {
   status: "pending" | "approved" | "rejected"
   rejection_reason: string | null
   created_at: string
-  profiles: { full_name: string | null; email: string | null } | null
+  profiles: { full_name: string | null } | null
 }
 
 type MessageItem = {
@@ -39,7 +39,7 @@ type MessageItem = {
   status: "pending" | "approved" | "rejected"
   rejection_reason: string | null
   created_at: string
-  profiles: { full_name: string | null; email: string | null } | null
+  profiles: { full_name: string | null } | null
 }
 
 type CommentItem = {
@@ -48,7 +48,7 @@ type CommentItem = {
   content_type: string
   status: "pending" | "approved" | "rejected"
   created_at: string
-  profiles: { full_name: string | null; email: string | null } | null
+  profiles: { full_name: string | null } | null
 }
 
 export interface ModerationQueueProps {
@@ -135,7 +135,7 @@ export function ModerationQueue({
     const scopedFromMedia = (status: "pending" | "approved" | "rejected") =>
       supabase
         .from("media")
-        .select("*, profiles(full_name, email)")
+        .select("*, profiles(full_name)")
         .eq("site_id", activeSiteId)
         .eq("status", status)
         .order("created_at", { ascending: status === "pending" })
@@ -143,7 +143,7 @@ export function ModerationQueue({
     const scopedFromMessages = (status: "pending" | "approved" | "rejected") =>
       supabase
         .from("messages")
-        .select("*, profiles(full_name, email)")
+        .select("*, profiles(full_name)")
         .eq("site_id", activeSiteId)
         .eq("status", status)
         .order("created_at", { ascending: status === "pending" })
@@ -151,7 +151,7 @@ export function ModerationQueue({
     const scopedFromComments = (status: "pending" | "approved" | "rejected") =>
       supabase
         .from("comments")
-        .select("*, profiles(full_name, email)")
+        .select("*, profiles(full_name)")
         .eq("site_id", activeSiteId)
         .eq("status", status)
         .order("created_at", { ascending: status === "pending" })
