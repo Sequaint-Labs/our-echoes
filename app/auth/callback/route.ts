@@ -142,26 +142,21 @@ export async function GET(request: NextRequest) {
     // ── PKCE flow (code exchange) ───────────────────────────────────────
     if (code) {
       if (shouldCrossOriginHandoff && handoffHostname) {
-        const hasPkceVerifierCookie = request.cookies
-          .getAll()
-          .some((c) => c.name.includes("code-verifier"))
-        if (!hasPkceVerifierCookie) {
-          const forwardUrl = new URL(`https://${handoffHostname}/auth/callback`)
-          forwardUrl.searchParams.set("code", code)
-          if (safePath !== "/") {
-            forwardUrl.searchParams.set("next", safePath)
-          }
-          const forwardRes = NextResponse.redirect(forwardUrl.toString())
-          forwardRes.headers.set("Cache-Control", "no-store")
-          forwardRes.headers.set("Referrer-Policy", "no-referrer")
-          return forwardRes
+        const forwardUrl = new URL(`https://${handoffHostname}/auth/callback`)
+        forwardUrl.searchParams.set("code", code)
+        if (safePath !== "/") {
+          forwardUrl.searchParams.set("next", safePath)
         }
+        const forwardRes = NextResponse.redirect(forwardUrl.toString())
+        forwardRes.headers.set("Cache-Control", "no-store")
+        forwardRes.headers.set("Referrer-Policy", "no-referrer")
+        return forwardRes
       }
 
       const response = NextResponse.redirect(successUrl)
       clearPostAuthRedirectCookie(response)
       const supabase = createSupabaseForRouteResponse(request, response)
-      const { data: exchangeData, error } = await supabase.auth.exchangeCodeForSession(code)
+      const { error } = await supabase.auth.exchangeCodeForSession(code)
       if (error) {
         console.error("[auth/callback] exchangeCodeForSession error:", error.message)
         await logAuth(null, "user_login_failed", undefined, {
@@ -172,15 +167,6 @@ export async function GET(request: NextRequest) {
       }
       const { data: { user } } = await supabase.auth.getUser()
       await logAuth(user?.id || null, "user_login", user?.email)
-
-      if (
-        shouldCrossOriginHandoff
-        && handoffHostname
-        && exchangeData.session?.access_token
-        && exchangeData.session?.refresh_token
-      ) {
-        return buildHandoffRedirectResponse(handoffHostname, safePath, exchangeData.session)
-      }
 
       return response
     }
