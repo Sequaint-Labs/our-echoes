@@ -29,6 +29,9 @@ const ERROR_MESSAGES = {
   not_suspended: "Site is not currently suspended.",
   already_deleted: "Site is already marked for deletion.",
   not_deleted: "Site is not in soft-deleted state.",
+  dispute_hold_reason_required: "A reason is required to place a Dispute Hold.",
+  already_on_dispute_hold: "Site is already under a Dispute Hold.",
+  not_on_dispute_hold: "Site is not currently under a Dispute Hold.",
   service_unavailable: "Server is missing Supabase service role credentials.",
   supabase_error: "Failed to update site lifecycle.",
 }
@@ -85,7 +88,7 @@ async function getSite(adminClient, siteId) {
   const { data, error } = await adminClient
     .from("sites")
     .select(
-      "id, slug, name, is_active, suspended_at, suspension_reason, suspended_by, deleted_at, scheduled_purge_at, deletion_requested_by",
+      "id, slug, name, is_active, suspended_at, suspension_reason, suspended_by, deleted_at, scheduled_purge_at, deletion_requested_by, dispute_hold_at, dispute_hold_reason",
     )
     .eq("id", siteId)
     .maybeSingle()
@@ -430,6 +433,140 @@ export async function hardPurgeSiteWithDeps(deps, input) {
   }
 
   return { ok: true, siteId, slug: site.slug, storageObjectsRemoved: removedStorageCount }
+}
+
+/**
+ * Place a Dispute Hold ("Freeze Edits") on a memorial while next-of-kin
+ * stewardship or abuse claims are verified. Keeps approved memories online
+ * (does not unpublish or suspend) while blocking Memorial Admin destructive
+ * edits, member removals/demotions, deletion, and privacy changes.
+ */
+export async function placeSiteDisputeHoldWithDeps(deps, input) {
+  const { authClient, adminClientFactory } = deps
+  const siteId = typeof input?.siteId === "string" ? input.siteId.trim() : ""
+  if (!siteId) return { ok: false, error: lifecycleErrorMessage("invalid_target") }
+
+  const auth = await authorizePlatformCaller(authClient)
+  if (!auth.ok) return auth
+
+  const reason = typeof input?.reason === "string" ? input.reason.trim().slice(0, 1000) : ""
+  if (!reason) {
+    return { ok: false, error: lifecycleErrorMessage("dispute_hold_reason_required") }
+  }
+
+  let admin
+  try {
+    admin = adminClientFactory()
+  } catch {
+    return { ok: false, error: lifecycleErrorMessage("service_unavailable") }
+  }
+
+  const site = await getSite(admin, siteId)
+  if (!site) return { ok: false, error: lifecycleErrorMessage("site_not_found") }
+  if (site.deleted_at) {
+    return { ok: false, error: lifecycleErrorMessage("already_deleted") }
+  }
+
+  const nowIso = new Date().toISOString()
+  const { error } = await admin
+    .from("sites")
+    .update({
+      dispute_hold_at: nowIso,
+      dispute_hold_reason: reason,
+      dispute_hold_by: auth.callerId,
+      updated_at: nowIso,
+    })
+    .eq("id", siteId)
+  if (error) return { ok: false, error: lifecycleErrorMessage("supabase_error", error.message) }
+
+  await tryLog(deps, {
+    userId: auth.callerId,
+    action: "admin_action",
+    targetType: "site",
+    targetId: siteId,
+    siteId,
+    details: {
+      event: "site_dispute_hold_placed",
+      actorUserId: auth.callerId,
+      slug: site.slug,
+      reason,
+    },
+  })
+
+  try {
+    await admin.from("site_activity_log").insert({
+      site_id: siteId,
+      actor_id: auth.callerId,
+      action_type: "dispute_hold_placed",
+      metadata: { reason },
+    })
+  } catch {
+    // Non-fatal if site_activity_log is absent in legacy mocks.
+  }
+
+  return { ok: true, siteId, disputeHoldAt: nowIso, reason }
+}
+
+export async function releaseSiteDisputeHoldWithDeps(deps, input) {
+  const { authClient, adminClientFactory } = deps
+  const siteId = typeof input?.siteId === "string" ? input.siteId.trim() : ""
+  if (!siteId) return { ok: false, error: lifecycleErrorMessage("invalid_target") }
+
+  const auth = await authorizePlatformCaller(authClient)
+  if (!auth.ok) return auth
+
+  let admin
+  try {
+    admin = adminClientFactory()
+  } catch {
+    return { ok: false, error: lifecycleErrorMessage("service_unavailable") }
+  }
+
+  const site = await getSite(admin, siteId)
+  if (!site) return { ok: false, error: lifecycleErrorMessage("site_not_found") }
+
+  const note =
+    typeof input?.note === "string" && input.note.trim()
+      ? input.note.trim().slice(0, 1000)
+      : null
+  const nowIso = new Date().toISOString()
+  const { error } = await admin
+    .from("sites")
+    .update({
+      dispute_hold_at: null,
+      dispute_hold_reason: null,
+      dispute_hold_by: null,
+      updated_at: nowIso,
+    })
+    .eq("id", siteId)
+  if (error) return { ok: false, error: lifecycleErrorMessage("supabase_error", error.message) }
+
+  await tryLog(deps, {
+    userId: auth.callerId,
+    action: "admin_action",
+    targetType: "site",
+    targetId: siteId,
+    siteId,
+    details: {
+      event: "site_dispute_hold_released",
+      actorUserId: auth.callerId,
+      slug: site.slug,
+      note,
+    },
+  })
+
+  try {
+    await admin.from("site_activity_log").insert({
+      site_id: siteId,
+      actor_id: auth.callerId,
+      action_type: "dispute_hold_released",
+      metadata: { note },
+    })
+  } catch {
+    // Non-fatal if site_activity_log is absent in legacy mocks.
+  }
+
+  return { ok: true, siteId }
 }
 
 // Test helpers -- exported to support unit tests.

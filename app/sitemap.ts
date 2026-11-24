@@ -62,31 +62,29 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     )
     if (optedInIds.length === 0) return entries
 
-    let sitesRes = await admin
+    const sitesRes = await admin
       .from("sites")
       .select(
         "id, slug, updated_at, created_at, is_active, suspended_at, deleted_at, published_at, access_mode",
       )
       .in("id", optedInIds)
 
-    if (sitesRes.error && /access_mode/.test(String(sitesRes.error.message ?? ""))) {
+    let siteData: SitemapSiteRow[] | null = (sitesRes.data as SitemapSiteRow[] | null) ?? null
+    let siteError = sitesRes.error
+
+    if (siteError && /access_mode/.test(String(siteError.message ?? ""))) {
       const fallbackRes = await admin
         .from("sites")
         .select("id, slug, updated_at, created_at, is_active, suspended_at, deleted_at, published_at")
         .in("id", optedInIds)
-      sitesRes = {
-        data: (fallbackRes.data ?? []).map((s) => ({ ...s, access_mode: "public" })),
-        error: fallbackRes.error,
-        count: fallbackRes.count,
-        status: fallbackRes.status,
-        statusText: fallbackRes.statusText,
-      }
+      siteData = (fallbackRes.data ?? []).map((s) => ({ ...s, access_mode: "public" })) as SitemapSiteRow[]
+      siteError = fallbackRes.error
     }
 
-    if (sitesRes.error || !sitesRes.data) return entries
+    if (siteError || !siteData) return entries
 
     const eligibleSites = filterSitemapEligibleSites(
-      sitesRes.data as SitemapSiteRow[],
+      siteData,
       new Set(optedInIds),
     )
 

@@ -38,6 +38,10 @@ const ERROR_MESSAGES = {
   already_suspended: "That user is already suspended on this site.",
   already_active: "That user is not currently suspended on this site.",
   cannot_suspend_self: "You cannot suspend your own membership on this site.",
+  primary_steward_protected:
+    "The Primary Steward (who created this memorial) cannot be removed, demoted, or suspended by another Memorial Admin. Contact Trust & Safety if stewardship needs to be transferred.",
+  dispute_hold:
+    "This memorial is currently under a Platform Admin dispute hold. Membership changes are temporarily frozen while our team reviews.",
 }
 
 export function memberLifecycleErrorMessage(code, detail) {
@@ -168,6 +172,23 @@ async function assertTargetIsMember(adminClient, siteId, targetUserId) {
   return data ?? null
 }
 
+async function getSiteStewardshipState(adminClient, siteId) {
+  try {
+    const { data, error } = await adminClient
+      .from("sites")
+      .select("id, created_by, dispute_hold_at")
+      .eq("id", siteId)
+      .maybeSingle()
+    if (error) {
+      if (relationMissing(error, "sites")) return null
+      return null
+    }
+    return data ?? null
+  } catch {
+    return null
+  }
+}
+
 function tryLog(deps, params) {
   if (!deps.logActivity) return Promise.resolve()
   return Promise.resolve()
@@ -250,6 +271,13 @@ export async function addOrUpdateSiteMemberWithDeps(deps, input) {
     return { ok: false, error: memberLifecycleErrorMessage("self_target") }
   }
 
+  const siteState = !auth.isPlatformManager
+    ? await getSiteStewardshipState(admin, siteId)
+    : null
+  if (!auth.isPlatformManager && siteState?.dispute_hold_at) {
+    return { ok: false, error: memberLifecycleErrorMessage("dispute_hold") }
+  }
+
   // For pre-existing users with a name provided: only fill in the name if the
   // current profile name is null/empty. Renames go through updateSiteMemberName.
   if (!isNewUser && fullName !== null) {
@@ -284,6 +312,18 @@ export async function addOrUpdateSiteMemberWithDeps(deps, input) {
 
   if (existingRow && existingRow.role === role) {
     return { ok: false, error: memberLifecycleErrorMessage("already_member") }
+  }
+
+  // Demoting Primary Steward by an invited co-admin is blocked.
+  if (
+    !auth.isPlatformManager
+    && existingRow
+    && existingRow.role === "memorial_admin"
+    && role !== "memorial_admin"
+    && siteState?.created_by
+    && siteState.created_by === targetUserId
+  ) {
+    return { ok: false, error: memberLifecycleErrorMessage("primary_steward_protected") }
   }
 
   // Demoting last admin is blocked: every memorial must keep at least one
@@ -352,6 +392,13 @@ export async function removeSiteMemberWithDeps(deps, input) {
     return { ok: false, error: memberLifecycleErrorMessage("self_target") }
   }
 
+  const siteState = !auth.isPlatformManager
+    ? await getSiteStewardshipState(admin, siteId)
+    : null
+  if (!auth.isPlatformManager && siteState?.dispute_hold_at) {
+    return { ok: false, error: memberLifecycleErrorMessage("dispute_hold") }
+  }
+
   const target = await admin
     .from("site_memberships")
     .select("user_id, role")
@@ -359,6 +406,16 @@ export async function removeSiteMemberWithDeps(deps, input) {
     .eq("user_id", targetUserId)
     .maybeSingle()
   if (!target.data) return { ok: false, error: memberLifecycleErrorMessage("not_a_member") }
+
+  if (!auth.isPlatformManager) {
+    const siteState = await getSiteStewardshipState(admin, siteId)
+    if (siteState?.dispute_hold_at) {
+      return { ok: false, error: memberLifecycleErrorMessage("dispute_hold") }
+    }
+    if (siteState?.created_by && siteState.created_by === targetUserId) {
+      return { ok: false, error: memberLifecycleErrorMessage("primary_steward_protected") }
+    }
+  }
 
   if (target.data.role === "memorial_admin") {
     const adminCount = await countActiveAdmins(admin, siteId)
@@ -819,6 +876,16 @@ async function setSiteMemberSuspensionInternal(deps, input, suspend) {
 
   if (auth.callerId === targetUserId) {
     return { ok: false, error: memberLifecycleErrorMessage("cannot_suspend_self") }
+  }
+
+  if (!auth.isPlatformManager) {
+    const siteState = await getSiteStewardshipState(admin, siteId)
+    if (siteState?.dispute_hold_at) {
+      return { ok: false, error: memberLifecycleErrorMessage("dispute_hold") }
+    }
+    if (suspend && siteState?.created_by && siteState.created_by === targetUserId) {
+      return { ok: false, error: memberLifecycleErrorMessage("primary_steward_protected") }
+    }
   }
 
   const existing = await assertTargetIsMember(admin, siteId, targetUserId)

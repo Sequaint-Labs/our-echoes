@@ -9,7 +9,9 @@ import { hasPlatformManagementRole } from "@/lib/authz/memberships"
 import {
   cancelSoftDeleteSiteWithDeps,
   hardPurgeSiteWithDeps,
+  placeSiteDisputeHoldWithDeps,
   reinstateSiteWithDeps,
+  releaseSiteDisputeHoldWithDeps,
   softDeleteSiteWithDeps,
   suspendSiteWithDeps,
 } from "./site-lifecycle.mjs"
@@ -20,6 +22,8 @@ export type SiteLifecycleResult =
       siteId?: string
       slug?: string
       scheduledPurgeAt?: string | null
+      disputeHoldAt?: string | null
+      reason?: string
       alreadySuspended?: boolean
       alreadyActive?: boolean
       alreadyDeleted?: boolean
@@ -108,6 +112,40 @@ export async function hardPurgeSite(input: {
   return result
 }
 
+export async function placeSiteDisputeHold(input: {
+  siteId: string
+  reason: string
+}): Promise<SiteLifecycleResult> {
+  const supabase = await createClient()
+  const result = (await placeSiteDisputeHoldWithDeps(
+    { authClient: supabase, ...buildDeps() },
+    input,
+  )) as SiteLifecycleResult
+  if (result.ok) {
+    revalidatePath("/platform-admin/sites")
+    if (result.siteId) revalidatePath(`/platform-admin/sites/${result.siteId}`)
+    revalidatePath("/platform-admin/reports")
+  }
+  return result
+}
+
+export async function releaseSiteDisputeHold(input: {
+  siteId: string
+  note?: string | null
+}): Promise<SiteLifecycleResult> {
+  const supabase = await createClient()
+  const result = (await releaseSiteDisputeHoldWithDeps(
+    { authClient: supabase, ...buildDeps() },
+    input,
+  )) as SiteLifecycleResult
+  if (result.ok) {
+    revalidatePath("/platform-admin/sites")
+    if (result.siteId) revalidatePath(`/platform-admin/sites/${result.siteId}`)
+    revalidatePath("/platform-admin/reports")
+  }
+  return result
+}
+
 // ---------------------------------------------------------------------------
 // Setup-reminder email
 // ---------------------------------------------------------------------------
@@ -180,6 +218,7 @@ type ReminderContext =
       site: { id: string; slug: string }
       personName: string
       recipientEmail: string
+      recipientName: string | null
       adminUrl: string
     }
 

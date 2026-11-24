@@ -141,6 +141,13 @@ function makeAdminClient({ initialSettings = {}, initialSites = {} } = {}) {
           },
         }
       }
+      if (table === "site_activity_log") {
+        return {
+          insert() {
+            return Promise.resolve({ error: null })
+          },
+        }
+      }
       throw new Error(`unexpected admin table ${table}`)
     },
   }

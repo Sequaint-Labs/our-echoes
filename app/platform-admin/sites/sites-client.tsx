@@ -8,12 +8,14 @@ import {
   ArrowUpRight,
   ChevronDown,
   ChevronRight,
+  Lock,
   Mail,
   Pause,
   Play,
   RotateCcw,
   ShieldAlert,
   Trash2,
+  Unlock,
   Users,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -57,8 +59,10 @@ import { buildSitesHref } from "./query-params.mjs"
 import {
   cancelSiteSoftDelete,
   hardPurgeSite,
+  placeSiteDisputeHold,
   previewSetupReminderAction,
   reinstateSite,
+  releaseSiteDisputeHold,
   sendSetupReminderAction,
   softDeleteSite,
   suspendSite,
@@ -87,6 +91,8 @@ export type PlatformSiteRow = {
   deletedAt: string | null
   scheduledPurgeAt: string | null
   publishedAt: string | null
+  disputeHoldAt: string | null
+  disputeHoldReason: string | null
   adminUrl: string
   counts: {
     media: number
@@ -192,6 +198,12 @@ type DeleteState = {
   graceDays: number
 }
 type PurgeState = { open: boolean; row: PlatformSiteRow | null; slug: string }
+type DisputeHoldState = {
+  open: boolean
+  mode: "place" | "release"
+  row: PlatformSiteRow | null
+  reason: string
+}
 type ReminderState = {
   open: boolean
   row: PlatformSiteRow | null
@@ -231,6 +243,12 @@ export function PlatformSitesClient({
     graceDays: 7,
   })
   const [purge, setPurge] = useState<PurgeState>({ open: false, row: null, slug: "" })
+  const [disputeHold, setDisputeHold] = useState<DisputeHoldState>({
+    open: false,
+    mode: "place",
+    row: null,
+    reason: "",
+  })
   const [reminder, setReminder] = useState<ReminderState>({
     open: false, row: null, loading: false, sending: false, preview: null, editedBody: "",
   })
@@ -364,6 +382,39 @@ export function PlatformSitesClient({
     })
   }
 
+  const submitDisputeHold = () => {
+    if (!disputeHold.row) return
+    const row = disputeHold.row
+    if (disputeHold.mode === "place" && !disputeHold.reason.trim()) {
+      toast.error("Please enter a reason for the dispute hold.")
+      return
+    }
+    startTransition(async () => {
+      if (disputeHold.mode === "place") {
+        const result = await placeSiteDisputeHold({
+          siteId: row.id,
+          reason: disputeHold.reason.trim(),
+        })
+        if (!result.ok) {
+          toast.error(result.error)
+          return
+        }
+        toast.success(`Placed dispute hold on ${row.slug}`)
+      } else {
+        const result = await releaseSiteDisputeHold({
+          siteId: row.id,
+          note: disputeHold.reason.trim() || null,
+        })
+        if (!result.ok) {
+          toast.error(result.error)
+          return
+        }
+        toast.success(`Released dispute hold on ${row.slug}`)
+      }
+      setDisputeHold({ open: false, mode: "place", row: null, reason: "" })
+    })
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -481,7 +532,24 @@ export function PlatformSitesClient({
                       </td>
                       <td className="py-3 pr-4 text-xs">
                         <div className="flex flex-col gap-1">
-                          <StatusBadge status={status} />
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <StatusBadge status={status} />
+                            {row.disputeHoldAt ? (
+                              <Badge
+                                variant="outline"
+                                className="border-indigo-500/60 text-indigo-700 dark:text-indigo-300"
+                                title={row.disputeHoldReason ?? undefined}
+                              >
+                                <Lock className="mr-1 h-3 w-3" />
+                                Dispute hold
+                              </Badge>
+                            ) : null}
+                          </div>
+                          {row.disputeHoldAt && row.disputeHoldReason ? (
+                            <span className="text-muted-foreground text-[11px]">
+                              {row.disputeHoldReason}
+                            </span>
+                          ) : null}
                           {status === "suspended" && row.suspensionReason ? (
                             <span className="text-muted-foreground text-[11px]">
                               {row.suspensionReason}
@@ -595,6 +663,32 @@ export function PlatformSitesClient({
                                     Cancel deletion
                                   </Button>
                                 )}
+                                {status !== "pending-deletion" ? (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() =>
+                                      setDisputeHold({
+                                        open: true,
+                                        mode: row.disputeHoldAt ? "release" : "place",
+                                        row,
+                                        reason: row.disputeHoldReason ?? "",
+                                      })
+                                    }
+                                  >
+                                    {row.disputeHoldAt ? (
+                                      <>
+                                        <Unlock className="mr-1.5 h-3.5 w-3.5" />
+                                        Release dispute hold
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Lock className="mr-1.5 h-3.5 w-3.5" />
+                                        Freeze edits (Dispute hold)
+                                      </>
+                                    )}
+                                  </Button>
+                                ) : null}
                               </div>
                               <div className="flex flex-wrap gap-2 border-t border-border/60 pt-2">
                                 {status !== "pending-deletion" ? (
@@ -879,6 +973,74 @@ export function PlatformSitesClient({
       </Dialog>
 
       {/* Setup reminder preview dialog */}
+      <Dialog
+        open={disputeHold.open}
+        onOpenChange={(open) =>
+          open ? null : setDisputeHold({ open: false, mode: "place", row: null, reason: "" })
+        }
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {disputeHold.mode === "place" ? (
+                <>
+                  <Lock className="h-4 w-4" /> Freeze edits (Dispute hold)
+                </>
+              ) : (
+                <>
+                  <Unlock className="h-4 w-4" /> Release dispute hold
+                </>
+              )}
+            </DialogTitle>
+            <DialogDescription>
+              {disputeHold.row ? (
+                disputeHold.mode === "place" ? (
+                  <>
+                    Keeps approved memories on <span className="font-mono">{disputeHold.row.slug}</span> online while
+                    freezing Memorial Admin member changes, unpublishing, deletion, and privacy edits during
+                    next-of-kin verification.
+                  </>
+                ) : (
+                  <>
+                    Restores Memorial Admin editing and stewardship controls for{" "}
+                    <span className="font-mono">{disputeHold.row.slug}</span>.
+                  </>
+                )
+              ) : null}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <Label htmlFor="dispute-hold-reason">
+              {disputeHold.mode === "place" ? "Reason (required)" : "Resolution note (optional)"}
+            </Label>
+            <Textarea
+              id="dispute-hold-reason"
+              value={disputeHold.reason}
+              onChange={(e) => setDisputeHold((s) => ({ ...s, reason: e.target.value }))}
+              placeholder={
+                disputeHold.mode === "place"
+                  ? "Recorded in audit logs; e.g. next-of-kin dispute under review."
+                  : "Optional note recorded in audit logs."
+              }
+              rows={3}
+              autoFocus
+            />
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="ghost">Cancel</Button>
+            </DialogClose>
+            <LoadingButton
+              onClick={submitDisputeHold}
+              loading={isPending}
+              loadingText={disputeHold.mode === "place" ? "Freezing..." : "Releasing..."}
+            >
+              {disputeHold.mode === "place" ? "Freeze edits" : "Release hold"}
+            </LoadingButton>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog
         open={reminder.open}
         onOpenChange={(open) => {

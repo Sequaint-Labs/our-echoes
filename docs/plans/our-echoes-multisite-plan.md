@@ -57,9 +57,10 @@ This file mirrors `/Users/bryannelson/.cursor/plans/our_echoes_multisite_09421be
   - [x] Phase 6 - Origin-story surfaces and content governance ([ADR-0017](../adr/0017-origin-story-is-platform-global.md))
   - [x] Phase 7 - Donation UX/content guidelines (dignity-first prompts on `/support`, footer link, no blocking modals; [ADR-0020](../adr/0020-stripe-donation-flow.md))
   - [x] Phase 8 - Donation technical architecture and admin capabilities (Stripe Checkout intents + idempotent webhook + refunds end-to-end + `/platform-admin/donations` funnel dashboard with net-of-refunds totals)
-  - [ ] Phase 9 - Policy/legal docs and moderation controls
+  - [x] Phase 9 - Policy/legal docs and moderation controls (completed in ECHO-45: Sequaint Labs GDPR/DSA updates on legal pages, first-party `/platform-admin/reports` queue, Moderation Shield, Primary Steward protection, Dispute Hold)
+  - [x] Phase 9a - Memorial SEO & Privacy Controls (completed in ECHO-42 & ECHO-45: dynamic OG cards, privacy-safe generic metadata for draft/suspended/passcode/members_only sites, default `noindex`, `robots.ts` & opt-in `sitemap.ts`, access modes + archive mode; [ADR-0027](../adr/0027-memorial-seo-privacy-modes-and-trust-safety.md))
   - [ ] Phase 10 - Media limits roadmap: Reporting Phase (now)
-  - [ ] Phase 11 - Media limits roadmap: Enforcement Phase (later)
+  - [ ] Phase 11 - Media limits roadmap: Enforcement Phase (later; `sites.storage_quota_bytes` provisioned in ECHO-45/46 migration, runtime enforcement + digest cron + `/platform-admin/sites` RPC tracked in ECHO-46)
   - [ ] Phase 12 - Compliance, security, testing, and release gates
   - [x] Phase 12a - Site lifecycle: suspend / soft-delete / hard-purge / owner export ([ADR-0013](../adr/0013-site-lifecycle-suspend-delete-export.md)). Follow-up: automated cron for hard-purge once `scheduled_purge_at` elapses.
   - [x] Phase 13 - Platform-admin user deletion + per-site membership management ([ADR-0014](../adr/0014-user-deletion-cascade-and-content-preservation.md)). FK relax to SET NULL on `media`/`messages`/`comments.user_id` preserves authored content; new `[siteId]/page.tsx` exposes add/role-change/remove/transfer with last-Owner protection.

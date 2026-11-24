@@ -25,6 +25,8 @@ const ERROR_MESSAGES = {
   service_unavailable: "Server is missing Supabase service role credentials.",
   supabase_error: "Failed to update site lifecycle.",
   too_large: "This memorial is larger than the export sanity-cap. Contact support to export.",
+  dispute_hold:
+    "This memorial is currently under a Platform Admin dispute hold. Deletion is temporarily frozen while our team reviews.",
 }
 
 export const SITE_EXPORT_MAX_BYTES = 5 * 1024 * 1024 * 1024 // 5 GiB sanity cap.
@@ -91,7 +93,7 @@ async function getSite(adminClient, siteId) {
   const { data, error } = await adminClient
     .from("sites")
     .select(
-      "id, slug, name, suspended_at, deleted_at, scheduled_purge_at, deletion_requested_by",
+      "id, slug, name, suspended_at, deleted_at, scheduled_purge_at, deletion_requested_by, dispute_hold_at",
     )
     .eq("id", siteId)
     .maybeSingle()
@@ -222,6 +224,10 @@ export async function requestSiteDeletionWithDeps(deps, input) {
 
   const site = await getSite(admin, siteId)
   if (!site) return { ok: false, error: selfServiceErrorMessage("site_not_found") }
+
+  if (site.dispute_hold_at && !isPlatformAdmin) {
+    return { ok: false, error: selfServiceErrorMessage("dispute_hold") }
+  }
 
   const slugConfirmation = typeof input?.slugConfirmation === "string" ? input.slugConfirmation.trim() : ""
   if (slugConfirmation !== site.slug) {

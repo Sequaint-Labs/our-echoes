@@ -13,6 +13,7 @@ import { Check, X, Eye, Clock, EyeOff, Trash2, AlertTriangle } from "lucide-reac
 import { format } from "date-fns"
 import { toast } from "sonner"
 import { getAuthorDisplayName, isDeletedAuthor } from "@/lib/users/display-name"
+import { isShieldQuarantinedItem } from "@/lib/moderation/content-shield.mjs"
 
 export type ModerationDefaultTab = "media" | "messages" | "comments"
 
@@ -81,6 +82,7 @@ export function ModerationQueue({
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [itemToDelete, setItemToDelete] = useState<MediaItem | MessageItem | CommentItem | null>(null)
   const [deleteType, setDeleteType] = useState<"media" | "message" | "comment">("media")
+  const [shieldHiddenCount, setShieldHiddenCount] = useState(0)
   const supabase = createClient()
 
   const sendNotification = async (
@@ -128,6 +130,7 @@ export function ModerationQueue({
       setPendingComments([])
       setApprovedComments([])
       setRejectedComments([])
+      setShieldHiddenCount(0)
       setLoading(false)
       return
     }
@@ -178,15 +181,47 @@ export function ModerationQueue({
       scopedFromComments("rejected"),
     ])
 
-    if (mediaPendingRes.data) setPendingMedia(mediaPendingRes.data as MediaItem[])
+    const filterShielded = <T,>(rows: T[] | null | undefined): { visible: T[]; hidden: number } => {
+      const list = rows ?? []
+      const visible = list.filter((row) => !isShieldQuarantinedItem(row))
+      return { visible, hidden: list.length - visible.length }
+    }
+
+    let hiddenByShield = 0
+    if (mediaPendingRes.data) {
+      const f = filterShielded(mediaPendingRes.data as MediaItem[])
+      setPendingMedia(f.visible)
+      hiddenByShield += f.hidden
+    }
     if (mediaApprovedRes.data) setApprovedMedia(mediaApprovedRes.data as MediaItem[])
-    if (messagesPendingRes.data) setPendingMessages(messagesPendingRes.data)
+    if (messagesPendingRes.data) {
+      const f = filterShielded(messagesPendingRes.data as MessageItem[])
+      setPendingMessages(f.visible)
+      hiddenByShield += f.hidden
+    }
     if (messagesApprovedRes.data) setApprovedMessages(messagesApprovedRes.data)
-    if (commentsPendingRes.data) setPendingComments(commentsPendingRes.data as CommentItem[])
+    if (commentsPendingRes.data) {
+      const f = filterShielded(commentsPendingRes.data as CommentItem[])
+      setPendingComments(f.visible)
+      hiddenByShield += f.hidden
+    }
     if (commentsApprovedRes.data) setApprovedComments(commentsApprovedRes.data as CommentItem[])
-    if (mediaRejectedRes.data) setRejectedMedia(mediaRejectedRes.data as MediaItem[])
-    if (messagesRejectedRes.data) setRejectedMessages(messagesRejectedRes.data as MessageItem[])
-    if (commentsRejectedRes.data) setRejectedComments(commentsRejectedRes.data as CommentItem[])
+    if (mediaRejectedRes.data) {
+      const f = filterShielded(mediaRejectedRes.data as MediaItem[])
+      setRejectedMedia(f.visible)
+      hiddenByShield += f.hidden
+    }
+    if (messagesRejectedRes.data) {
+      const f = filterShielded(messagesRejectedRes.data as MessageItem[])
+      setRejectedMessages(f.visible)
+      hiddenByShield += f.hidden
+    }
+    if (commentsRejectedRes.data) {
+      const f = filterShielded(commentsRejectedRes.data as CommentItem[])
+      setRejectedComments(f.visible)
+      hiddenByShield += f.hidden
+    }
+    setShieldHiddenCount(hiddenByShield)
 
     setLoading(false)
   }, [supabase])
@@ -324,6 +359,19 @@ export function ModerationQueue({
         <h1 className="font-serif text-3xl text-foreground">{title}</h1>
         <p className="text-muted-foreground mt-1">{description}</p>
       </div>
+
+      {shieldHiddenCount > 0 && (
+        <Card className="border-muted bg-muted/40">
+          <CardContent className="flex items-start gap-3 py-3 text-sm text-muted-foreground">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+            <span>
+              Moderation Shield automatically withheld {shieldHiddenCount} high-risk submission
+              {shieldHiddenCount === 1 ? "" : "s"} from this queue so your family does not have to view them.
+              Our Trust &amp; Safety team reviews shielded items separately.
+            </span>
+          </CardContent>
+        </Card>
+      )}
 
       {totalPending > 0 && (
         <Card className="border-accent/30 bg-accent/5">

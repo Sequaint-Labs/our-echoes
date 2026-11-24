@@ -16,6 +16,8 @@ const ERROR_MESSAGES = {
   site_not_found: "Target memorial site was not found.",
   service_unavailable: "Server is missing Supabase service role credentials.",
   supabase_error: "Failed to update publish state.",
+  dispute_hold:
+    "This memorial is currently under a Platform Admin dispute hold. Unpublishing is temporarily frozen so approved memories remain online during review.",
 }
 
 export function publishStateErrorMessage(code, detail) {
@@ -118,7 +120,7 @@ export async function setPublishStateWithDeps(deps, input) {
 
   const { data: siteRow, error: readErr } = await admin
     .from("sites")
-    .select("id, slug, published_at")
+    .select("id, slug, published_at, dispute_hold_at")
     .eq("id", siteId)
     .maybeSingle()
   if (readErr) {
@@ -126,6 +128,10 @@ export async function setPublishStateWithDeps(deps, input) {
   }
   if (!siteRow) {
     return { ok: false, error: publishStateErrorMessage("site_not_found") }
+  }
+
+  if (!isPlatformAdmin && desiredState === "unpublished" && siteRow.dispute_hold_at) {
+    return { ok: false, error: publishStateErrorMessage("dispute_hold") }
   }
 
   const previousState = siteRow.published_at ? "published" : "unpublished"

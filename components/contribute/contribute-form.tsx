@@ -19,6 +19,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { toast } from "sonner"
 import { Camera, FileText, Upload, X, Eye, Lock } from "lucide-react"
 import { ensureContributorMembership } from "@/app/actions/ensure-contributor"
+import { screenSubmittedContributionAction } from "@/app/actions/reports"
 
 
 interface ContributeFormProps {
@@ -294,6 +295,21 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
           throw insertError
         }
 
+        if (insertedMedia?.id) {
+          try {
+            await screenSubmittedContributionAction({
+              siteId,
+              contentType: "media",
+              contentId: insertedMedia.id,
+              title,
+              text: captionText || null,
+              pageUrl: typeof window !== "undefined" ? window.location.href : null,
+            })
+          } catch {
+            // Screening failure must never block or leak internal signals.
+          }
+        }
+
         await logContributionActivity({
           action: "media_upload",
           targetType: "media",
@@ -377,6 +393,21 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
         .single()
 
       if (error) throw error
+
+      if (insertedMessage?.id) {
+        try {
+          await screenSubmittedContributionAction({
+            siteId,
+            contentType: "message",
+            contentId: insertedMessage.id,
+            title: messageTitle.trim(),
+            text: messageContent.trim(),
+            pageUrl: typeof window !== "undefined" ? window.location.href : null,
+          })
+        } catch {
+          // Screening failure must never block or leak internal signals.
+        }
+      }
 
       await logContributionActivity({
         action: "message_submit",

@@ -29,6 +29,8 @@ type SiteRow = {
   deleted_at: string | null
   scheduled_purge_at: string | null
   published_at: string | null
+  dispute_hold_at?: string | null
+  dispute_hold_reason?: string | null
   last_admin_activity_at: string | null
   reminder_sent_at: string | null
 }
@@ -77,7 +79,7 @@ async function loadSitesWithCounts(state: SitesPageState, currentHost: string | 
   let query = admin
     .from("sites")
     .select(
-      "id, slug, name, created_at, updated_at, is_active, suspended_at, suspension_reason, deleted_at, scheduled_purge_at, published_at, last_admin_activity_at, reminder_sent_at",
+      "id, slug, name, created_at, updated_at, is_active, suspended_at, suspension_reason, deleted_at, scheduled_purge_at, published_at, dispute_hold_at, dispute_hold_reason, last_admin_activity_at, reminder_sent_at",
       { count: "exact" },
     )
     .order("created_at", { ascending: false })
@@ -104,7 +106,41 @@ async function loadSitesWithCounts(state: SitesPageState, currentHost: string | 
     query = query.is("deleted_at", null).is("suspended_at", null).is("published_at", null)
   }
 
-  const { data, error, count } = await query
+  let { data, error, count } = await query
+
+  if (error && /dispute_hold/.test(String(error.message ?? ""))) {
+    let fallbackQuery = admin
+      .from("sites")
+      .select(
+        "id, slug, name, created_at, updated_at, is_active, suspended_at, suspension_reason, deleted_at, scheduled_purge_at, published_at, last_admin_activity_at, reminder_sent_at",
+        { count: "exact" },
+      )
+      .order("created_at", { ascending: false })
+      .range(from, to)
+    if (state.query) {
+      const likeValue = sanitizeLikeValue(state.query)
+      if (likeValue) {
+        fallbackQuery = fallbackQuery.or(`slug.ilike.%${likeValue}%,name.ilike.%${likeValue}%`)
+      }
+    }
+    if (state.status === "active") {
+      fallbackQuery = fallbackQuery
+        .is("deleted_at", null)
+        .is("suspended_at", null)
+        .neq("is_active", false)
+        .not("published_at", "is", null)
+    } else if (state.status === "suspended") {
+      fallbackQuery = fallbackQuery.is("deleted_at", null).not("suspended_at", "is", null)
+    } else if (state.status === "deleted") {
+      fallbackQuery = fallbackQuery.not("deleted_at", "is", null)
+    } else if (state.status === "unpublished") {
+      fallbackQuery = fallbackQuery.is("deleted_at", null).is("suspended_at", null).is("published_at", null)
+    }
+    const fallbackRes = await fallbackQuery
+    data = fallbackRes.data as typeof data
+    error = fallbackRes.error
+    count = fallbackRes.count
+  }
 
   if (error) {
     throw new Error(`Failed to list sites: ${error.message}`)
@@ -162,6 +198,8 @@ async function loadSitesWithCounts(state: SitesPageState, currentHost: string | 
     deletedAt: row.deleted_at,
     scheduledPurgeAt: row.scheduled_purge_at,
     publishedAt: row.published_at,
+    disputeHoldAt: row.dispute_hold_at ?? null,
+    disputeHoldReason: row.dispute_hold_reason ?? null,
     adminUrl: memorialAdminUrlForSlug(row.slug, currentHost),
     counts: counts[i],
     completeness: completenessScores[i].score,

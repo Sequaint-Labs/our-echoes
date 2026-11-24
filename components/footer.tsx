@@ -1,4 +1,5 @@
 import { CookiePreferencesLink } from "@/components/analytics/cookie-preferences-link"
+import { ReportConcernDialog } from "@/components/moderation/report-concern-dialog"
 import { DignitySupportPrompt } from "@/components/support/dignity-support-prompt"
 import { GoldFlourish } from "@/components/gold-flourish"
 import { EchoesMark } from "@/components/branding/echoes-mark"
@@ -33,6 +34,15 @@ export async function Footer() {
               <Link href="/support" className="hover:text-primary">
                 Support OurEchoes.org
               </Link>
+              <ReportConcernDialog
+                siteId={siteContext.site?.id ?? null}
+                siteSlug={siteContext.site?.slug ?? null}
+                trigger={
+                  <button type="button" className="hover:text-primary cursor-pointer">
+                    Report a concern
+                  </button>
+                }
+              />
               <CookiePreferencesLink />
             </div>
             <p className="text-xs text-muted-foreground/70">
