@@ -60,6 +60,15 @@ function makeAdminClient({ site } = {}) {
     __log: log,
     __getSite: () => (current ? { ...current } : null),
     from(table) {
+      if (table === "site_activity_log") {
+        return {
+          insert(row) {
+            log.activityInserts = log.activityInserts ?? []
+            log.activityInserts.push(row)
+            return Promise.resolve({ error: null })
+          },
+        }
+      }
       if (table !== "sites") {
         throw new Error(`admin client: unexpected table ${table}`)
       }

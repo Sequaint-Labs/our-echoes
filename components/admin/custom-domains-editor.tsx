@@ -25,7 +25,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { computeDnsInstructions } from "@/lib/domains/custom-domains-core.mjs"
+import { computeDnsInstructions } from "@/lib/domains/custom-domains-shared.mjs"
 import type { DnsInstructionRecord, SiteDomainRecord } from "@/lib/domains/resolve-custom-domain"
 import { cn } from "@/lib/utils"
 

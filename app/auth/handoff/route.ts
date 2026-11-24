@@ -75,27 +75,29 @@ export async function GET(request: NextRequest) {
     expectedHostname: currentHost,
   })
 
-  if (!verified.ok) {
+  if (!verified.ok || !verified.payload) {
+    const failCode = !verified.ok ? verified.code : "invalid_handoff_token"
     await logActivity({
       action: "user_login_failed",
       targetType: "auth",
       details: {
         stage: "custom_domain_handoff",
-        code: verified.code,
+        code: failCode,
         host: currentHost,
       },
     })
-    return toError(verified.code || "invalid_handoff_token")
+    return toError(failCode || "invalid_handoff_token")
   }
 
-  const resolvedSlug = await resolveCustomDomainToSlug(verified.payload.hostname)
+  const payload = verified.payload
+  const resolvedSlug = await resolveCustomDomainToSlug(payload.hostname)
   if (!resolvedSlug) {
     return toError("unknown_custom_domain")
   }
 
   const effectiveNextPath = normalizePostAuthPath(
-    verified.payload.nextPath !== "/"
-      ? verified.payload.nextPath
+    payload.nextPath !== "/"
+      ? payload.nextPath
       : getCookieRedirectPath(request),
   )
 
@@ -106,10 +108,10 @@ export async function GET(request: NextRequest) {
 
   const supabase = createSupabaseForHandoffResponse(request, response)
 
-  if (verified.payload.accessToken && verified.payload.refreshToken) {
+  if (payload.accessToken && payload.refreshToken) {
     const { error } = await supabase.auth.setSession({
-      access_token: verified.payload.accessToken,
-      refresh_token: verified.payload.refreshToken,
+      access_token: payload.accessToken,
+      refresh_token: payload.refreshToken,
     })
     if (error) {
       await logAuth(null, "user_login_failed", undefined, {
@@ -118,10 +120,10 @@ export async function GET(request: NextRequest) {
       })
       return toError(error.message)
     }
-  } else if (verified.payload.tokenHash && verified.payload.otpType) {
+  } else if (payload.tokenHash && payload.otpType) {
     const { error } = await supabase.auth.verifyOtp({
-      token_hash: verified.payload.tokenHash,
-      type: verified.payload.otpType as "email" | "magiclink" | "recovery",
+      token_hash: payload.tokenHash,
+      type: payload.otpType as "email" | "magiclink" | "recovery",
     })
     if (error) {
       await logAuth(null, "user_login_failed", undefined, {
@@ -137,7 +139,7 @@ export async function GET(request: NextRequest) {
   } = await supabase.auth.getUser()
   await logAuth(user?.id || null, "user_login", user?.email, {
     stage: "custom_domain_handoff",
-    hostname: verified.payload.hostname,
+    hostname: payload.hostname,
   })
 
   return response

@@ -46,6 +46,7 @@ Keep ADRs short, practical, and linked to the architecture source of truth.
 | 0020 | One-time EUR donation flow via Stripe Checkout | Accepted | 2026-04-26 | [ADR](0020-stripe-donation-flow.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
 | 0021 | Memorial publish / unpublish (draft mode) | Accepted | 2026-04-27 | [ADR](0021-memorial-publish-unpublish.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
 | 0022 | Canonical platform host is `www.ourechoes.org` | Accepted | 2026-04-26 | [ADR](0022-canonical-host-is-www.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
+| 0026 | Custom domains and Peter Nelson memorial parity | Accepted | 2026-11-24 | [ADR](0026-custom-domains-and-peter-memorial-parity.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
 
 
 ## Lightweight Rules

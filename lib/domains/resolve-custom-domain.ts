@@ -175,6 +175,42 @@ export async function listSiteDomains(siteId: string): Promise<SiteDomainRecord[
   }))
 }
 
+export type PlatformSiteDomainRow = SiteDomainRecord & {
+  siteSlug: string | null
+  siteName: string | null
+}
+
+export async function listAllSiteDomains(): Promise<PlatformSiteDomainRow[]> {
+  const client = getLookupClient()
+  if (!client) return []
+
+  const { data, error } = await client
+    .from("site_domains")
+    .select("*, sites(id, slug, name)")
+    .order("created_at", { ascending: false })
+
+  if (error) {
+    if (!isMissingRelationError(error)) {
+      console.error("[domains/resolve] failed to list all site domains:", error.message)
+    }
+    return []
+  }
+
+  return ((data ?? []) as Array<SiteDomainRecord & { sites?: unknown }>).map((row) => {
+    const rawSite = row.sites
+    const siteObj = Array.isArray(rawSite) ? rawSite[0] : rawSite
+    const rec = siteObj && typeof siteObj === "object" ? (siteObj as Record<string, unknown>) : null
+    return {
+      ...row,
+      verification_records: Array.isArray(row.verification_records)
+        ? row.verification_records
+        : [],
+      siteSlug: typeof rec?.slug === "string" ? rec.slug : null,
+      siteName: typeof rec?.name === "string" ? rec.name : null,
+    }
+  })
+}
+
 export function clearCustomDomainMemoryCache() {
   hostnameToSlugCache.clear()
   slugToPrimaryHostnameCache.clear()

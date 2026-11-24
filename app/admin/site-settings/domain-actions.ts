@@ -46,6 +46,7 @@ function revalidateDomainPaths(siteSlug: string | null | undefined, hostname: st
   const siteQuery = slug ? `?site=${encodeURIComponent(slug)}` : ""
   revalidatePath(`/admin/site-settings${siteQuery}`)
   revalidatePath("/admin/site-settings")
+  revalidatePath("/platform-admin/domains")
 }
 
 export async function addCustomDomainAction(input: {

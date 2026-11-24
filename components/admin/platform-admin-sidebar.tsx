@@ -7,6 +7,7 @@ import {
   BarChart3,
   Building2,
   FileText,
+  Globe,
   HandCoins,
   Home,
   LayoutDashboard,
@@ -33,6 +34,7 @@ type NavItem = {
 const navigation: NavItem[] = [
   { name: "Dashboard", href: "/platform-admin", icon: LayoutDashboard },
   { name: "All memorials", href: "/platform-admin/sites", icon: Building2 },
+  { name: "Domains", href: "/platform-admin/domains", icon: Globe },
   {
     name: "Manage Admins",
     href: "/platform-admin/admins",
