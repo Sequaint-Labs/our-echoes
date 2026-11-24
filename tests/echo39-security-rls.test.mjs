@@ -248,4 +248,10 @@ test("SQL migration enforces critical ECHO-39 security invariants", () => {
   assert.match(sql, /REVOKE SELECT ON TABLE public\.profiles FROM PUBLIC, anon, authenticated/i)
   assert.match(sql, /REVOKE SELECT \(email\) ON public\.profiles FROM anon, authenticated/i)
   assert.match(sql, /'memorial-family-media',\s*\n\s*'memorial-family-media',\s*\n\s*false/i)
+
+  const suspendedFnIdx = sql.indexOf("CREATE OR REPLACE FUNCTION public.is_profile_suspended")
+  const viewFamilyFnIdx = sql.indexOf("CREATE OR REPLACE FUNCTION public.can_view_family_content")
+  assert.ok(suspendedFnIdx !== -1 && viewFamilyFnIdx !== -1 && suspendedFnIdx < viewFamilyFnIdx)
+  const viewFamilyBody = sql.slice(viewFamilyFnIdx, sql.indexOf("CREATE OR REPLACE FUNCTION public.can_auto_approve_content"))
+  assert.match(viewFamilyBody, /NOT public\.is_profile_suspended\(actor_id\)/i)
 })

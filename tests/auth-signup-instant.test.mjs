@@ -232,3 +232,26 @@ test("rejects instant signup when rate limit is exceeded", async () => {
   assert.match(result.error, /Too many sign-up attempts/i)
   assert.equal(admin.calls.length, 0)
 })
+
+test("failed Turnstile verification does not consume per-email rate limit quota", async () => {
+  const { client: authClient } = makeAuthClient({ existingProfile: null })
+  const admin = makeAdminClient()
+  const rateLimitKeys = []
+
+  const result = await signUpNewVisitorInstantWithDeps(
+    {
+      authClient,
+      adminClientFactory: () => admin.client,
+      verifyTurnstile: async () => ({ ok: false, error: "Please complete the human verification check." }),
+      checkRateLimit: (key) => {
+        rateLimitKeys.push(key)
+        return { ok: true, remaining: 2, retryAfterSeconds: 0 }
+      },
+    },
+    { email: "victim@example.com", fullName: "Attacker", clientIp: "203.0.113.11", turnstileToken: "" },
+  )
+
+  assert.equal(result.ok, false)
+  assert.deepEqual(rateLimitKeys, ["signup_instant:ip:203.0.113.11"])
+  assert.equal(admin.calls.length, 0)
+})

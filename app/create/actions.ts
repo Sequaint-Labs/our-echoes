@@ -108,20 +108,6 @@ export async function createMemorialSiteAction(
     }
   }
 
-  const turnstileToken = cleanText(formData.get("turnstileToken")) || null
-  const turnstileRes = await verifyTurnstileToken({
-    token: turnstileToken,
-    remoteIp: clientIp,
-  })
-  if (!turnstileRes.ok) {
-    return {
-      status: "error",
-      message: turnstileRes.error,
-      siteSlug: null,
-      adminPath: null,
-    }
-  }
-
   const personNameInput = cleanText(formData.get("personName"))
   const knownAsInput = cleanText(formData.get("knownAs"))
   const slugInput = normalizeSlug(cleanText(formData.get("siteSlug")))
@@ -156,6 +142,20 @@ export async function createMemorialSiteAction(
       status: "error",
       message:
         "Site slug must use lowercase letters, numbers, and hyphens (3-63 chars).",
+      siteSlug: null,
+      adminPath: null,
+    }
+  }
+
+  const turnstileToken = cleanText(formData.get("turnstileToken")) || null
+  const turnstileRes = await verifyTurnstileToken({
+    token: turnstileToken,
+    remoteIp: clientIp,
+  })
+  if (!turnstileRes.ok) {
+    return {
+      status: "error",
+      message: turnstileRes.error,
       siteSlug: null,
       adminPath: null,
     }

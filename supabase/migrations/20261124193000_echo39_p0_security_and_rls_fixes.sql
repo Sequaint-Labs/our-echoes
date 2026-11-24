@@ -40,6 +40,26 @@ $$;
 REVOKE ALL ON FUNCTION public.has_platform_role(UUID, public.platform_role[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.has_platform_role(UUID, public.platform_role[]) TO anon, authenticated, service_role;
 
+CREATE OR REPLACE FUNCTION public.is_profile_suspended(actor_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT
+    actor_id IS NOT NULL
+    AND EXISTS (
+      SELECT 1
+      FROM public.profiles p
+      WHERE p.id = actor_id
+        AND p.is_suspended = true
+    );
+$$;
+
+REVOKE ALL ON FUNCTION public.is_profile_suspended(UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_profile_suspended(UUID) TO anon, authenticated, service_role;
+
 CREATE OR REPLACE FUNCTION public.can_view_family_content(
   actor_id UUID,
   target_site_id UUID
@@ -52,6 +72,7 @@ SET search_path = public
 AS $$
   SELECT
     actor_id IS NOT NULL
+    AND NOT public.is_profile_suspended(actor_id)
     AND (
       public.has_platform_role(
         actor_id,
@@ -89,6 +110,7 @@ SET search_path = public
 AS $$
   SELECT
     actor_id IS NOT NULL
+    AND NOT public.is_profile_suspended(actor_id)
     AND (
       public.can_view_family_content(actor_id, target_site_id)
       OR (
@@ -107,26 +129,6 @@ $$;
 
 REVOKE ALL ON FUNCTION public.can_auto_approve_content(UUID, UUID) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.can_auto_approve_content(UUID, UUID) TO anon, authenticated, service_role;
-
-CREATE OR REPLACE FUNCTION public.is_profile_suspended(actor_id UUID)
-RETURNS BOOLEAN
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = public
-AS $$
-  SELECT
-    actor_id IS NOT NULL
-    AND EXISTS (
-      SELECT 1
-      FROM public.profiles p
-      WHERE p.id = actor_id
-        AND p.is_suspended = true
-    );
-$$;
-
-REVOKE ALL ON FUNCTION public.is_profile_suspended(UUID) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.is_profile_suspended(UUID) TO anon, authenticated, service_role;
 
 -- Tighten `family_only` SELECT policies on `media` and `messages`.
 DROP POLICY IF EXISTS p3_media_select ON public.media;

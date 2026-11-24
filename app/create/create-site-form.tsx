@@ -73,8 +73,16 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
   const [slug, setSlug] = useState("")
   const [slugCheck, setSlugCheck] = useState<SlugCheckState>({ kind: "idle" })
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
+  const [turnstileResetNonce, setTurnstileResetNonce] = useState(0)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const requestIdRef = useRef(0)
+
+  useEffect(() => {
+    if (state.status === "error") {
+      setTurnstileResetNonce((n) => n + 1)
+      setTurnstileToken(null)
+    }
+  }, [state])
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current)
@@ -304,6 +312,7 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
           <input type="hidden" name="turnstileToken" value={turnstileToken ?? ""} />
           <TurnstileWidget
             onTokenChange={setTurnstileToken}
+            resetNonce={turnstileResetNonce}
             className="flex justify-center"
           />
 

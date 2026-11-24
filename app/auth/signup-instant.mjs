@@ -64,22 +64,12 @@ export async function signUpNewVisitorInstantWithDeps(
     return { ok: false, error: SIGNUP_INSTANT_ERRORS.empty_name }
   }
 
-  if (typeof checkRateLimit === "function") {
-    if (typeof clientIp === "string" && clientIp.trim()) {
-      const ipLimit = await checkRateLimit(`signup_instant:ip:${clientIp.trim()}`, {
-        limit: SIGNUP_IP_LIMIT,
-        windowMs: SIGNUP_IP_WINDOW_MS,
-      })
-      if (ipLimit && ipLimit.ok === false) {
-        return { ok: false, error: SIGNUP_INSTANT_ERRORS.rate_limited }
-      }
-    }
-
-    const emailLimit = await checkRateLimit(`signup_instant:email:${trimmedEmail}`, {
-      limit: SIGNUP_EMAIL_LIMIT,
-      windowMs: SIGNUP_EMAIL_WINDOW_MS,
+  if (typeof checkRateLimit === "function" && typeof clientIp === "string" && clientIp.trim()) {
+    const ipLimit = await checkRateLimit(`signup_instant:ip:${clientIp.trim()}`, {
+      limit: SIGNUP_IP_LIMIT,
+      windowMs: SIGNUP_IP_WINDOW_MS,
     })
-    if (emailLimit && emailLimit.ok === false) {
+    if (ipLimit && ipLimit.ok === false) {
       return { ok: false, error: SIGNUP_INSTANT_ERRORS.rate_limited }
     }
   }
@@ -94,6 +84,16 @@ export async function signUpNewVisitorInstantWithDeps(
         ok: false,
         error: turnstileRes?.error || SIGNUP_INSTANT_ERRORS.turnstile_failed,
       }
+    }
+  }
+
+  if (typeof checkRateLimit === "function") {
+    const emailLimit = await checkRateLimit(`signup_instant:email:${trimmedEmail}`, {
+      limit: SIGNUP_EMAIL_LIMIT,
+      windowMs: SIGNUP_EMAIL_WINDOW_MS,
+    })
+    if (emailLimit && emailLimit.ok === false) {
+      return { ok: false, error: SIGNUP_INSTANT_ERRORS.rate_limited }
     }
   }
 
