@@ -60,6 +60,8 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
     || initial.aboutBody?.trim(),
   )
   const hasServiceDetails = Boolean(initial.aboutServiceDetails?.trim())
+  const [lifeStoryOpen, setLifeStoryOpen] = useState(hasLifeStoryContent)
+  const [serviceDetailsOpen, setServiceDetailsOpen] = useState(hasServiceDetails)
 
   const heroFilePreview = useMemo(
     () => (heroFile ? URL.createObjectURL(heroFile) : null),
@@ -513,7 +515,11 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
             </div>
           </div>
 
-          <details open={hasLifeStoryContent} className="rounded-lg border border-border/70 p-4">
+          <details
+            open={lifeStoryOpen}
+            onToggle={(e) => setLifeStoryOpen(e.currentTarget.open)}
+            className="rounded-lg border border-border/70 p-4"
+          >
             <summary className="cursor-pointer select-none text-base font-medium text-primary">
               2. Life Story &amp; Quote (optional)
             </summary>
@@ -570,7 +576,11 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
             </div>
           </details>
 
-          <details open={hasServiceDetails} className="rounded-lg border border-border/70 p-4">
+          <details
+            open={serviceDetailsOpen}
+            onToggle={(e) => setServiceDetailsOpen(e.currentTarget.open)}
+            className="rounded-lg border border-border/70 p-4"
+          >
             <summary className="cursor-pointer select-none text-base font-medium text-primary">
               3. Celebration of Life &amp; Service Details (optional)
             </summary>

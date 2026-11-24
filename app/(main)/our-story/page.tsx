@@ -3,7 +3,10 @@ import { ArrowRight, ExternalLink, Heart } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { GoldFlourish, LeafDivider } from "@/components/gold-flourish"
-import { getOriginStorySettings } from "@/lib/platform-settings/origin-story"
+import {
+  getOriginStorySettings,
+  PLATFORM_ORIGIN_STORY_DEFAULTS,
+} from "@/lib/platform-settings/origin-story"
 
 export const metadata = {
   title: "Our Story | OurEchoes.org",
@@ -20,8 +23,10 @@ function splitParagraphs(text: string): string[] {
 
 export default async function OurStoryPage() {
   const originStory = await getOriginStorySettings()
+  const trimmedBody = originStory.storyBody.trim()
   const paragraphs = splitParagraphs(originStory.storyBody)
-  const isDefaultSingleParagraph = paragraphs.length <= 1
+  const shouldAppendDefaultFounderCopy =
+    !trimmedBody || trimmedBody === PLATFORM_ORIGIN_STORY_DEFAULTS.storyBody.trim()
 
   return (
     <div className="py-12 md:py-20">
@@ -45,7 +50,7 @@ export default async function OurStoryPage() {
                 </p>
               ))}
 
-              {isDefaultSingleParagraph && (
+              {shouldAppendDefaultFounderCopy && (
                 <>
                   <p>
                     In the days after losing my dad, Peter Nelson, our family wanted one calm place where cousins across continents, lifelong colleagues, and neighbours could gather the photographs in their shoeboxes and the stories only they knew — without being asked to download an app, dodge flower-shop banners, or worry that a subscription lapse might one day lock those memories away.

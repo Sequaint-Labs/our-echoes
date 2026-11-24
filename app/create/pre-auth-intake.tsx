@@ -12,6 +12,8 @@ import { ImageCropDialog } from "@/components/admin/image-crop-dialog"
 import { EchoesSpinner } from "@/components/loading/echoes-spinner"
 import { checkSlugAvailability, type SlugAvailability } from "./actions"
 import { suggestMemorialSlugs } from "@/lib/create-flow/slug-suggestions.mjs"
+import { isHeicFile } from "@/lib/media/client-image-prep-core.mjs"
+import { prepareImageForUpload } from "@/lib/media/client-image-prep"
 import {
   buildCreateMemorialDraftPath,
   type CreateMemorialIntakeDraft,
@@ -72,6 +74,7 @@ export function PreAuthCreateIntake({ initialDraft }: PreAuthCreateIntakeProps) 
   const [portraitPreviewUrl, setPortraitPreviewUrl] = useState<string | null>(null)
   const [pendingCropFile, setPendingCropFile] = useState<File | null>(null)
   const [cropDialogOpen, setCropDialogOpen] = useState(false)
+  const [preparingPortrait, setPreparingPortrait] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -118,14 +121,31 @@ export function PreAuthCreateIntake({ initialDraft }: PreAuthCreateIntakeProps) 
     }
   }, [siteSlug])
 
-  function handlePortraitPick(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handlePortraitPick(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
-    if (!file.type.startsWith("image/")) {
-      setError("Please select an image file (JPG, PNG, or WebP) for the portrait.")
+    if (!file.type.startsWith("image/") && !isHeicFile(file)) {
+      setError("Please select an image file (JPG, PNG, WebP, or HEIC) for the portrait.")
       return
     }
     setError(null)
+    if (isHeicFile(file)) {
+      setPreparingPortrait(true)
+      try {
+        const prepared = await prepareImageForUpload(file)
+        setPendingCropFile(prepared)
+        setCropDialogOpen(true)
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Could not convert HEIC photo automatically. Please try a JPG or PNG image."
+        setError(message)
+      } finally {
+        setPreparingPortrait(false)
+      }
+      return
+    }
     setPendingCropFile(file)
     setCropDialogOpen(true)
   }
@@ -290,7 +310,7 @@ export function PreAuthCreateIntake({ initialDraft }: PreAuthCreateIntakeProps) 
                   ref={fileInputRef}
                   id="pre-portrait"
                   type="file"
-                  accept="image/jpeg,image/png,image/webp"
+                  accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
                   onChange={handlePortraitPick}
                   className="hidden"
                 />
@@ -298,10 +318,15 @@ export function PreAuthCreateIntake({ initialDraft }: PreAuthCreateIntakeProps) 
                   type="button"
                   variant="outline"
                   size="sm"
+                  disabled={preparingPortrait}
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <ImagePlus className="mr-2 h-4 w-4" />
-                  {portraitPreviewUrl ? "Change portrait" : "Upload & crop portrait"}
+                  {preparingPortrait
+                    ? "Preparing portrait..."
+                    : portraitPreviewUrl
+                      ? "Change portrait"
+                      : "Upload & crop portrait"}
                 </Button>
                 {portraitPreviewUrl ? (
                   <Button type="button" variant="ghost" size="sm" onClick={handleRemovePortrait}>

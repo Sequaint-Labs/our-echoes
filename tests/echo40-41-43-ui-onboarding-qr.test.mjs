@@ -14,6 +14,7 @@ import {
   MAX_VIDEO_UPLOAD_BYTES,
   validateMediaFile,
 } from "../lib/media/client-image-prep-core.mjs"
+import { isVisitorPreviewForSite } from "../lib/tenancy/preview-cookie.ts"
 
 test("QR generator emits valid QR matrix and self-contained SVG", () => {
   const matrix = generateQrMatrix("https://peter.ourechoes.org")
@@ -183,4 +184,12 @@ test("Media validation aligns video cap at 50MB and detects HEIC/HEIF files", ()
   })
   assert.equal(overVideo.ok, false)
   assert.match(overVideo.error, /50MB/)
+})
+
+test("isVisitorPreviewForSite matches active preview slug case-insensitively and rejects others", () => {
+  assert.equal(isVisitorPreviewForSite("peter", "peter"), true)
+  assert.equal(isVisitorPreviewForSite(" Peter ", "PETER"), true)
+  assert.equal(isVisitorPreviewForSite("peter", "other-site"), false)
+  assert.equal(isVisitorPreviewForSite(undefined, "peter"), false)
+  assert.equal(isVisitorPreviewForSite("peter", null), false)
 })

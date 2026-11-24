@@ -15,6 +15,8 @@ import { PronounsField } from "@/components/forms/pronouns-field"
 import { ImageCropDialog } from "@/components/admin/image-crop-dialog"
 import { PENDING_CREATE_PORTRAIT_STORAGE_KEY } from "./pre-auth-intake"
 import { suggestMemorialSlugs } from "@/lib/create-flow/slug-suggestions.mjs"
+import { isHeicFile } from "@/lib/media/client-image-prep-core.mjs"
+import { prepareImageForUpload } from "@/lib/media/client-image-prep"
 import type { CreateMemorialIntakeDraft } from "@/lib/create-flow/intake-draft"
 import { createClient } from "@/lib/supabase/client"
 import { MEMORIAL_MEDIA_BUCKET } from "@/lib/supabase/storage"
@@ -64,6 +66,7 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
   const [stagedDataUrl, setStagedDataUrl] = useState<string | null>(null)
   const [pendingCropFile, setPendingCropFile] = useState<File | null>(null)
   const [cropDialogOpen, setCropDialogOpen] = useState(false)
+  const [preparingPortrait, setPreparingPortrait] = useState(false)
   const [uploadingPortrait, setUploadingPortrait] = useState(false)
   const portraitInputRef = useRef<HTMLInputElement | null>(null)
   const portraitUploadedRef = useRef(false)
@@ -148,11 +151,15 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
         }
 
         const { data: pub } = supabase.storage.from(MEMORIAL_MEDIA_BUCKET).getPublicUrl(path)
-        await saveMemorialBasics({
+        const saveRes = await saveMemorialBasics({
           siteId: targetSiteId,
           siteSlug: targetSiteSlug,
           heroImageUrl: pub.publicUrl,
         })
+        if (!saveRes.ok) {
+          toast.error(`Memorial created, but saving the portrait failed: ${saveRes.error}`)
+          return
+        }
 
         if (typeof window !== "undefined") {
           window.sessionStorage.removeItem(PENDING_CREATE_PORTRAIT_STORAGE_KEY)
@@ -425,10 +432,31 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
                     ref={portraitInputRef}
                     id="create-portrait"
                     type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={(e) => {
+                    accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
+                    onChange={async (e) => {
                       const f = e.target.files?.[0]
                       if (!f) return
+                      if (!f.type.startsWith("image/") && !isHeicFile(f)) {
+                        toast.error("Please select a JPG, PNG, WebP, or HEIC image for the portrait.")
+                        return
+                      }
+                      if (isHeicFile(f)) {
+                        setPreparingPortrait(true)
+                        try {
+                          const prepared = await prepareImageForUpload(f)
+                          setPendingCropFile(prepared)
+                          setCropDialogOpen(true)
+                        } catch (err) {
+                          const msg =
+                            err instanceof Error
+                              ? err.message
+                              : "Could not convert HEIC photo automatically. Please try a JPG or PNG image."
+                          toast.error(msg)
+                        } finally {
+                          setPreparingPortrait(false)
+                        }
+                        return
+                      }
                       setPendingCropFile(f)
                       setCropDialogOpen(true)
                     }}
@@ -438,10 +466,15 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
                     type="button"
                     variant="outline"
                     size="sm"
+                    disabled={preparingPortrait}
                     onClick={() => portraitInputRef.current?.click()}
                   >
                     <ImagePlus className="mr-2 h-4 w-4" />
-                    {portraitPreview ? "Change portrait" : "Upload & crop portrait"}
+                    {preparingPortrait
+                      ? "Preparing portrait..."
+                      : portraitPreview
+                        ? "Change portrait"
+                        : "Upload & crop portrait"}
                   </Button>
                   {portraitPreview ? (
                     <Button

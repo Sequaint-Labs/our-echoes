@@ -1,4 +1,5 @@
 import { Suspense } from "react"
+import { cookies } from "next/headers"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
 import { GalleryGrid } from "@/components/gallery/gallery-grid"
@@ -9,6 +10,10 @@ import { getMultipleHeartData } from "@/app/actions/hearts"
 import { getPlatformRolesForUser, getSiteRolesForUser } from "@/lib/authz/memberships"
 import { canManagePlatform } from "@/lib/authz/roles"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
+import {
+  isVisitorPreviewForSite,
+  PREVIEW_VISITOR_COOKIE_NAME,
+} from "@/lib/tenancy/preview-cookie"
 
 export const metadata = {
   title: "Photo Gallery",
@@ -122,8 +127,13 @@ export default async function GalleryPage({
   const siteContext = await resolveCurrentSite(params)
   const siteId = siteContext.site?.id ?? null
   const siteQuery = siteContext.site ? `?site=${siteContext.site.slug}` : ""
+  const cookieStore = await cookies()
+  const isVisitorPreview = isVisitorPreviewForSite(
+    cookieStore.get(PREVIEW_VISITOR_COOKIE_NAME)?.value,
+    siteContext.site?.slug,
+  )
 
-  const canViewFamily = await canViewFamilyContent(siteId)
+  const canViewFamily = isVisitorPreview ? false : await canViewFamilyContent(siteId)
 
   const media = await getMedia(siteId, canViewFamily)
   

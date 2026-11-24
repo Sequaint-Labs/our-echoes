@@ -116,6 +116,7 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
   const [activeTab, setActiveTab] = useState("media")
   const [loading, setLoading] = useState(false)
   const [showSignInPrompt, setShowSignInPrompt] = useState(false)
+  const [promptTab, setPromptTab] = useState<"media" | "message">("message")
   const router = useRouter()
   const supabase = createClient()
   const draftStorageKey = `oe_pending_contribute_draft_${siteSlug || "default"}`
@@ -150,12 +151,16 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
         messageTitle?: string
         messageContent?: string
         messageVisibility?: "public" | "family"
+        mediaVisibility?: "public" | "family"
       }
       if (parsed.tab === "message" || parsed.tab === "media") setActiveTab(parsed.tab)
       if (typeof parsed.messageTitle === "string") setMessageTitle(parsed.messageTitle)
       if (typeof parsed.messageContent === "string") setMessageContent(parsed.messageContent)
       if (parsed.messageVisibility === "public" || parsed.messageVisibility === "family") {
         setMessageVisibility(parsed.messageVisibility)
+      }
+      if (parsed.mediaVisibility === "public" || parsed.mediaVisibility === "family") {
+        setMediaVisibility(parsed.mediaVisibility)
       }
       if (userId) {
         window.sessionStorage.removeItem(draftStorageKey)
@@ -175,12 +180,14 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
             messageTitle,
             messageContent,
             messageVisibility,
+            mediaVisibility,
           }),
         )
       } catch {
         // ignore quota errors
       }
     }
+    setPromptTab(tab)
     setShowSignInPrompt(true)
   }
 
@@ -490,11 +497,12 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
         {!userId && showSignInPrompt ? (
           <div className="mx-6 mt-5 rounded-xl border border-gold/30 bg-secondary/45 p-4 text-sm">
             <p className="font-medium text-primary">
-              One quick step to publish your tribute
+              One quick step to publish your {promptTab === "media" ? "photos & videos" : "tribute"}
             </p>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Your message draft is saved right here in this browser. Sign in or create a free account so the family knows
-              who shared it — then we&apos;ll bring you straight back to submit.
+              {promptTab === "media"
+                ? "Sign in or create a free account so the family knows who shared these memories. Because browsers can\u2019t carry local files across sign-in, you\u2019ll re-select your photos or videos once we bring you right back here."
+                : "Your message draft is saved right here in this browser. Sign in or create a free account so the family knows who shared it \u2014 then we\u2019ll bring you straight back to submit."}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button
