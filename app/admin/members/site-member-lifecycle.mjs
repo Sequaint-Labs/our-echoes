@@ -221,6 +221,13 @@ export async function addOrUpdateSiteMemberWithDeps(deps, input) {
   const auth = await authorizeCaller({ authClient, adminClient: admin, siteId })
   if (!auth.ok) return auth
 
+  const siteState = !auth.isPlatformManager
+    ? await getSiteStewardshipState(admin, siteId)
+    : null
+  if (!auth.isPlatformManager && siteState?.dispute_hold_at) {
+    return { ok: false, error: memberLifecycleErrorMessage("dispute_hold") }
+  }
+
   let targetUserId = typeof input.targetUserId === "string" ? input.targetUserId.trim() : ""
   let createdTempPassword = null
   let isNewUser = false
@@ -269,13 +276,6 @@ export async function addOrUpdateSiteMemberWithDeps(deps, input) {
 
   if (auth.callerId === targetUserId) {
     return { ok: false, error: memberLifecycleErrorMessage("self_target") }
-  }
-
-  const siteState = !auth.isPlatformManager
-    ? await getSiteStewardshipState(admin, siteId)
-    : null
-  if (!auth.isPlatformManager && siteState?.dispute_hold_at) {
-    return { ok: false, error: memberLifecycleErrorMessage("dispute_hold") }
   }
 
   // For pre-existing users with a name provided: only fill in the name if the

@@ -1,6 +1,8 @@
 "use server"
 
+import { createHash } from "node:crypto"
 import { revalidatePath } from "next/cache"
+import { headers } from "next/headers"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { logActivity } from "@/lib/activity-log"
@@ -16,6 +18,25 @@ export type SubmitReportActionResult =
     }
   | { ok: false; error: string }
 
+async function buildAnonymousReporterFingerprint(): Promise<string | null> {
+  try {
+    const h = await headers()
+    const rawIp =
+      h.get("x-forwarded-for")?.split(",")[0]?.trim()
+      || h.get("x-real-ip")?.trim()
+      || ""
+    const ua = h.get("user-agent")?.trim() || ""
+    if (!rawIp && !ua) return "unknown"
+    const salt = process.env.SUPABASE_SERVICE_ROLE_KEY || "oe-report-salt"
+    return createHash("sha256")
+      .update(`${salt}|${rawIp}|${ua}`)
+      .digest("hex")
+      .slice(0, 32)
+  } catch {
+    return null
+  }
+}
+
 export async function submitFeedbackOrReportAction(input: {
   kind: "abuse_report" | "feedback"
   category: string
@@ -28,13 +49,17 @@ export async function submitFeedbackOrReportAction(input: {
   pageUrl?: string | null
 }): Promise<SubmitReportActionResult> {
   const supabase = await createClient()
+  const reporterFingerprint = await buildAnonymousReporterFingerprint()
   const result = (await submitPlatformReportWithDeps(
     {
       authClient: supabase,
       adminClientFactory: () => createAdminClient(),
       logActivity: (params: Parameters<typeof logActivity>[0]) => logActivity(params),
     },
-    input,
+    {
+      ...input,
+      reporterFingerprint,
+    },
   )) as SubmitReportActionResult
 
   if (result.ok) {
@@ -64,6 +89,15 @@ export async function screenSubmittedContributionAction(input: {
     data: { user },
   } = await supabase.auth.getUser()
 
+  if (!user?.id) {
+    return {
+      ok: true,
+      quarantined: false,
+      reasons: [],
+      rejectionReason: null,
+    }
+  }
+
   const result = (await screenAndQuarantineSubmissionWithDeps(
     {
       adminClientFactory: () => createAdminClient(),
@@ -71,7 +105,7 @@ export async function screenSubmittedContributionAction(input: {
     },
     {
       ...input,
-      authorUserId: user?.id ?? null,
+      authorUserId: user.id,
     },
   )) as ScreenSubmissionActionResult
 

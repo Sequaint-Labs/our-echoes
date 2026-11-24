@@ -44,6 +44,9 @@ END $$;
 CREATE INDEX IF NOT EXISTS sites_access_mode_idx
   ON public.sites (access_mode);
 
+ALTER TABLE public.comments
+  ADD COLUMN IF NOT EXISTS rejection_reason TEXT NULL;
+
 CREATE INDEX IF NOT EXISTS sites_dispute_hold_idx
   ON public.sites (dispute_hold_at)
   WHERE dispute_hold_at IS NOT NULL;

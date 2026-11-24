@@ -27,7 +27,8 @@ const SAMPLE_BASICS = {
   memorialBirthDate: "1945-03-14",
   memorialDeathDate: "2025-11-02",
   aboutSummary: "Beloved father, teacher, and gardener.",
-  heroImageUrl: "https://cdn.example.com/portraits/john.jpg",
+  heroImageUrl:
+    "https://iyxztfezlmxluntvkotn.supabase.co/storage/v1/object/public/memorial-media/u/john.jpg",
 }
 
 test("formatMemorialLifeDates formats birth and death ISO dates cleanly", () => {
@@ -37,13 +38,23 @@ test("formatMemorialLifeDates formats birth and death ISO dates cleanly", () => 
   assert.equal(formatMemorialLifeDates({}), null)
 })
 
-test("resolveSafePortraitUrl strips legacy placeholders and accepts https URLs", () => {
+test("resolveSafePortraitUrl prevents SSRF while accepting Supabase storage and OurEchoes HTTPS URLs", () => {
   assert.equal(resolveSafePortraitUrl("/memorial-hero-placeholder.svg"), null)
   assert.equal(resolveSafePortraitUrl("/peter-nelson-hero.png"), null)
   assert.equal(resolveSafePortraitUrl("javascript:alert(1)"), null)
+  assert.equal(resolveSafePortraitUrl("http://169.254.169.254/latest/meta-data/"), null)
+  assert.equal(resolveSafePortraitUrl("http://127.0.0.1/x.png"), null)
+  assert.equal(resolveSafePortraitUrl("https://localhost/hero.jpg"), null)
+  assert.equal(resolveSafePortraitUrl("https://evil.example.com/a.jpg"), null)
+  assert.equal(resolveSafePortraitUrl("https://user:pass@peter.ourechoes.org/hero.jpg"), null)
+  assert.equal(resolveSafePortraitUrl("https://peter.ourechoes.org:8443/hero.jpg"), null)
   assert.equal(
-    resolveSafePortraitUrl("https://cdn.example.com/john.jpg"),
-    "https://cdn.example.com/john.jpg",
+    resolveSafePortraitUrl("https://iyxztfezlmxluntvkotn.supabase.co/storage/v1/object/public/memorial-media/u/hero.jpg"),
+    "https://iyxztfezlmxluntvkotn.supabase.co/storage/v1/object/public/memorial-media/u/hero.jpg",
+  )
+  assert.equal(
+    resolveSafePortraitUrl("https://peter.ourechoes.org/portrait.jpg"),
+    "https://peter.ourechoes.org/portrait.jpg",
   )
 })
 

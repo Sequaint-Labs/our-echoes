@@ -27,7 +27,7 @@ async function fetchSafePortraitDataUri(url: string | null): Promise<string | nu
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 2500)
   try {
-    const response = await fetch(url, { signal: controller.signal })
+    const response = await fetch(url, { signal: controller.signal, redirect: "error" })
     if (!response.ok) return null
     const contentType = (response.headers.get("content-type") ?? "")
       .split(";")[0]

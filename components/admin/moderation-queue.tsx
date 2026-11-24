@@ -48,6 +48,7 @@ type CommentItem = {
   comment_text: string
   content_type: string
   status: "pending" | "approved" | "rejected"
+  rejection_reason?: string | null
   created_at: string
   profiles: { full_name: string | null; email: string | null } | null
 }
@@ -232,10 +233,7 @@ export function ModerationQueue({
 
   const handleApprove = async (id: string, type: "media" | "message" | "comment") => {
     const table = type === "media" ? "media" : type === "message" ? "messages" : "comments"
-    const payload =
-      type === "comment"
-        ? { status: "approved" as const }
-        : { status: "approved" as const, rejection_reason: null }
+    const payload = { status: "approved" as const, rejection_reason: null }
     const { error } = await supabase.from(table).update(payload).eq("id", id)
     if (error) {
       toast.error(error.message)
@@ -249,10 +247,7 @@ export function ModerationQueue({
 
   const handleUnpublish = async (id: string, type: "media" | "message" | "comment") => {
     const table = type === "media" ? "media" : type === "message" ? "messages" : "comments"
-    const payload =
-      type === "comment"
-        ? { status: "pending" as const }
-        : { status: "pending" as const, rejection_reason: null }
+    const payload = { status: "pending" as const, rejection_reason: null }
     const { error } = await supabase.from(table).update(payload).eq("id", id)
     if (error) {
       toast.error(error.message)
@@ -264,7 +259,7 @@ export function ModerationQueue({
 
   const handleMoveToPending = async (id: string, type: "media" | "message" | "comment") => {
     const table = type === "media" ? "media" : type === "message" ? "messages" : "comments"
-    const payload = type === "comment" ? { status: "pending" as const } : { status: "pending" as const, rejection_reason: null }
+    const payload = { status: "pending" as const, rejection_reason: null }
     const { error } = await supabase.from(table).update(payload).eq("id", id)
     if (error) {
       toast.error(error.message)
@@ -284,24 +279,16 @@ export function ModerationQueue({
     if (!selectedItem) return
 
     const table = actionType === "media" ? "media" : actionType === "message" ? "messages" : "comments"
-    if (actionType === "comment") {
-      const { error } = await supabase.from(table).update({ status: "rejected" }).eq("id", selectedItem.id)
-      if (error) {
-        toast.error(error.message)
-        return
-      }
-    } else {
-      const { error } = await supabase
-        .from(table)
-        .update({
-          status: "rejected",
-          rejection_reason: rejectReason || null,
-        })
-        .eq("id", selectedItem.id)
-      if (error) {
-        toast.error(error.message)
-        return
-      }
+    const { error } = await supabase
+      .from(table)
+      .update({
+        status: "rejected",
+        rejection_reason: rejectReason || null,
+      })
+      .eq("id", selectedItem.id)
+    if (error) {
+      toast.error(error.message)
+      return
     }
 
     // Send notification email

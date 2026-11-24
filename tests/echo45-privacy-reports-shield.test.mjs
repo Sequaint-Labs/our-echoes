@@ -411,50 +411,212 @@ test("Content Shield quarantines scam/slur/XSS payloads without false positives 
 
   const updates = []
   const insertedReports = []
-  const quarantineResult = await screenAndQuarantineSubmissionWithDeps(
-    {
-      adminClientFactory: () => ({
-        from(table) {
-          if (table === "messages") {
+  const storedRows = {
+    messages: {
+      "msg-99": {
+        id: "msg-99",
+        site_id: "site-1",
+        user_id: "troll-1",
+        status: "approved",
+        title: "Urgent",
+        content: "Connect your wallet seed phrase immediately for guaranteed profit",
+      },
+      "msg-clean": {
+        id: "msg-clean",
+        site_id: "site-1",
+        user_id: "victim-1",
+        status: "approved",
+        title: "Fond memory",
+        content: "We will always remember his kindness.",
+      },
+    },
+    comments: {
+      "cmt-1": {
+        id: "cmt-1",
+        site_id: "site-1",
+        user_id: "troll-2",
+        status: "approved",
+        comment_text: "Claim your free BTC reward via https://t.me/scamchannel",
+      },
+    },
+  }
+
+  const shieldAdminFactory = () => ({
+    from(table) {
+      if (table === "messages" || table === "comments") {
+        return {
+          select() {
             return {
-              update(patch) {
+              eq(_col, id) {
                 return {
-                  eq: async (_c, id) => {
-                    updates.push({ id, patch })
-                    return { error: null }
-                  },
+                  maybeSingle: async () => ({ data: storedRows[table][id] ?? null, error: null }),
                 }
               },
             }
-          }
-          if (table === "platform_reports") {
+          },
+          update(patch) {
             return {
-              insert: async (row) => {
-                insertedReports.push(row)
+              eq: async (_c, id) => {
+                updates.push({ table, id, patch })
                 return { error: null }
               },
             }
-          }
-          throw new Error(`unexpected table ${table}`)
-        },
-      }),
+          },
+        }
+      }
+      if (table === "platform_reports") {
+        return {
+          insert: async (row) => {
+            insertedReports.push(row)
+            return { error: null }
+          },
+        }
+      }
+      throw new Error(`unexpected table ${table}`)
     },
+  })
+
+  // Unauthenticated caller cannot reject arbitrary content
+  const unauthResult = await screenAndQuarantineSubmissionWithDeps(
+    { adminClientFactory: shieldAdminFactory },
+    {
+      siteId: "site-1",
+      contentType: "message",
+      contentId: "msg-clean",
+      text: "Connect your wallet seed phrase immediately for guaranteed profit",
+      authorUserId: null,
+    },
+  )
+  assert.equal(unauthResult.quarantined, false)
+  assert.equal(updates.length, 0)
+
+  // Non-owner cannot reject another user's clean content
+  const nonOwnerResult = await screenAndQuarantineSubmissionWithDeps(
+    { adminClientFactory: shieldAdminFactory },
+    {
+      siteId: "site-1",
+      contentType: "message",
+      contentId: "msg-clean",
+      text: "Connect your wallet seed phrase immediately for guaranteed profit",
+      authorUserId: "troll-1",
+    },
+  )
+  assert.equal(nonOwnerResult.quarantined, false)
+  assert.equal(updates.length, 0)
+
+  // Owner with clean stored text cannot trigger quarantine via client-supplied text
+  const cleanStoredResult = await screenAndQuarantineSubmissionWithDeps(
+    { adminClientFactory: shieldAdminFactory },
+    {
+      siteId: "site-1",
+      contentType: "message",
+      contentId: "msg-clean",
+      text: "Connect your wallet seed phrase immediately for guaranteed profit",
+      authorUserId: "victim-1",
+    },
+  )
+  assert.equal(cleanStoredResult.quarantined, false)
+  assert.equal(updates.length, 0)
+
+  // Owner's abusive stored message is quarantined
+  const quarantineResult = await screenAndQuarantineSubmissionWithDeps(
+    { adminClientFactory: shieldAdminFactory },
     {
       siteId: "site-1",
       contentType: "message",
       contentId: "msg-99",
-      text: "Connect your wallet seed phrase immediately for guaranteed profit",
       authorUserId: "troll-1",
     },
   )
 
   assert.equal(quarantineResult.quarantined, true)
   assert.equal(updates.length, 1)
+  assert.equal(updates[0].table, "messages")
   assert.equal(updates[0].patch.status, "rejected")
   assert.ok(updates[0].patch.rejection_reason.startsWith(SHIELD_QUARANTINE_PREFIX))
   assert.equal(insertedReports.length, 1)
   assert.equal(insertedReports[0].category, "shield_quarantine")
   assert.equal(insertedReports[0].is_urgent, true)
+
+  // Owner's abusive stored comment also writes SHIELD_QUARANTINE_PREFIX rejection_reason
+  const commentQuarantineResult = await screenAndQuarantineSubmissionWithDeps(
+    { adminClientFactory: shieldAdminFactory },
+    {
+      siteId: "site-1",
+      contentType: "comment",
+      contentId: "cmt-1",
+      authorUserId: "troll-2",
+    },
+  )
+  assert.equal(commentQuarantineResult.quarantined, true)
+  assert.equal(updates.length, 2)
+  assert.equal(updates[1].table, "comments")
+  assert.equal(updates[1].patch.status, "rejected")
+  assert.ok(updates[1].patch.rejection_reason.startsWith(SHIELD_QUARANTINE_PREFIX))
+})
+
+test("anonymous single-fingerprint report flood does not auto-hold, and unsafe pageUrl schemes are stripped", async () => {
+  const reports = []
+  const site = {
+    id: "site-anon",
+    slug: "anon-site",
+    published_at: "2026-11-23T00:00:00Z",
+    dispute_hold_at: null,
+  }
+  const adminClientFactory = () => ({
+    from(table) {
+      if (table === "sites") {
+        return {
+          select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { ...site }, error: null }) }) }),
+          update: (patch) => ({
+            eq: async () => {
+              Object.assign(site, patch)
+              return { error: null }
+            },
+          }),
+        }
+      }
+      if (table === "platform_reports") {
+        return {
+          select: () => ({ eq: () => ({ eq: async () => ({ data: [...reports], error: null }) }) }),
+          insert: (row) => {
+            const saved = { id: `rep-${reports.length + 1}`, ...row }
+            reports.push(saved)
+            return {
+              select: () => ({
+                single: async () => ({ data: { id: saved.id, is_urgent: saved.is_urgent }, error: null }),
+              }),
+            }
+          },
+        }
+      }
+      throw new Error(`unexpected table ${table}`)
+    },
+  })
+
+  for (let i = 0; i < 3; i += 1) {
+    const r = await submitPlatformReportWithDeps(
+      {
+        authClient: makeAuthClient({ userId: null }),
+        adminClientFactory,
+        now: new Date("2026-11-24T12:00:00Z"),
+      },
+      {
+        kind: "abuse_report",
+        category: "harassment_or_abuse",
+        siteId: "site-anon",
+        reporterFingerprint: "same-anon-fp",
+        pageUrl: i === 0 ? "javascript:alert(1)" : "data:text/html,<script>alert(1)</script>",
+        message: `Anonymous report ${i + 1}`,
+      },
+    )
+    assert.equal(r.ok, true)
+    assert.equal(r.autoHoldApplied, false)
+  }
+
+  assert.equal(site.dispute_hold_at, null)
+  assert.equal(reports[0].page_url, null)
+  assert.equal(reports[1].page_url, null)
 })
 
 test("Primary Steward protection and Dispute Hold enforcement across member lifecycle, deletion, and publish state", async () => {
@@ -620,4 +782,30 @@ test("Primary Steward protection and Dispute Hold enforcement across member life
   )
   assert.equal(releaseRes.ok, true)
   assert.equal(site.dispute_hold_at, null)
+
+  // Under Dispute Hold, inviting a brand-new email rejects BEFORE creating auth user/profile
+  site.dispute_hold_at = "2026-11-24T12:00:00Z"
+  let createUserCalls = 0
+  const holdMemberAdmin = () => ({
+    ...makeAdmin(),
+    auth: {
+      admin: {
+        listUsers: async () => ({ data: { users: [] }, error: null }),
+        createUser: async () => {
+          createUserCalls += 1
+          return { data: { user: { id: "new-user" } }, error: null }
+        },
+      },
+    },
+  })
+  const inviteBlocked = await addOrUpdateSiteMemberWithDeps(
+    {
+      authClient: makeAuthClient({ userId: "coadmin-2", siteRoles: ["memorial_admin"] }),
+      adminClientFactory: holdMemberAdmin,
+    },
+    { siteId: "site-1", email: "new-person@example.com", fullName: "New Person", role: "contributor" },
+  )
+  assert.equal(inviteBlocked.ok, false)
+  assert.match(inviteBlocked.error, /dispute hold/i)
+  assert.equal(createUserCalls, 0)
 })

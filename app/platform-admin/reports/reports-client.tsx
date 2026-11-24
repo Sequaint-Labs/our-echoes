@@ -327,16 +327,31 @@ export function PlatformReportsClient({
                       ) : (
                         <span>Reporter: anonymous</span>
                       )}
-                      {row.pageUrl ? (
-                        <a
-                          href={row.pageUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 underline hover:text-primary"
-                        >
-                          Source URL <ExternalLink className="h-3 w-3" />
-                        </a>
-                      ) : null}
+                      {(() => {
+                        const safeHref = (() => {
+                          if (!row.pageUrl) return null
+                          const trimmed = row.pageUrl.trim()
+                          if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed
+                          try {
+                            const parsed = new URL(trimmed)
+                            return parsed.protocol === "http:" || parsed.protocol === "https:"
+                              ? parsed.toString()
+                              : null
+                          } catch {
+                            return null
+                          }
+                        })()
+                        return safeHref ? (
+                          <a
+                            href={safeHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 underline hover:text-primary"
+                          >
+                            Source URL <ExternalLink className="h-3 w-3" />
+                          </a>
+                        ) : null
+                      })()}
                     </div>
 
                     <div className="grid gap-3 border-t border-border/60 pt-3 md:grid-cols-[180px_1fr_auto] md:items-end">
