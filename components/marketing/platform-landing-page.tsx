@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import {
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -28,6 +29,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { EditorialReveal } from "@/components/motion/editorial-reveal"
+import { SectionFold } from "@/components/motion/section-fold"
 import { FounderBandMotif } from "@/components/marketing/homepage-graphics"
 import { InteractiveMemorialPreview } from "@/components/marketing/interactive-memorial-preview"
 import { OriginStoryModule } from "@/components/origin-story/origin-story-module"
@@ -234,7 +236,7 @@ export function PlatformLandingPage({
   const currentSlide = SLIDESHOW_FRAMES[slideshowIndex] ?? SLIDESHOW_FRAMES[0]
 
   return (
-    <div className="relative">
+    <div className="relative overflow-x-clip">
       {/* Returning-User Strip */}
       {userMemorials.length > 0 && (
         <section
@@ -286,104 +288,106 @@ export function PlatformLandingPage({
         </section>
       )}
 
-      {/* 1. HERO: LINEN MONOGRAPH COVER + INTERACTIVE LIVING COLLAGE */}
-      <section className="bg-background px-3 py-5 sm:px-6 sm:py-8">
-        <div className="mx-auto max-w-6xl overflow-hidden rounded-3xl border border-[#CEDBD3] bg-[#EBF2EE] shadow-xs">
-          <div className="grid items-center gap-9 p-6 sm:p-10 lg:grid-cols-12 lg:gap-12 lg:p-12">
-            {/* Interactive Living Album Collage (Left 6 cols on desktop, tactile prints & note) */}
+      {/* 1. HERO: SINGLE-FOCUS LINEN MONOGRAPH COVER + PEEK TO SECTION 2 */}
+      <section className="flex min-h-[calc(100svh-9.5rem)] flex-col justify-center bg-background px-3 pt-4 pb-6 sm:px-6 sm:pt-7 sm:pb-8 md:min-h-[calc(100svh-12.5rem)] lg:pt-8 lg:pb-10">
+        <div className="mx-auto w-full max-w-6xl overflow-hidden rounded-3xl border border-[#CEDBD3] bg-[#EBF2EE] shadow-xs">
+          <div className="grid items-center gap-7 p-5 sm:gap-9 sm:p-10 lg:grid-cols-12 lg:gap-12 lg:p-12">
+            {/* Interactive Living Album Collage (Left 6 cols on desktop; compact overlapped layout on mobile) */}
             <div className="order-2 lg:order-1 lg:col-span-6">
               <div className="relative mx-auto max-w-[490px] sm:min-h-[465px]">
-                {/* Oval Portrait Card */}
-                <button
-                  type="button"
-                  onClick={() => setActiveCollageId("portrait")}
-                  className={cn(
-                    "relative block w-full max-w-[260px] mx-auto sm:ml-auto sm:mr-6 rounded-2xl border bg-[#FAFBF9] p-4 text-center transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2C4C46]",
-                    activeCollageId === "portrait"
-                      ? "z-30 -translate-y-1 border-[#C4A47C] ring-2 ring-[#C4A47C] shadow-xl"
-                      : "z-20 border-[#D4DFD8] shadow-md hover:-translate-y-0.5 hover:shadow-lg",
-                  )}
-                >
-                  <div
-                    className="mx-auto h-36 w-28 overflow-hidden border-2 border-[#C4A47C]/75 bg-[#EEF3F0] p-1 sm:h-40 sm:w-32"
-                    style={{ borderRadius: "50% / 44%" }}
+                <div className="grid grid-cols-2 items-end gap-2.5 sm:block">
+                  {/* Oval Portrait Card */}
+                  <button
+                    type="button"
+                    onClick={() => setActiveCollageId("portrait")}
+                    className={cn(
+                      "oe-collage-card relative block w-full cursor-pointer rounded-2xl border bg-[#FAFBF9] p-3 text-center sm:mx-auto sm:ml-auto sm:mr-6 sm:max-w-[260px] sm:p-4",
+                      activeCollageId === "portrait"
+                        ? "z-30 -translate-y-1 border-[#C4A47C] ring-2 ring-[#C4A47C] shadow-xl"
+                        : "z-20 border-[#D4DFD8] shadow-md",
+                    )}
                   >
-                    <img
-                      src="/images/homepage/preview-portrait.jpg"
-                      alt="Sample portrait of wildflowers in a sunlit ceramic pitcher"
-                      className="h-full w-full object-cover"
+                    <div
+                      className="mx-auto h-24 w-20 overflow-hidden border-2 border-[#C4A47C]/75 bg-[#EEF3F0] p-1 sm:h-40 sm:w-32"
                       style={{ borderRadius: "50% / 44%" }}
-                    />
-                  </div>
-                  <p className="mt-3 font-serif text-xl font-medium text-[#2C4C46]">
-                    Eleanor Margaret Vance
-                  </p>
-                  <p className="mt-0.5 text-[11px] uppercase tracking-[0.14em] text-[#61736D]">
-                    May 1944 &mdash; March 2026
-                  </p>
-                </button>
+                    >
+                      <img
+                        src="/images/homepage/preview-portrait.jpg"
+                        alt="Sample portrait of wildflowers in a sunlit ceramic pitcher"
+                        className="oe-collage-photo h-full w-full object-cover"
+                        style={{ borderRadius: "50% / 44%" }}
+                      />
+                    </div>
+                    <p className="mt-2 font-serif text-sm font-medium leading-tight text-[#2C4C46] sm:mt-3 sm:text-xl">
+                      Eleanor Margaret Vance
+                    </p>
+                    <p className="mt-0.5 text-[10px] uppercase tracking-[0.12em] text-[#61736D] sm:text-[11px] sm:tracking-[0.14em]">
+                      1944 &mdash; 2026
+                    </p>
+                  </button>
 
-                {/* Tilted Archival Print Card (swaps Coast <-> Morning Table) */}
-                <button
-                  type="button"
-                  onClick={() =>
-                    setActiveCollageId(snapshotIsTable ? "coast" : "table")
-                  }
-                  className={cn(
-                    "relative mt-4 block w-full max-w-[255px] rounded-xl border bg-white p-2.5 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2C4C46] sm:-mt-16",
-                    snapshotFocused
-                      ? "z-30 rotate-0 -translate-y-1 border-[#C4A47C] ring-2 ring-[#C4A47C] shadow-xl"
-                      : "z-10 -rotate-2 border-[#D4DFD8] shadow-md hover:rotate-0 hover:shadow-lg",
-                  )}
-                >
-                  <div className="aspect-[4/3] overflow-hidden rounded-lg bg-[#E4ECE7]">
-                    <img
-                      src={
-                        snapshotIsTable
-                          ? "/images/homepage/preview-gallery-table.jpg"
-                          : "/images/homepage/preview-gallery-coast.jpg"
-                      }
-                      alt={
-                        snapshotIsTable
-                          ? "Handwritten letters, film camera, and morning tea on an oak table"
-                          : "Footpath over coastal dunes by the North Sea"
-                      }
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                  <p className="mt-2 px-1 font-serif italic text-xs text-[#2C3A36]">
-                    {snapshotIsTable
-                      ? "Letters, film camera, and morning tea"
-                      : "St Andrews coast path, 1989"}
-                  </p>
-                  <p className="px-1 text-[11px] text-[#667772]">
-                    {snapshotIsTable
-                      ? "Added by Claire MacLeod · Kitchen window"
-                      : "Added by Arthur Vance"}
-                  </p>
-                </button>
+                  {/* Tilted Archival Print Card (swaps Coast <-> Morning Table) */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveCollageId(snapshotIsTable ? "coast" : "table")
+                    }
+                    className={cn(
+                      "oe-collage-card relative block w-full cursor-pointer rounded-xl border bg-white p-2 text-left sm:-mt-16 sm:max-w-[255px] sm:p-2.5",
+                      snapshotFocused
+                        ? "z-30 rotate-0 -translate-y-1 border-[#C4A47C] ring-2 ring-[#C4A47C] shadow-xl"
+                        : "z-10 -rotate-2 border-[#D4DFD8] shadow-md",
+                    )}
+                  >
+                    <div className="aspect-[4/3] overflow-hidden rounded-lg bg-[#E4ECE7]">
+                      <img
+                        src={
+                          snapshotIsTable
+                            ? "/images/homepage/preview-gallery-table.jpg"
+                            : "/images/homepage/preview-gallery-coast.jpg"
+                        }
+                        alt={
+                          snapshotIsTable
+                            ? "Handwritten letters, film camera, and morning tea on an oak table"
+                            : "Footpath over coastal dunes by the North Sea"
+                        }
+                        className="oe-collage-photo h-full w-full object-cover"
+                      />
+                    </div>
+                    <p className="mt-1.5 px-0.5 font-serif italic text-[11px] leading-snug text-[#2C3A36] sm:mt-2 sm:px-1 sm:text-xs">
+                      {snapshotIsTable
+                        ? "Letters, film camera, and morning tea"
+                        : "St Andrews coast path, 1989"}
+                    </p>
+                    <p className="px-0.5 text-[10px] text-[#667772] sm:px-1 sm:text-[11px]">
+                      {snapshotIsTable
+                        ? "Added by Claire MacLeod"
+                        : "Added by Arthur Vance"}
+                    </p>
+                  </button>
+                </div>
 
                 {/* Warm Linen Family Memory Card */}
                 <button
                   type="button"
                   onClick={() => setActiveCollageId("letter")}
                   className={cn(
-                    "relative mt-4 block w-full rounded-2xl border bg-[#FBF8F2] p-5 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2C4C46] sm:absolute sm:right-0 sm:bottom-2 sm:mt-0 sm:w-[63%]",
+                    "oe-collage-card relative -mt-3 block w-full cursor-pointer rounded-2xl border bg-[#FBF8F2] p-3.5 text-left sm:absolute sm:right-0 sm:bottom-2 sm:mt-0 sm:w-[63%] sm:p-5",
                     activeCollageId === "letter"
                       ? "z-30 rotate-0 -translate-y-1 border-[#C4A47C] ring-2 ring-[#C4A47C] shadow-xl"
-                      : "z-20 rotate-1 border-[#D8CEBC] shadow-lg hover:rotate-0",
+                      : "z-20 rotate-1 border-[#D8CEBC] shadow-lg",
                   )}
                 >
                   <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[#8E7351]">
                     Written memory
                   </p>
-                  <p className="mt-2 font-serif text-[15px] leading-relaxed text-[#2A3532]">
+                  <p className="mt-1.5 font-serif text-[13px] leading-relaxed text-[#2A3532] sm:mt-2 sm:text-[15px]">
                     &ldquo;Aunt Eleanor never rushed a visit. You stopped by for
                     twenty minutes and left two hours later with shortbread
                     wrapped in foil, cuttings from her hydrangea bush, and a book
                     she insisted you borrow.&rdquo;
                   </p>
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E6DEC9] pt-2.5 text-xs text-[#66756F]">
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E6DEC9] pt-2 text-[11px] text-[#66756F] sm:mt-3 sm:pt-2.5 sm:text-xs">
                     <span className="font-medium text-[#2C4C46]">
                       Claire MacLeod &middot; Niece
                     </span>
@@ -397,7 +401,7 @@ export function PlatformLandingPage({
               {/* Quiet Interactive Collage Pill Switcher */}
               <div
                 aria-label="Inspect parts of the sample memorial"
-                className="mt-4 flex flex-wrap items-center justify-center gap-1.5"
+                className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5 sm:mt-4"
               >
                 {(
                   [
@@ -414,10 +418,10 @@ export function PlatformLandingPage({
                       type="button"
                       onClick={() => setActiveCollageId(id)}
                       className={cn(
-                        "rounded-full border px-3 py-1 text-[11px] font-medium transition-colors",
+                        "rounded-full border px-3 py-1 text-[11px] font-medium transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs",
                         selected
                           ? "border-[#2C4C46] bg-[#2C4C46] text-white"
-                          : "border-[#C6D5CD] bg-[#FAFBF9] text-[#455953] hover:border-[#2C4C46]/60",
+                          : "border-[#C6D5CD] bg-[#FAFBF9] text-[#455953] hover:border-[#2C4C46]/70",
                       )}
                     >
                       {label}
@@ -436,11 +440,11 @@ export function PlatformLandingPage({
                 <span className="h-px flex-1 max-w-[72px] bg-[#C4A47C]" />
               </div>
 
-              <h1 className="mt-4 font-serif text-4xl font-medium leading-[1.09] tracking-tight text-[#1A2825] sm:text-5xl text-balance">
+              <h1 className="mt-3 font-serif text-[2rem] font-medium leading-[1.1] tracking-tight text-[#1A2825] sm:mt-4 sm:text-5xl text-balance">
                 Every person leaves behind a hundred stories no single relative knows.
               </h1>
 
-              <p className="mt-4 max-w-xl text-base leading-relaxed text-[#465853] sm:text-[17px]">
+              <p className="mt-3.5 max-w-xl text-[15px] leading-relaxed text-[#465853] sm:mt-4 sm:text-[17px]">
                 A college friend remembers their first flat. A cousin in Toronto
                 has three snapshots from the seventies. Give everyone who loved
                 them one calm web address to leave what they remember &mdash; from
@@ -449,21 +453,21 @@ export function PlatformLandingPage({
               </p>
 
               {/* Calm Cover Buttons (Hidden draft bar unfolds cleanly on click) */}
-              <div className="mt-7 flex flex-wrap items-center gap-3">
+              <div className="mt-5 flex flex-wrap items-center gap-3 sm:mt-7">
                 <Button
                   type="button"
                   size="lg"
                   aria-expanded={intakeOpen}
                   aria-controls="hero-intake-drawer"
                   onClick={handleOpenIntake}
-                  className="rounded-full bg-[#2C4C46] px-6 text-white hover:bg-[#233E39]"
+                  className="rounded-full bg-[#2C4C46] px-6 text-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#233E39] hover:shadow-md"
                 >
                   Start a memorial
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
                 <a
                   href="#example"
-                  className="inline-flex h-10 items-center rounded-full border border-[#BFD0C7] bg-[#FAFBF9] px-5 text-sm font-medium text-[#2C4C46] transition-colors hover:border-[#2C4C46]"
+                  className="inline-flex h-10 items-center rounded-full border border-[#BFD0C7] bg-[#FAFBF9] px-5 text-sm font-medium text-[#2C4C46] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#2C4C46] hover:shadow-xs"
                 >
                   See a sample page
                 </a>
@@ -530,7 +534,7 @@ export function PlatformLandingPage({
                 </div>
               </div>
 
-              <div className="mt-5">
+              <div className="mt-4 sm:mt-5">
                 <Link
                   href="/for-services"
                   className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4A5D57] transition-colors hover:text-[#2C4C46]"
@@ -543,7 +547,7 @@ export function PlatformLandingPage({
           </div>
 
           {/* Monograph Ledger Strip */}
-          <div className="grid grid-cols-2 gap-3 border-t border-[#CEDBD3] bg-[#E2ECE7]/80 px-6 py-3.5 text-xs text-[#354B46] lg:grid-cols-4 sm:px-10">
+          <div className="grid grid-cols-2 gap-2.5 border-t border-[#CEDBD3] bg-[#E2ECE7]/80 px-5 py-3 text-[11px] text-[#354B46] lg:grid-cols-4 sm:gap-3 sm:px-10 sm:py-3.5 sm:text-xs">
             <div>
               <span className="font-mono font-medium text-[#2C4C46]">
                 name.OurEchoes.org
@@ -555,40 +559,53 @@ export function PlatformLandingPage({
             <div>Full ZIP backup anytime</div>
           </div>
         </div>
-      </section>
 
-      {/* 2. INTERACTIVE SAMPLE MEMORIAL */}
-      <section
-        id="example"
-        className="scroll-mt-20 border-y border-border bg-secondary/70 py-16 md:py-20"
-      >
-        <div className="container mx-auto max-w-6xl px-4">
-          <EditorialReveal className="mx-auto mb-10 max-w-2xl text-center">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              Sample memorial
-            </p>
-            <h2 className="mt-2 font-serif text-3xl font-medium tracking-tight text-foreground sm:text-4xl">
-              See how a finished family page reads
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Each memorial gets its own web address, like{" "}
-              <span className="font-mono text-xs text-foreground">
-                eleanor-vance.OurEchoes.org
-              </span>
-              . Try another color palette below, or flip between her front page,
-              photo album, timeline, and letters from friends.
-            </p>
-          </EditorialReveal>
-
-          <EditorialReveal variant="unveil" delayMs={90}>
-            <InteractiveMemorialPreview />
-          </EditorialReveal>
+        {/* Gentle Scroll Hint Drawing Eye to Peeking Section 2 Lip */}
+        <div className="mt-4 flex justify-center sm:mt-6">
+          <a
+            href="#example"
+            className="group inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-[#4C605A] transition-colors hover:text-[#2C4C46]"
+          >
+            <span>Explore a sample memorial</span>
+            <ChevronDown className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-y-0.5" />
+          </a>
         </div>
       </section>
 
-      {/* 3. AROUND THE SERVICE & BEYOND (With Interactive Specimen Stage Reveal) */}
-      <section id="how-it-works" className="scroll-mt-20 bg-card py-16 md:py-22">
-        <div className="container mx-auto max-w-6xl px-4">
+      {/* 2. INTERACTIVE SAMPLE MEMORIAL (Folds up from blurred 3D edge peek below fold) */}
+      <section
+        id="example"
+        className="scroll-mt-16 px-3 pt-2 pb-16 sm:px-6 sm:pb-24 md:pb-32"
+      >
+        <SectionFold className="mx-auto max-w-[1360px] rounded-[2rem] border border-[#CFDCD5] bg-[#EAF1ED] px-4 py-16 shadow-[0_-18px_44px_-22px_rgba(26,44,40,0.14)] sm:rounded-[2.5rem] sm:px-8 sm:py-22 md:py-28 lg:flex lg:min-h-[84svh] lg:flex-col lg:justify-center">
+          <div className="mx-auto w-full max-w-6xl">
+            <EditorialReveal className="mx-auto mb-10 max-w-2xl text-center">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                Sample memorial
+              </p>
+              <h2 className="mt-2 font-serif text-3xl font-medium tracking-tight text-foreground sm:text-4xl">
+                See how a finished family page reads
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                Each memorial gets its own web address, like{" "}
+                <span className="font-mono text-xs text-foreground">
+                  eleanor-vance.OurEchoes.org
+                </span>
+                . Try another color palette below, or flip between her front page,
+                photo album, timeline, and letters from friends.
+              </p>
+            </EditorialReveal>
+
+            <EditorialReveal variant="unveil" delayMs={90}>
+              <InteractiveMemorialPreview />
+            </EditorialReveal>
+          </div>
+        </SectionFold>
+      </section>
+
+      {/* 3. AROUND THE SERVICE & BEYOND (Single-focus chapter with interactive cards & specimen stage) */}
+      <section id="how-it-works" className="scroll-mt-16 bg-card px-4 py-20 sm:py-28 md:py-32 lg:flex lg:min-h-[78svh] lg:flex-col lg:justify-center">
+        <SectionFold className="mx-auto w-full max-w-6xl">
           <EditorialReveal className="mx-auto mb-12 max-w-2xl text-center">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Around the service &amp; beyond
@@ -603,48 +620,58 @@ export function PlatformLandingPage({
             </p>
           </EditorialReveal>
 
-          <div className="grid gap-6 md:grid-cols-3">
+          <div className="grid gap-6 md:grid-cols-3 md:gap-8">
             {SERVICE_CARDS.map((card, idx) => {
               const isSelected = activeSpecimen === card.id
               return (
                 <EditorialReveal
                   key={card.id}
                   delayMs={idx * 85}
-                  className={cn(
-                    "flex flex-col justify-between rounded-2xl border p-6 transition-colors",
-                    isSelected
-                      ? "border-[#2C4C46] bg-[#EDF3F0]/65 shadow-sm"
-                      : "border-border bg-background/70",
-                  )}
                 >
-                  <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary/80">
-                      {card.step} &middot; {card.timing}
-                    </p>
-                    <h3 className="mt-2 font-serif text-xl font-medium leading-snug text-foreground">
-                      {card.title}
-                    </h3>
-                    <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
-                      {card.description}
-                    </p>
-                  </div>
+                  <article
+                    data-clickable="true"
+                    onClick={() =>
+                      setActiveSpecimen((prev) =>
+                        prev === card.id ? null : card.id,
+                      )
+                    }
+                    className={cn(
+                      "oe-interactive-card flex h-full cursor-pointer flex-col justify-between rounded-2xl border p-6 sm:p-7",
+                      isSelected
+                        ? "border-[#2C4C46] bg-[#EDF3F0]/75 shadow-md"
+                        : "border-border bg-background/80",
+                    )}
+                  >
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary/80">
+                        {card.step} &middot; {card.timing}
+                      </p>
+                      <h3 className="mt-2 font-serif text-xl font-medium leading-snug text-foreground">
+                        {card.title}
+                      </h3>
+                      <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+                        {card.description}
+                      </p>
+                    </div>
 
-                  <div className="mt-5 pt-3 border-t border-border/70">
-                    <button
-                      type="button"
-                      aria-expanded={isSelected}
-                      aria-controls="service-specimen-stage"
-                      onClick={() =>
-                        setActiveSpecimen((prev) =>
-                          prev === card.id ? null : card.id,
-                        )
-                      }
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:text-primary/80"
-                    >
-                      <span>{isSelected ? "Hide preview" : card.ctaLabel}</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+                    <div className="mt-6 border-t border-border/70 pt-3.5">
+                      <button
+                        type="button"
+                        aria-expanded={isSelected}
+                        aria-controls="service-specimen-stage"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setActiveSpecimen((prev) =>
+                            prev === card.id ? null : card.id,
+                          )
+                        }}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:text-primary/80"
+                      >
+                        <span>{isSelected ? "Hide preview" : card.ctaLabel}</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </article>
                 </EditorialReveal>
               )
             })}
@@ -659,7 +686,7 @@ export function PlatformLandingPage({
           >
             <div className="oe-drawer-inner">
               {activeSpecimen !== null ? (
-                <div className="mt-6 rounded-2xl border border-[#C8D7CF] bg-[#F5F9F7] p-6 shadow-xs sm:p-8">
+                <div className="mt-8 rounded-2xl border border-[#C8D7CF] bg-[#F5F9F7] p-6 shadow-xs sm:p-8">
                   <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-border/80 pb-4">
                     <div className="flex flex-wrap items-center gap-2">
                       {SERVICE_CARDS.map((tab) => (
@@ -935,24 +962,26 @@ export function PlatformLandingPage({
               ) : null}
             </div>
           </div>
-        </div>
+        </SectionFold>
       </section>
 
-      {/* 4. FOUNDER'S NOTE (Deep botanical slate band) */}
+      {/* 4. FOUNDER'S NOTE (Deep botanical slate chapter sheet) */}
       {shouldRenderOriginSurface(originStory.homeVisibility) ? (
-        <section className="relative overflow-hidden bg-[#1E3A37] py-16 text-[#F4F7F5] md:py-22">
-          <FounderBandMotif className="absolute -bottom-6 right-0 h-56 w-64" />
-          <div className="container relative z-10 mx-auto max-w-4xl px-4">
-            <EditorialReveal variant="unveil">
-              <OriginStoryModule content={originStory} variant="dark" />
-            </EditorialReveal>
-          </div>
+        <section className="px-3 py-6 sm:px-6 sm:py-10 md:py-14">
+          <SectionFold className="relative mx-auto max-w-[1360px] overflow-hidden rounded-[2rem] bg-[#1E3A37] px-5 py-20 text-[#F4F7F5] shadow-lg sm:rounded-[2.5rem] sm:px-10 sm:py-24 md:py-30">
+            <FounderBandMotif className="absolute -bottom-6 right-0 h-56 w-64" />
+            <div className="relative z-10 mx-auto max-w-4xl">
+              <EditorialReveal variant="unveil">
+                <OriginStoryModule content={originStory} variant="dark" />
+              </EditorialReveal>
+            </div>
+          </SectionFold>
         </section>
       ) : null}
 
-      {/* 5. PLAIN TERMS (2x2 Cards with Native <details> Progressive Details) */}
-      <section className="bg-background py-16 md:py-20">
-        <div className="container mx-auto max-w-5xl px-4">
+      {/* 5. PLAIN TERMS (2x2 Generously Spaced Cards with Tactile Hover & Native <details>) */}
+      <section className="bg-background px-4 py-20 sm:py-28 md:py-32 lg:flex lg:min-h-[76svh] lg:flex-col lg:justify-center">
+        <SectionFold className="mx-auto w-full max-w-5xl">
           <EditorialReveal className="mx-auto mb-12 max-w-2xl text-center">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Plain terms
@@ -962,12 +991,12 @@ export function PlatformLandingPage({
             </h2>
           </EditorialReveal>
 
-          <div className="grid gap-5 md:grid-cols-2">
+          <div className="grid gap-6 md:grid-cols-2 md:gap-8">
             {PLAIN_TERMS.map((item, idx) => (
               <EditorialReveal
                 key={item.title}
                 delayMs={idx * 75}
-                className="rounded-2xl border border-border bg-card p-6 shadow-2xs"
+                className="oe-interactive-card rounded-2xl border border-border bg-card p-6 shadow-2xs sm:p-7"
               >
                 <h3 className="font-serif text-xl font-medium text-foreground">
                   {item.title}
@@ -975,89 +1004,91 @@ export function PlatformLandingPage({
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                   {item.summary}
                 </p>
-                <details className="editorial-disclosure mt-3 text-xs text-primary">
+                <details className="editorial-disclosure mt-4 text-xs text-primary">
                   <summary className="font-medium hover:text-primary/80">
                     How this works
                   </summary>
-                  <div className="editorial-disclosure-body mt-2 border-l-2 border-[#C4A47C]/70 pl-3 leading-relaxed text-muted-foreground">
+                  <div className="editorial-disclosure-body mt-2.5 border-l-2 border-[#C4A47C]/70 pl-3 leading-relaxed text-muted-foreground">
                     <p>{item.detail}</p>
                   </div>
                 </details>
               </EditorialReveal>
             ))}
           </div>
-        </div>
+        </SectionFold>
       </section>
 
       {/* 6. COMMON QUESTIONS + CALM CLOSING */}
-      <section className="border-t border-border bg-secondary/55 py-16 md:py-20">
-        <div className="container mx-auto max-w-3xl px-4">
-          <EditorialReveal className="mb-10 text-center">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              Common questions
-            </p>
-            <h2 className="mt-2 font-serif text-3xl font-medium tracking-tight text-foreground sm:text-4xl">
-              Questions families often ask
-            </h2>
-          </EditorialReveal>
+      <section className="px-3 pt-6 pb-20 sm:px-6 sm:pb-28 md:pb-32">
+        <SectionFold className="mx-auto max-w-[1360px] rounded-[2rem] border border-border bg-secondary/60 px-4 py-20 sm:rounded-[2.5rem] sm:px-8 sm:py-24 md:py-28">
+          <div className="mx-auto max-w-3xl">
+            <EditorialReveal className="mb-10 text-center">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                Common questions
+              </p>
+              <h2 className="mt-2 font-serif text-3xl font-medium tracking-tight text-foreground sm:text-4xl">
+                Questions families often ask
+              </h2>
+            </EditorialReveal>
 
-          <EditorialReveal className="rounded-2xl border border-border bg-card px-6 py-2 shadow-2xs">
-            <Accordion type="single" collapsible className="w-full">
-              {BEREAVEMENT_FAQS.map((faq, index) => (
-                <AccordionItem
-                  key={index}
-                  value={`faq-${index}`}
-                  className="border-border"
+            <EditorialReveal className="rounded-2xl border border-border bg-card px-6 py-2 shadow-2xs">
+              <Accordion type="single" collapsible className="w-full">
+                {BEREAVEMENT_FAQS.map((faq, index) => (
+                  <AccordionItem
+                    key={index}
+                    value={`faq-${index}`}
+                    className="border-border"
+                  >
+                    <AccordionTrigger className="py-5 font-serif text-lg font-medium text-foreground hover:text-primary hover:no-underline">
+                      {faq.q}
+                    </AccordionTrigger>
+                    <AccordionContent className="pb-5 text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+                      {faq.a}
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
+            </EditorialReveal>
+
+            <EditorialReveal
+              variant="unveil"
+              className="mt-20 rounded-2xl border border-border bg-card p-8 text-center shadow-xs sm:p-10 md:mt-24"
+            >
+              <h2 className="font-serif text-3xl font-medium text-foreground sm:text-4xl">
+                Begin whenever you&rsquo;re ready
+              </h2>
+              <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+                All you need right now is their name. Dates, photographs, and
+                invitations can wait until you want to add them.
+              </p>
+              <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+                <Button
+                  asChild
+                  size="lg"
+                  className="rounded-full bg-primary px-7 text-primary-foreground shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-md"
+                  onClick={() =>
+                    trackCta("start_create_memorial", {
+                      source: "home_closing_cta",
+                    })
+                  }
                 >
-                  <AccordionTrigger className="py-5 font-serif text-lg font-medium text-foreground hover:text-primary hover:no-underline">
-                    {faq.q}
-                  </AccordionTrigger>
-                  <AccordionContent className="pb-5 text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
-                    {faq.a}
-                  </AccordionContent>
-                </AccordionItem>
-              ))}
-            </Accordion>
-          </EditorialReveal>
-
-          <EditorialReveal
-            variant="unveil"
-            className="mt-14 rounded-2xl border border-border bg-card p-8 text-center shadow-xs sm:p-10"
-          >
-            <h2 className="font-serif text-3xl font-medium text-foreground sm:text-4xl">
-              Begin whenever you&rsquo;re ready
-            </h2>
-            <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-              All you need right now is their name. Dates, photographs, and
-              invitations can wait until you want to add them.
-            </p>
-            <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Button
-                asChild
-                size="lg"
-                className="rounded-full bg-primary px-7 text-primary-foreground hover:bg-primary/90"
-                onClick={() =>
-                  trackCta("start_create_memorial", {
-                    source: "home_closing_cta",
-                  })
-                }
-              >
-                <Link href="/create">
-                  <Heart className="mr-2 h-4 w-4" />
-                  Start a memorial
-                </Link>
-              </Button>
-              <Button
-                asChild
-                size="lg"
-                variant="outline"
-                className="rounded-full"
-              >
-                <Link href="/for-services">Read the service guide</Link>
-              </Button>
-            </div>
-          </EditorialReveal>
-        </div>
+                  <Link href="/create">
+                    <Heart className="mr-2 h-4 w-4" />
+                    Start a memorial
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  size="lg"
+                  variant="outline"
+                  className="rounded-full transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs"
+                >
+                  <Link href="/for-services">Read the service guide</Link>
+                </Button>
+              </div>
+            </EditorialReveal>
+          </div>
+        </SectionFold>
       </section>
     </div>
   )
