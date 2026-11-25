@@ -17,7 +17,7 @@ Keep ADRs short, practical, and linked to the architecture source of truth.
 - File name format: `NNNN-short-kebab-case-title.md`
 - Numbering: increment by 1 (0001, 0002, ...)
 - Allowed status values: `Proposed`, `Accepted`, `Superseded`, `Deprecated`
-- Canonical role terms: `Platform Owner`, `Platform Admin`, `Memorial Admin`, `Contributor`, `Visitor` (see ADR-0019; `Memorial Owner` is retired)
+- Canonical role terms: `Platform Owner`, `Platform Admin`, `Memorial Admin`, `Contributor`, `Visitor` (see ADR-0019 and ADR-0024; `Memorial Owner` is retired, and `Visitor` is behavior-based rather than stored)
 
 ## ADR Index
 
@@ -46,6 +46,8 @@ Keep ADRs short, practical, and linked to the architecture source of truth.
 | 0020 | One-time EUR donation flow via Stripe Checkout | Accepted | 2026-04-26 | [ADR](0020-stripe-donation-flow.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
 | 0021 | Memorial publish / unpublish (draft mode) | Accepted | 2026-04-27 | [ADR](0021-memorial-publish-unpublish.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
 | 0022 | Canonical platform host is `www.ourechoes.org` | Accepted | 2026-04-26 | [ADR](0022-canonical-host-is-www.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
+| 0023 | Site health activity log and setup reminder workflow | Accepted | 2026-04-28 | [ADR](0023-site-health-activity-and-reminder-workflow.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
+| 0024 | Visitor behavior-only model and profile name split | Accepted | 2026-04-28 | [ADR](0024-visitor-behavior-only-and-profile-name-split.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
 | 0028 | Editorial UI design system refresh, pre-auth onboarding, and Share & Service Kit | Accepted | 2026-11-24 | [ADR](0028-editorial-ui-refresh-onboarding-and-share-kit.md), [Architecture](../architecture/ARCHITECTURE.md), [Memory](../memory/CHANGELOG.md) |
 
 
