@@ -46,8 +46,8 @@ This file mirrors `/Users/bryannelson/.cursor/plans/our_echoes_multisite_09421be
 
 ## Progress Snapshot
 - Current phase: Phase 9/10 - Policy / moderation polish + media reporting
-- Current status: Donations track complete; remaining work is Phase 9 policy/legal + Phase 10 reporting + Phase 12 compliance gates
-- Last synced from external source: 2026-04-26
+- Current status: Donations track complete; site health and identity-model refinements shipped; remaining work is Phase 9 policy/legal + Phase 10 reporting + Phase 12 compliance gates
+- Last synced from external source: 2026-04-28
 - Checklist:
   - [x] Phase 1 - Baseline clone and architecture foundation
   - [x] Phase 2 - Canonical domain and host routing (canonical platform host now `www.ourechoes.org`; outbound URLs go through `lib/env/site-origin.ts` per [ADR-0022](../adr/0022-canonical-host-is-www.md))
@@ -79,7 +79,9 @@ This file mirrors `/Users/bryannelson/.cursor/plans/our_echoes_multisite_09421be
   - Phase 10 now has a platform admin media reporting surface at `/admin/reporting/media` with per-site/global photo, video, and upload-failure counts by date window.
   - Create memorial onboarding now starts pre-auth with a note from Bryan and memorial-person intake, then carries draft details through auth into post-auth setup.
   - Auth callback continuation now uses a short-lived redirect cookie to keep callback URLs stable while preserving post-auth destination paths.
-  - Memorial Basics editor on `/admin/site-setup` now lets Memorial Owners/Admins (and Platform Admins) update name, relation, pronouns, dates, hero image, and about summary post-creation; hero uploads go directly to `MEMORIAL_MEDIA_BUCKET` from the browser and only changed `site_settings` keys are upserted (logged as `memorial_basics_updated`).
+  - Memorial Basics editor on `/admin/site-setup` now lets Memorial Admins (and Platform Admins) update name, relation, pronouns, dates, hero image, and about summary post-creation; hero uploads go directly to `MEMORIAL_MEDIA_BUCKET` from the browser and only changed `site_settings` keys are upserted (logged as `memorial_basics_updated`).
+  - [x] Site health telemetry and reminder workflow shipped: `site_activity_log` + `sites.last_admin_activity_at`/`sites.reminder_sent_at`, weighted completeness score, and platform-admin site health badges/filters with a 7-day-gated reminder email action. ([ADR-0023](../adr/0023-site-health-activity-and-reminder-workflow.md))
+  - [x] Identity model refinements shipped: `Visitor` is behavior-only (not a managed membership role), first contribution auto-creates `Contributor` membership, and profiles now store `first_name`/`last_name` with `full_name` compatibility. ([ADR-0024](../adr/0024-visitor-behavior-only-and-profile-name-split.md))
   - [x] Memorial homepage and About page are now fully data-driven — all hardcoded "Peter Nelson" template content removed from `app/(main)/page.tsx` and `app/(main)/about/page.tsx`; new editable `site_settings` keys `hero_quote`, `about_intro`, `about_body`, `about_service_details` exposed in the Memorial Basics editor; legacy MacArthur poem block and "Beloved Family" hardcoded names dropped (sites that want a poem can put it in `about_body`).
   - [x] Timeline site-scoping bug fix - every read and mutation in `app/admin/timeline/**`, `app/(main)/timeline/page.tsx`, `lib/timeline-event-types.server.ts`, and `components/admin/timeline-event-types-editor.tsx` now requires and applies `.eq("site_id", ...)` against the site resolved by `resolveCurrentSite()`; admin page is now a server wrapper that passes `siteId` to the new `timeline-editor-client.tsx`. Reseed via idempotent `scripts/ops/reseed-timeline-event-types.mjs` (no-op when defaults already present).
   - [x] Multisite readiness audit completed; new sites render blank/data-driven; outstanding items below.
@@ -98,7 +100,7 @@ This file mirrors `/Users/bryannelson/.cursor/plans/our_echoes_multisite_09421be
 - **Template-on-create:** every new site instantiates from a memorial template based on current design.
 - **Sample data:** initialize editable sample/demo data for name, hero/profile image, dates, messages, timeline events, gallery/photos, and about content.
 - **Admin UX:** each sample section in CMS is directly clickable to open upload/edit flow.
-- **Roles:** Platform Owner, Platform Admin, Memorial Owner, Memorial Admin, Contributor, Visitor.
+- **Roles:** Platform Owner, Platform Admin, Memorial Admin, Contributor, Visitor (behavior-only public viewer; not a stored role).
 - **RLS:** strict deny-by-default Supabase/Postgres RLS on every exposed table.
 - **Design governance:** platform-managed theme catalog and layout/design versions; site migration is opt-in with rollback.
 - **Service positioning:** free forever, or as long as Platform Owner can sustain it.
@@ -152,8 +154,8 @@ This file mirrors `/Users/bryannelson/.cursor/plans/our_echoes_multisite_09421be
 - Add `site_id` to all tenant-scoped content tables.
 - Apply strict role mapping:
   - Platform Owner/Admin: global control.
-  - Memorial Owner/Admin/Contributor: site-scoped control.
-  - Visitor: published-content read-only.
+  - Memorial Admin/Contributor: site-scoped control.
+  - Visitor: published-content read-only behavior, not a stored role.
 - **RLS implementation requirements:**
   - Enable RLS on every exposed table (especially `public` schema).
   - Deny-by-default posture (no broad allow policies).
@@ -169,7 +171,7 @@ This file mirrors `/Users/bryannelson/.cursor/plans/our_echoes_multisite_09421be
 - Build self-serve create flow (`app/create`) with slug validation + availability.
 - On success:
   - create site at `name.ourechoes.org`,
-  - assign creator as Memorial Owner,
+  - assign creator as Memorial Admin,
   - instantiate site template from current design,
   - seed editable sample/demo content for key memorial fields.
 - Build memorial admin starter dashboard where each seeded section is clickable and opens direct upload/edit flow.
