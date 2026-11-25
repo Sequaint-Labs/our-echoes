@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   ExternalLink,
   Eye,
   Heart,
@@ -61,6 +62,40 @@ function buildTenantHref(slug: string, path = "/"): string {
     return `http://${slug}.localhost:${port}${cleanPath}`
   }
   return `https://${slug}.ourechoes.org${cleanPath}`
+}
+
+function ChapterNextLink({
+  href,
+  label,
+  direction = "down",
+  className,
+}: {
+  href: string
+  label: string
+  direction?: "down" | "up"
+  className?: string
+}) {
+  return (
+    <div className={cn("mt-7 flex justify-center sm:mt-9 md:mt-10", className)}>
+      <a
+        href={href}
+        className="oe-chapter-skip-link group inline-flex items-center gap-2 rounded-full border border-[#D4E0DA]/80 bg-card/75 text-xs font-medium text-[#435852] shadow-2xs backdrop-blur-[2px] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#2C4C46]/45 hover:bg-card hover:text-[#1E3A37] hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#1E3A37] sm:text-[13px]"
+      >
+        <span>{label}</span>
+        {direction === "up" ? (
+          <ChevronUp
+            aria-hidden="true"
+            className="h-3.5 w-3.5 text-[#2C4C46]/80 transition-transform duration-300 group-hover:-translate-y-0.5"
+          />
+        ) : (
+          <ChevronDown
+            aria-hidden="true"
+            className="h-3.5 w-3.5 text-[#2C4C46]/80 transition-transform duration-300 group-hover:translate-y-0.5"
+          />
+        )}
+      </a>
+    </div>
+  )
 }
 
 const SLIDESHOW_FRAMES = [
@@ -234,9 +269,10 @@ export function PlatformLandingPage({
   const snapshotIsTable = activeCollageId === "table"
   const snapshotFocused = activeCollageId === "coast" || activeCollageId === "table"
   const currentSlide = SLIDESHOW_FRAMES[slideshowIndex] ?? SLIDESHOW_FRAMES[0]
+  const showFounderNote = shouldRenderOriginSurface(originStory.homeVisibility)
 
   return (
-    <div className="relative overflow-x-clip">
+    <div id="top" className="scroll-mt-20 relative overflow-x-clip">
       {/* Returning-User Strip */}
       {userMemorials.length > 0 && (
         <section
@@ -289,12 +325,12 @@ export function PlatformLandingPage({
       )}
 
       {/* 1. HERO: SINGLE-FOCUS LINEN MONOGRAPH COVER + PEEK TO SECTION 2 */}
-      <section className="flex min-h-[calc(100svh-10.5rem)] flex-col justify-center bg-background px-3 pt-4 pb-6 sm:px-6 sm:pt-7 sm:pb-8 md:min-h-[calc(100svh-14rem)] lg:pt-8 lg:pb-10">
-        <div className="mx-auto w-full max-w-6xl overflow-hidden rounded-3xl border border-[#CEDBD3] bg-[#EBF2EE] shadow-xs">
-          <div className="grid items-center gap-7 p-5 sm:gap-9 sm:p-10 lg:grid-cols-12 lg:gap-12 lg:p-12">
+      <section className="flex min-h-[calc(100svh-10.5rem)] flex-col justify-center bg-background px-4 pt-4 pb-5 sm:px-8 sm:pt-5 sm:pb-6 md:min-h-[calc(100svh-15rem)] lg:px-12 lg:pt-5 lg:pb-6">
+        <div className="mx-auto w-full max-w-3xl overflow-hidden rounded-[1.75rem] border border-[#CEDBD3] bg-[#EBF2EE] shadow-xs sm:rounded-[2.25rem] lg:max-w-6xl">
+          <div className="grid items-center gap-8 p-6 sm:gap-10 sm:p-10 md:p-12 lg:grid-cols-12 lg:gap-12 lg:p-10 xl:p-11">
             {/* Interactive Living Album Collage (Left 6 cols on desktop; compact overlapped layout on mobile) */}
             <div className="order-2 lg:order-1 lg:col-span-6">
-              <div className="relative mx-auto max-w-[490px] sm:min-h-[465px]">
+              <div className="relative mx-auto max-w-[490px] sm:min-h-[415px] lg:min-h-[435px]">
                 <div className="grid grid-cols-2 items-end gap-2.5 sm:block">
                   {/* Oval Portrait Card */}
                   <button
@@ -308,7 +344,7 @@ export function PlatformLandingPage({
                     )}
                   >
                     <div
-                      className="mx-auto h-24 w-20 overflow-hidden border-2 border-[#C4A47C]/75 bg-[#EEF3F0] p-1 sm:h-40 sm:w-32"
+                      className="mx-auto h-24 w-20 overflow-hidden border-2 border-[#C4A47C]/75 bg-[#EEF3F0] p-1 sm:h-36 sm:w-28 lg:h-40 lg:w-32"
                       style={{ borderRadius: "50% / 44%" }}
                     >
                       <img
@@ -547,7 +583,7 @@ export function PlatformLandingPage({
           </div>
 
           {/* Monograph Ledger Strip */}
-          <div className="grid grid-cols-2 gap-2.5 border-t border-[#CEDBD3] bg-[#E2ECE7]/80 px-5 py-3 text-[11px] text-[#354B46] lg:grid-cols-4 sm:gap-3 sm:px-10 sm:py-3.5 sm:text-xs">
+          <div className="grid grid-cols-2 gap-2.5 border-t border-[#CEDBD3] bg-[#E2ECE7]/80 px-6 py-3.5 text-[11px] text-[#354B46] lg:grid-cols-4 sm:gap-3 sm:px-10 sm:py-3.5 sm:text-xs lg:px-10 xl:px-11">
             <div>
               <span className="font-mono font-medium text-[#2C4C46]">
                 name.OurEchoes.org
@@ -561,25 +597,21 @@ export function PlatformLandingPage({
         </div>
 
         {/* Gentle Scroll Hint Drawing Eye to Peeking Section 2 Lip */}
-        <div className="mt-4 flex justify-center sm:mt-6">
-          <a
-            href="#example"
-            className="group inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-[#4C605A] transition-colors hover:text-[#2C4C46]"
-          >
-            <span>Explore a sample memorial</span>
-            <ChevronDown className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-y-0.5" />
-          </a>
-        </div>
+        <ChapterNextLink
+          href="#example"
+          label="Explore a sample memorial"
+          className="mt-4 sm:mt-5"
+        />
       </section>
 
       {/* 2. INTERACTIVE SAMPLE MEMORIAL (Folds up from blurred 3D edge peek below fold) */}
       <section
         id="example"
-        className="scroll-mt-16 px-3 pt-2 pb-16 sm:px-6 sm:pb-24 md:pb-32"
+        className="scroll-mt-20 px-4 pt-3 pb-8 sm:px-8 sm:pt-4 sm:pb-12 md:pb-14 lg:px-12"
       >
-        <SectionFold className="mx-auto max-w-[1360px] rounded-[2rem] border border-[#CFDCD5] border-t-2 border-t-white/80 bg-[#EAF1ED] px-4 py-16 shadow-[0_-22px_50px_-18px_rgba(24,44,40,0.18),0_24px_56px_-24px_rgba(24,44,40,0.12)] sm:rounded-[2.5rem] sm:px-8 sm:py-22 md:py-28 lg:flex lg:min-h-[84svh] lg:flex-col lg:justify-center">
-          <div className="mx-auto w-full max-w-6xl">
-            <EditorialReveal className="mx-auto mb-10 max-w-2xl text-center">
+        <SectionFold className="mx-auto max-w-6xl rounded-[1.75rem] border border-[#CFDCD5] border-t-2 border-t-white/85 bg-[#EAF1ED] px-5 py-11 shadow-[0_-22px_50px_-18px_rgba(24,44,40,0.18),0_24px_56px_-24px_rgba(24,44,40,0.11)] sm:rounded-[2.25rem] sm:px-10 sm:py-16 md:px-12 md:py-20 lg:px-14 lg:py-22">
+          <div className="mx-auto w-full max-w-5xl">
+            <EditorialReveal className="mx-auto mb-9 max-w-2xl text-center sm:mb-11">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 Sample memorial
               </p>
@@ -601,13 +633,17 @@ export function PlatformLandingPage({
             </EditorialReveal>
           </div>
         </SectionFold>
+        <ChapterNextLink
+          href="#how-it-works"
+          label="How it works around a service"
+        />
       </section>
 
       {/* 3. AROUND THE SERVICE & BEYOND (Single-focus chapter with interactive cards & specimen stage) */}
-      <section id="how-it-works" className="scroll-mt-16 px-3 py-12 sm:px-6 sm:py-20 md:py-24">
-        <SectionFold className="mx-auto max-w-[1360px] rounded-[2rem] border border-[#D5E1DA] border-t-2 border-t-white bg-card px-4 py-16 shadow-[0_-22px_50px_-18px_rgba(24,44,40,0.16),0_24px_56px_-24px_rgba(24,44,40,0.1)] sm:rounded-[2.5rem] sm:px-8 sm:py-22 md:py-28 lg:flex lg:min-h-[78svh] lg:flex-col lg:justify-center">
-          <div className="mx-auto w-full max-w-6xl">
-          <EditorialReveal className="mx-auto mb-12 max-w-2xl text-center">
+      <section id="how-it-works" className="scroll-mt-20 px-4 py-8 sm:px-8 sm:py-12 md:py-14 lg:px-12">
+        <SectionFold className="mx-auto max-w-6xl rounded-[1.75rem] border border-[#D5E1DA] border-t-2 border-t-white bg-card px-5 py-11 shadow-[0_-22px_50px_-18px_rgba(24,44,40,0.16),0_24px_56px_-24px_rgba(24,44,40,0.1)] sm:rounded-[2.25rem] sm:px-10 sm:py-16 md:px-12 md:py-20 lg:px-16 lg:py-22">
+          <div className="mx-auto w-full max-w-5xl">
+          <EditorialReveal className="mx-auto mb-9 max-w-2xl text-center sm:mb-12">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Around the service &amp; beyond
             </p>
@@ -621,7 +657,7 @@ export function PlatformLandingPage({
             </p>
           </EditorialReveal>
 
-          <div className="grid gap-6 md:grid-cols-3 md:gap-8">
+          <div className="grid gap-5 sm:gap-7 md:grid-cols-3 lg:gap-8">
             {SERVICE_CARDS.map((card, idx) => {
               const isSelected = activeSpecimen === card.id
               return (
@@ -637,7 +673,7 @@ export function PlatformLandingPage({
                       )
                     }
                     className={cn(
-                      "oe-interactive-card flex h-full cursor-pointer flex-col justify-between rounded-2xl border p-6 sm:p-7",
+                      "oe-interactive-card flex h-full cursor-pointer flex-col justify-between rounded-2xl border p-6 sm:p-7 lg:p-8",
                       isSelected
                         ? "border-[#2C4C46] bg-[#EDF3F0]/75 shadow-md"
                         : "border-border bg-background/80",
@@ -965,12 +1001,20 @@ export function PlatformLandingPage({
           </div>
           </div>
         </SectionFold>
+        <ChapterNextLink
+          href={showFounderNote ? "#founder-note" : "#plain-terms"}
+          label={
+            showFounderNote
+              ? "Why we built OurEchoes"
+              : "What you won’t have to worry about"
+          }
+        />
       </section>
 
       {/* 4. FOUNDER'S NOTE (Deep botanical slate chapter sheet) */}
-      {shouldRenderOriginSurface(originStory.homeVisibility) ? (
-        <section className="px-3 py-6 sm:px-6 sm:py-10 md:py-14">
-          <SectionFold className="relative mx-auto max-w-[1360px] overflow-hidden rounded-[2rem] bg-[#1E3A37] px-5 py-20 text-[#F4F7F5] shadow-lg sm:rounded-[2.5rem] sm:px-10 sm:py-24 md:py-30">
+      {showFounderNote ? (
+        <section id="founder-note" className="scroll-mt-20 px-4 py-8 sm:px-8 sm:py-12 md:py-14 lg:px-12">
+          <SectionFold className="relative mx-auto max-w-6xl overflow-hidden rounded-[1.75rem] border border-[#2B4F4A] border-t-2 border-t-[#52827A]/60 bg-[#1E3A37] px-6 py-14 text-[#F4F7F5] shadow-[0_-22px_50px_-18px_rgba(18,35,32,0.26),0_24px_56px_-24px_rgba(18,35,32,0.2)] sm:rounded-[2.25rem] sm:px-12 sm:py-20 md:px-16 md:py-24">
             <FounderBandMotif className="absolute -bottom-6 right-0 h-56 w-64" />
             <div className="relative z-10 mx-auto max-w-4xl">
               <EditorialReveal variant="unveil">
@@ -978,14 +1022,18 @@ export function PlatformLandingPage({
               </EditorialReveal>
             </div>
           </SectionFold>
+          <ChapterNextLink
+            href="#plain-terms"
+            label="What you won’t have to worry about"
+          />
         </section>
       ) : null}
 
       {/* 5. PLAIN TERMS (2x2 Generously Spaced Cards with Tactile Hover & Native <details>) */}
-      <section className="bg-background px-3 py-12 sm:px-6 sm:py-20 md:py-24">
-        <SectionFold className="mx-auto max-w-[1360px] rounded-[2rem] border border-[#D5E1DA] border-t-2 border-t-white bg-[#F6F9F7] px-4 py-16 shadow-[0_-22px_50px_-18px_rgba(24,44,40,0.16),0_24px_56px_-24px_rgba(24,44,40,0.1)] sm:rounded-[2.5rem] sm:px-8 sm:py-22 md:py-28 lg:flex lg:min-h-[76svh] lg:flex-col lg:justify-center">
+      <section id="plain-terms" className="scroll-mt-20 bg-background px-4 py-8 sm:px-8 sm:py-12 md:py-14 lg:px-12">
+        <SectionFold className="mx-auto max-w-6xl rounded-[1.75rem] border border-[#D5E1DA] border-t-2 border-t-white bg-[#F6F9F7] px-5 py-11 shadow-[0_-22px_50px_-18px_rgba(24,44,40,0.16),0_24px_56px_-24px_rgba(24,44,40,0.1)] sm:rounded-[2.25rem] sm:px-10 sm:py-16 md:px-12 md:py-20 lg:px-16 lg:py-22">
           <div className="mx-auto w-full max-w-5xl">
-          <EditorialReveal className="mx-auto mb-12 max-w-2xl text-center">
+          <EditorialReveal className="mx-auto mb-9 max-w-2xl text-center sm:mb-12">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Plain terms
             </p>
@@ -994,12 +1042,12 @@ export function PlatformLandingPage({
             </h2>
           </EditorialReveal>
 
-          <div className="grid gap-6 md:grid-cols-2 md:gap-8">
+          <div className="grid gap-5 sm:gap-7 md:grid-cols-2 lg:gap-8">
             {PLAIN_TERMS.map((item, idx) => (
               <EditorialReveal
                 key={item.title}
                 delayMs={idx * 75}
-                className="oe-interactive-card rounded-2xl border border-border bg-card p-6 shadow-2xs sm:p-7"
+                className="oe-interactive-card rounded-2xl border border-border bg-card p-6 shadow-2xs sm:p-7 lg:p-8"
               >
                 <h3 className="font-serif text-xl font-medium text-foreground">
                   {item.title}
@@ -1020,11 +1068,15 @@ export function PlatformLandingPage({
           </div>
           </div>
         </SectionFold>
+        <ChapterNextLink
+          href="#questions"
+          label="Questions families often ask"
+        />
       </section>
 
       {/* 6. COMMON QUESTIONS + CALM CLOSING */}
-      <section className="px-3 pt-6 pb-20 sm:px-6 sm:pb-28 md:pb-32">
-        <SectionFold className="mx-auto max-w-[1360px] rounded-[2rem] border border-border bg-secondary/60 px-4 py-20 sm:rounded-[2.5rem] sm:px-8 sm:py-24 md:py-28">
+      <section id="questions" className="scroll-mt-20 px-4 pt-8 pb-16 sm:px-8 sm:pt-12 sm:pb-22 md:pt-14 md:pb-26 lg:px-12">
+        <SectionFold className="mx-auto max-w-6xl rounded-[1.75rem] border border-[#D5E1DA] border-t-2 border-t-white bg-[#EEF3F0]/80 px-5 py-12 shadow-[0_-22px_50px_-18px_rgba(24,44,40,0.16),0_24px_56px_-24px_rgba(24,44,40,0.1)] sm:rounded-[2.25rem] sm:px-10 sm:py-16 md:px-12 md:py-20 lg:px-16 lg:py-22">
           <div className="mx-auto max-w-3xl">
             <EditorialReveal className="mb-10 text-center">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
@@ -1056,7 +1108,7 @@ export function PlatformLandingPage({
 
             <EditorialReveal
               variant="unveil"
-              className="mt-20 rounded-2xl border border-border bg-card p-8 text-center shadow-xs sm:p-10 md:mt-24"
+              className="mt-12 rounded-2xl border border-border bg-card p-8 text-center shadow-xs sm:mt-16 sm:p-10"
             >
               <h2 className="font-serif text-3xl font-medium text-foreground sm:text-4xl">
                 Begin whenever you&rsquo;re ready
@@ -1093,6 +1145,7 @@ export function PlatformLandingPage({
             </EditorialReveal>
           </div>
         </SectionFold>
+        <ChapterNextLink href="#top" label="Back to top" direction="up" />
       </section>
     </div>
   )
