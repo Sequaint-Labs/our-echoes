@@ -32,6 +32,7 @@ import {
 import { InteractiveMemorialPreview } from "@/components/marketing/interactive-memorial-preview"
 import { OriginStoryModule } from "@/components/origin-story/origin-story-module"
 import type { AccessibleMemorialItem } from "@/components/header-client"
+import { shouldRenderOriginSurface } from "@/lib/origin-story/visibility.mjs"
 import type { OriginStoryContent } from "@/lib/platform-settings/origin-story"
 import { trackCta } from "@/lib/analytics/cta-tracking"
 
@@ -351,12 +352,14 @@ export function PlatformLandingPage({
       </section>
 
       {/* 4. Founder's Note (Deep botanical slate contrast band) */}
-      <section className="relative overflow-hidden bg-[#1E3A37] py-16 text-[#F4F7F5] md:py-22">
-        <FounderBandMotif className="absolute -bottom-6 right-0 h-56 w-64" />
-        <div className="container relative z-10 mx-auto max-w-4xl px-4">
-          <OriginStoryModule content={originStory} variant="dark" />
-        </div>
-      </section>
+      {shouldRenderOriginSurface(originStory.homeVisibility) ? (
+        <section className="relative overflow-hidden bg-[#1E3A37] py-16 text-[#F4F7F5] md:py-22">
+          <FounderBandMotif className="absolute -bottom-6 right-0 h-56 w-64" />
+          <div className="container relative z-10 mx-auto max-w-4xl px-4">
+            <OriginStoryModule content={originStory} variant="dark" />
+          </div>
+        </section>
+      ) : null}
 
       {/* 5. What You Can Expect (Clean porcelain canvas) */}
       <section className="bg-background py-16 md:py-20">
