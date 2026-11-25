@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -16,6 +15,7 @@ import { getAuthorDisplayName, isDeletedAuthor } from "@/lib/users/display-name"
 import { isShieldQuarantinedItem } from "@/lib/moderation/content-shield.mjs"
 
 export type ModerationDefaultTab = "media" | "messages" | "comments"
+export type ModerationQueueLayout = "all-sections" | "single-section"
 
 type MediaItem = {
   id: string
@@ -55,12 +55,14 @@ type CommentItem = {
 
 export interface ModerationQueueProps {
   defaultTab?: ModerationDefaultTab
+  layout?: ModerationQueueLayout
   title?: string
   description?: string
 }
 
 export function ModerationQueue({
   defaultTab = "media",
+  layout = "all-sections",
   title = "Content Moderation",
   description = "Review and approve member submissions",
 }: ModerationQueueProps) {
@@ -339,6 +341,620 @@ export function ModerationQueue({
   const totalMedia = pendingMedia.length + approvedMedia.length + rejectedMedia.length
   const totalMessages = pendingMessages.length + approvedMessages.length + rejectedMessages.length
   const totalComments = pendingComments.length + approvedComments.length + rejectedComments.length
+  const isSplitLayout = layout === "all-sections"
+
+  const queueMeta: Record<
+    ModerationDefaultTab,
+    { heading: string; description: string; total: number }
+  > = {
+    media: {
+      heading: "Media",
+      description: "Review uploads and manage published or rejected media.",
+      total: totalMedia,
+    },
+    messages: {
+      heading: "Messages",
+      description: "Review tributes and manage published or rejected messages.",
+      total: totalMessages,
+    },
+    comments: {
+      heading: "Comments & Approvals",
+      description: "Review comments and manage published or rejected replies.",
+      total: totalComments,
+    },
+  }
+
+  const visibleQueues: ModerationDefaultTab[] = isSplitLayout
+    ? ["media", "messages", "comments"]
+    : [defaultTab]
+
+  const renderMediaQueue = () => {
+    if (loading) {
+      return (
+        <Card>
+          <CardContent className="py-8 text-center text-muted-foreground">Loading...</CardContent>
+        </Card>
+      )
+    }
+
+    return (
+      <Tabs defaultValue="pending" className="space-y-4">
+        <TabsList className="grid h-auto w-full grid-cols-3">
+          <TabsTrigger value="pending">Pending ({pendingMedia.length})</TabsTrigger>
+          <TabsTrigger value="published">Published ({approvedMedia.length})</TabsTrigger>
+          <TabsTrigger value="rejected">Rejected ({rejectedMedia.length})</TabsTrigger>
+        </TabsList>
+        <TabsContent value="pending" className="space-y-4">
+          {pendingMedia.length === 0 ? (
+            <Card>
+              <CardContent className="py-8 text-center text-muted-foreground">No pending media to review</CardContent>
+            </Card>
+          ) : (
+            <div className="grid gap-4">
+              {pendingMedia.map((item) => (
+                <Card key={item.id}>
+                  <CardContent className="flex items-start gap-4 py-4">
+                    <div className="relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
+                      {item.media_type === "photo" ? (
+                        <img src={item.thumbnail_url || item.file_url} alt={item.title} className="h-full w-full object-cover" />
+                      ) : item.thumbnail_url ? (
+                        <img src={item.thumbnail_url} alt={item.title} className="h-full w-full object-cover" />
+                      ) : (
+                        <video
+                          src={item.file_url}
+                          className="h-full w-full object-cover"
+                          muted
+                          playsInline
+                          preload="metadata"
+                          onLoadedMetadata={(e) => {
+                            const video = e.currentTarget
+                            video.currentTime = Math.min(0.5, video.duration / 2)
+                          }}
+                        />
+                      )}
+                      <Badge className="absolute bottom-1 left-1 text-xs">{item.media_type}</Badge>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-semibold truncate">{item.title}</h3>
+                      <p className="text-sm text-muted-foreground line-clamp-2">{item.description || "No description"}</p>
+                      <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
+                        <span>
+                          By{" "}
+                          <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
+                            {getAuthorDisplayName(item.profiles)}
+                          </span>
+                        </span>
+                        <span>•</span>
+                        <span>{format(new Date(item.created_at), "MMM d, yyyy")}</span>
+                        <span>•</span>
+                        <Badge variant="outline" className="text-xs">
+                          {item.visibility}
+                        </Badge>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button variant="ghost" size="sm" onClick={() => openPreview(item, "media", "pending")}>
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-green-600 hover:text-green-700 hover:bg-green-50"
+                        onClick={() => handleApprove(item.id, "media")}
+                      >
+                        <Check className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                        onClick={() => openRejectDialog(item, "media")}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+        <TabsContent value="published" className="space-y-4">
+          {approvedMedia.length === 0 ? (
+            <Card>
+              <CardContent className="py-8 text-center text-muted-foreground">No published media</CardContent>
+            </Card>
+          ) : (
+            <div className="grid gap-4">
+              {approvedMedia.map((item) => (
+                <Card key={item.id}>
+                  <CardContent className="flex items-start gap-4 py-4">
+                    <div className="relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
+                      {item.media_type === "photo" ? (
+                        <img src={item.thumbnail_url || item.file_url} alt={item.title} className="h-full w-full object-cover" />
+                      ) : item.thumbnail_url ? (
+                        <img src={item.thumbnail_url} alt={item.title} className="h-full w-full object-cover" />
+                      ) : (
+                        <video
+                          src={item.file_url}
+                          className="h-full w-full object-cover"
+                          muted
+                          playsInline
+                          preload="metadata"
+                          onLoadedMetadata={(e) => {
+                            const video = e.currentTarget
+                            video.currentTime = Math.min(0.5, video.duration / 2)
+                          }}
+                        />
+                      )}
+                      <Badge className="absolute bottom-1 left-1 text-xs">{item.media_type}</Badge>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-semibold truncate">{item.title}</h3>
+                        <Badge variant="secondary" className="text-xs shrink-0">
+                          Live
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground line-clamp-2">{item.description || "No description"}</p>
+                      <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
+                        <span>
+                          By{" "}
+                          <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
+                            {getAuthorDisplayName(item.profiles)}
+                          </span>
+                        </span>
+                        <span>•</span>
+                        <span>{format(new Date(item.created_at), "MMM d, yyyy")}</span>
+                        <span>•</span>
+                        <Badge variant="outline" className="text-xs">
+                          {item.visibility}
+                        </Badge>
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-end gap-2">
+                      <Button variant="ghost" size="sm" onClick={() => openPreview(item, "media", "published")}>
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-amber-700 border-amber-200 hover:bg-amber-50"
+                        onClick={() => handleUnpublish(item.id, "media")}
+                      >
+                        <EyeOff className="h-4 w-4 mr-1" /> Unpublish
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+        <TabsContent value="rejected" className="space-y-4">
+          {rejectedMedia.length === 0 ? (
+            <Card>
+              <CardContent className="py-8 text-center text-muted-foreground">No rejected media</CardContent>
+            </Card>
+          ) : (
+            <div className="grid gap-4">
+              {rejectedMedia.map((item) => (
+                <Card key={item.id}>
+                  <CardContent className="flex items-start gap-4 py-4">
+                    <div className="relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
+                      {item.media_type === "photo" ? (
+                        <img src={item.thumbnail_url || item.file_url} alt={item.title} className="h-full w-full object-cover" />
+                      ) : item.thumbnail_url ? (
+                        <img src={item.thumbnail_url} alt={item.title} className="h-full w-full object-cover" />
+                      ) : (
+                        <video
+                          src={item.file_url}
+                          className="h-full w-full object-cover"
+                          muted
+                          playsInline
+                          preload="metadata"
+                          onLoadedMetadata={(e) => {
+                            const video = e.currentTarget
+                            video.currentTime = Math.min(0.5, video.duration / 2)
+                          }}
+                        />
+                      )}
+                      <Badge className="absolute bottom-1 left-1 text-xs">{item.media_type}</Badge>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-semibold truncate">{item.title}</h3>
+                        <Badge variant="destructive" className="text-xs shrink-0">
+                          Rejected
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground line-clamp-2">{item.description || "No description"}</p>
+                      {item.rejection_reason && (
+                        <p className="text-xs text-muted-foreground mt-2">Reason: {item.rejection_reason}</p>
+                      )}
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      <Button variant="outline" size="sm" onClick={() => handleMoveToPending(item.id, "media")}>
+                        <Clock className="h-4 w-4 mr-1" /> Move to Pending
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => openDeleteDialog(item, "media")}
+                      >
+                        <Trash2 className="h-4 w-4 mr-1" /> Delete
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
+    )
+  }
+
+  const renderMessagesQueue = () => {
+    if (loading) {
+      return (
+        <Card>
+          <CardContent className="py-8 text-center text-muted-foreground">Loading...</CardContent>
+        </Card>
+      )
+    }
+
+    return (
+      <Tabs defaultValue="pending" className="space-y-4">
+        <TabsList className="grid h-auto w-full grid-cols-3">
+          <TabsTrigger value="pending">Pending ({pendingMessages.length})</TabsTrigger>
+          <TabsTrigger value="published">Published ({approvedMessages.length})</TabsTrigger>
+          <TabsTrigger value="rejected">Rejected ({rejectedMessages.length})</TabsTrigger>
+        </TabsList>
+        <TabsContent value="pending" className="space-y-4">
+          {pendingMessages.length === 0 ? (
+            <Card>
+              <CardContent className="py-8 text-center text-muted-foreground">No pending messages to review</CardContent>
+            </Card>
+          ) : (
+            <div className="grid gap-4">
+              {pendingMessages.map((item) => (
+                <Card key={item.id}>
+                  <CardHeader className="pb-2">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <CardTitle className="text-lg">{item.title}</CardTitle>
+                        <CardDescription>
+                          By{" "}
+                          {item.author_name ? (
+                            <span>{item.author_name}</span>
+                          ) : (
+                            <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
+                              {getAuthorDisplayName(item.profiles)}
+                            </span>
+                          )}{" "}
+                          •{" "}
+                          {format(new Date(item.created_at), "MMM d, yyyy")}
+                        </CardDescription>
+                      </div>
+                      <Badge variant="outline">{item.visibility}</Badge>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <p className="text-sm text-muted-foreground line-clamp-3">{item.content}</p>
+                    <div className="flex items-center gap-2 justify-end">
+                      <Button variant="ghost" size="sm" onClick={() => openPreview(item, "message", "pending")}>
+                        <Eye className="h-4 w-4 mr-1" /> Preview
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-green-600 hover:text-green-700 hover:bg-green-50"
+                        onClick={() => handleApprove(item.id, "message")}
+                      >
+                        <Check className="h-4 w-4 mr-1" /> Approve
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                        onClick={() => openRejectDialog(item, "message")}
+                      >
+                        <X className="h-4 w-4 mr-1" /> Reject
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+        <TabsContent value="published" className="space-y-4">
+          {approvedMessages.length === 0 ? (
+            <Card>
+              <CardContent className="py-8 text-center text-muted-foreground">No published messages</CardContent>
+            </Card>
+          ) : (
+            <div className="grid gap-4">
+              {approvedMessages.map((item) => (
+                <Card key={item.id}>
+                  <CardHeader className="pb-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <CardTitle className="text-lg">{item.title}</CardTitle>
+                          <Badge variant="secondary" className="text-xs">
+                            Live
+                          </Badge>
+                        </div>
+                        <CardDescription>
+                          By{" "}
+                          {item.author_name ? (
+                            <span>{item.author_name}</span>
+                          ) : (
+                            <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
+                              {getAuthorDisplayName(item.profiles)}
+                            </span>
+                          )}{" "}
+                          •{" "}
+                          {format(new Date(item.created_at), "MMM d, yyyy")}
+                        </CardDescription>
+                      </div>
+                      <Badge variant="outline" className="shrink-0">
+                        {item.visibility}
+                      </Badge>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <p className="text-sm text-muted-foreground line-clamp-3">{item.content}</p>
+                    <div className="flex items-center gap-2 justify-end">
+                      <Button variant="ghost" size="sm" onClick={() => openPreview(item, "message", "published")}>
+                        <Eye className="h-4 w-4 mr-1" /> Preview
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-amber-700 border-amber-200 hover:bg-amber-50"
+                        onClick={() => handleUnpublish(item.id, "message")}
+                      >
+                        <EyeOff className="h-4 w-4 mr-1" /> Unpublish
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+        <TabsContent value="rejected" className="space-y-4">
+          {rejectedMessages.length === 0 ? (
+            <Card>
+              <CardContent className="py-8 text-center text-muted-foreground">No rejected messages</CardContent>
+            </Card>
+          ) : (
+            <div className="grid gap-4">
+              {rejectedMessages.map((item) => (
+                <Card key={item.id}>
+                  <CardHeader className="pb-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <CardTitle className="text-lg">{item.title}</CardTitle>
+                          <Badge variant="destructive" className="text-xs">
+                            Rejected
+                          </Badge>
+                        </div>
+                        <CardDescription>
+                          By{" "}
+                          {item.author_name ? (
+                            <span>{item.author_name}</span>
+                          ) : (
+                            <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
+                              {getAuthorDisplayName(item.profiles)}
+                            </span>
+                          )}{" "}
+                          •{" "}
+                          {format(new Date(item.created_at), "MMM d, yyyy")}
+                        </CardDescription>
+                      </div>
+                      <Badge variant="outline" className="shrink-0">
+                        {item.visibility}
+                      </Badge>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <p className="text-sm text-muted-foreground line-clamp-3">{item.content}</p>
+                    {item.rejection_reason && (
+                      <p className="text-xs text-muted-foreground">Reason: {item.rejection_reason}</p>
+                    )}
+                    <div className="flex justify-end gap-2">
+                      <Button variant="outline" size="sm" onClick={() => handleMoveToPending(item.id, "message")}>
+                        <Clock className="h-4 w-4 mr-1" /> Move to Pending
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => openDeleteDialog(item, "message")}
+                      >
+                        <Trash2 className="h-4 w-4 mr-1" /> Delete
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
+    )
+  }
+
+  const renderCommentsQueue = () => {
+    if (loading) {
+      return (
+        <Card>
+          <CardContent className="py-8 text-center text-muted-foreground">Loading...</CardContent>
+        </Card>
+      )
+    }
+
+    return (
+      <Tabs defaultValue="pending" className="space-y-4">
+        <TabsList className="grid h-auto w-full grid-cols-3">
+          <TabsTrigger value="pending">Pending ({pendingComments.length})</TabsTrigger>
+          <TabsTrigger value="published">Published ({approvedComments.length})</TabsTrigger>
+          <TabsTrigger value="rejected">Rejected ({rejectedComments.length})</TabsTrigger>
+        </TabsList>
+        <TabsContent value="pending" className="space-y-4">
+          {pendingComments.length === 0 ? (
+            <Card>
+              <CardContent className="py-8 text-center text-muted-foreground">No pending comments to review</CardContent>
+            </Card>
+          ) : (
+            <div className="grid gap-4">
+              {pendingComments.map((item) => (
+                <Card key={item.id}>
+                  <CardContent className="flex items-start gap-4 py-4">
+                    <div className="flex-1">
+                      <p className="text-sm">{item.comment_text}</p>
+                      <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
+                        <span>
+                          By{" "}
+                          <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
+                            {getAuthorDisplayName(item.profiles)}
+                          </span>
+                        </span>
+                        <span>•</span>
+                        <span>{format(new Date(item.created_at), "MMM d, yyyy")}</span>
+                        <span>•</span>
+                        <span>On {item.content_type}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-green-600 hover:text-green-700 hover:bg-green-50"
+                        onClick={() => handleApprove(item.id, "comment")}
+                      >
+                        <Check className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                        onClick={() => openRejectDialog(item, "comment")}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+        <TabsContent value="published" className="space-y-4">
+          {approvedComments.length === 0 ? (
+            <Card>
+              <CardContent className="py-8 text-center text-muted-foreground">No published comments</CardContent>
+            </Card>
+          ) : (
+            <div className="grid gap-4">
+              {approvedComments.map((item) => (
+                <Card key={item.id}>
+                  <CardContent className="flex items-start gap-4 py-4">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap mb-1">
+                        <Badge variant="secondary" className="text-xs">
+                          Live
+                        </Badge>
+                      </div>
+                      <p className="text-sm">{item.comment_text}</p>
+                      <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
+                        <span>
+                          By{" "}
+                          <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
+                            {getAuthorDisplayName(item.profiles)}
+                          </span>
+                        </span>
+                        <span>•</span>
+                        <span>{format(new Date(item.created_at), "MMM d, yyyy")}</span>
+                        <span>•</span>
+                        <span>On {item.content_type}</span>
+                      </div>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-amber-700 border-amber-200 hover:bg-amber-50 shrink-0"
+                      onClick={() => handleUnpublish(item.id, "comment")}
+                    >
+                      <EyeOff className="h-4 w-4 mr-1" /> Unpublish
+                    </Button>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+        <TabsContent value="rejected" className="space-y-4">
+          {rejectedComments.length === 0 ? (
+            <Card>
+              <CardContent className="py-8 text-center text-muted-foreground">No rejected comments</CardContent>
+            </Card>
+          ) : (
+            <div className="grid gap-4">
+              {rejectedComments.map((item) => (
+                <Card key={item.id}>
+                  <CardContent className="flex items-start gap-4 py-4">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap mb-1">
+                        <Badge variant="destructive" className="text-xs">
+                          Rejected
+                        </Badge>
+                      </div>
+                      <p className="text-sm">{item.comment_text}</p>
+                      <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
+                        <span>
+                          By{" "}
+                          <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
+                            {getAuthorDisplayName(item.profiles)}
+                          </span>
+                        </span>
+                        <span>•</span>
+                        <span>{format(new Date(item.created_at), "MMM d, yyyy")}</span>
+                        <span>•</span>
+                        <span>On {item.content_type}</span>
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-2 shrink-0">
+                      <Button variant="outline" size="sm" onClick={() => handleMoveToPending(item.id, "comment")}>
+                        <Clock className="h-4 w-4 mr-1" /> Move to Pending
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => openDeleteDialog(item, "comment")}
+                      >
+                        <Trash2 className="h-4 w-4 mr-1" /> Delete
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
+    )
+  }
+
+  const renderQueue = (queue: ModerationDefaultTab) => {
+    if (queue === "media") return renderMediaQueue()
+    if (queue === "messages") return renderMessagesQueue()
+    return renderCommentsQueue()
+  }
 
   return (
     <div className="space-y-6">
@@ -371,604 +987,25 @@ export function ModerationQueue({
         </Card>
       )}
 
-      <Tabs defaultValue={defaultTab} className="space-y-4">
-        <TabsList className="grid h-auto w-full grid-cols-3">
-          <TabsTrigger value="media" className="text-sm" asChild>
-            <Link href="/admin/media" className="flex w-full items-center justify-center gap-1">
-              Media
-              <Badge variant="secondary" className="ml-1">
-                {totalMedia}
-              </Badge>
-            </Link>
-          </TabsTrigger>
-          <TabsTrigger value="messages" className="text-sm" asChild>
-            <Link href="/admin/messages" className="flex w-full items-center justify-center gap-1">
-              Messages
-              <Badge variant="secondary" className="ml-1">
-                {totalMessages}
-              </Badge>
-            </Link>
-          </TabsTrigger>
-          <TabsTrigger value="comments" className="text-sm" asChild>
-            <Link href="/admin/comments" className="flex w-full items-center justify-center gap-1">
-              Comments
-              <Badge variant="secondary" className="ml-1">
-                {totalComments}
-              </Badge>
-            </Link>
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="media" className="space-y-4">
-          {loading ? (
-            <Card>
-              <CardContent className="py-8 text-center text-muted-foreground">Loading...</CardContent>
-            </Card>
-          ) : (
-            <Tabs defaultValue="pending" className="space-y-4">
-              <TabsList className="grid h-auto w-full grid-cols-3">
-                <TabsTrigger value="pending">Pending ({pendingMedia.length})</TabsTrigger>
-                <TabsTrigger value="published">Published ({approvedMedia.length})</TabsTrigger>
-                <TabsTrigger value="rejected">Rejected ({rejectedMedia.length})</TabsTrigger>
-              </TabsList>
-              <TabsContent value="pending" className="space-y-4">
-                {pendingMedia.length === 0 ? (
-                  <Card>
-                    <CardContent className="py-8 text-center text-muted-foreground">No pending media to review</CardContent>
-                  </Card>
-                ) : (
-                  <div className="grid gap-4">
-                    {pendingMedia.map((item) => (
-                      <Card key={item.id}>
-                        <CardContent className="flex items-start gap-4 py-4">
-                          <div className="relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
-                            {item.media_type === "photo" ? (
-                              <img src={item.thumbnail_url || item.file_url} alt={item.title} className="h-full w-full object-cover" />
-                            ) : item.thumbnail_url ? (
-                              <img src={item.thumbnail_url} alt={item.title} className="h-full w-full object-cover" />
-                            ) : (
-                              <video 
-                                src={item.file_url} 
-                                className="h-full w-full object-cover" 
-                                muted 
-                                playsInline 
-                                preload="metadata"
-                                onLoadedMetadata={(e) => {
-                                  const video = e.currentTarget
-                                  video.currentTime = Math.min(0.5, video.duration / 2)
-                                }}
-                              />
-                            )}
-                            <Badge className="absolute bottom-1 left-1 text-xs">{item.media_type}</Badge>
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <h3 className="font-semibold truncate">{item.title}</h3>
-                            <p className="text-sm text-muted-foreground line-clamp-2">{item.description || "No description"}</p>
-                            <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
-                              <span>
-                                By{" "}
-                                <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
-                                  {getAuthorDisplayName(item.profiles)}
-                                </span>
-                              </span>
-                              <span>•</span>
-                              <span>{format(new Date(item.created_at), "MMM d, yyyy")}</span>
-                              <span>•</span>
-                              <Badge variant="outline" className="text-xs">
-                                {item.visibility}
-                              </Badge>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <Button variant="ghost" size="sm" onClick={() => openPreview(item, "media", "pending")}>
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-green-600 hover:text-green-700 hover:bg-green-50"
-                              onClick={() => handleApprove(item.id, "media")}
-                            >
-                              <Check className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                              onClick={() => openRejectDialog(item, "media")}
-                            >
-                              <X className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
+      <div className="space-y-8">
+        {visibleQueues.map((queue) => {
+          const meta = queueMeta[queue]
+          return (
+            <section key={queue} className="space-y-4">
+              {isSplitLayout && (
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-xl font-semibold text-foreground">{meta.heading}</h2>
+                    <Badge variant="secondary">{meta.total}</Badge>
                   </div>
-                )}
-              </TabsContent>
-              <TabsContent value="published" className="space-y-4">
-                {approvedMedia.length === 0 ? (
-                  <Card>
-                    <CardContent className="py-8 text-center text-muted-foreground">No published media</CardContent>
-                  </Card>
-                ) : (
-                  <div className="grid gap-4">
-                    {approvedMedia.map((item) => (
-                      <Card key={item.id}>
-                        <CardContent className="flex items-start gap-4 py-4">
-                          <div className="relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
-                            {item.media_type === "photo" ? (
-                              <img src={item.thumbnail_url || item.file_url} alt={item.title} className="h-full w-full object-cover" />
-                            ) : item.thumbnail_url ? (
-                              <img src={item.thumbnail_url} alt={item.title} className="h-full w-full object-cover" />
-                            ) : (
-                              <video 
-                                src={item.file_url} 
-                                className="h-full w-full object-cover" 
-                                muted 
-                                playsInline 
-                                preload="metadata"
-                                onLoadedMetadata={(e) => {
-                                  const video = e.currentTarget
-                                  video.currentTime = Math.min(0.5, video.duration / 2)
-                                }}
-                              />
-                            )}
-                            <Badge className="absolute bottom-1 left-1 text-xs">{item.media_type}</Badge>
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <h3 className="font-semibold truncate">{item.title}</h3>
-                              <Badge variant="secondary" className="text-xs shrink-0">
-                                Live
-                              </Badge>
-                            </div>
-                            <p className="text-sm text-muted-foreground line-clamp-2">{item.description || "No description"}</p>
-                            <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
-                              <span>
-                                By{" "}
-                                <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
-                                  {getAuthorDisplayName(item.profiles)}
-                                </span>
-                              </span>
-                              <span>•</span>
-                              <span>{format(new Date(item.created_at), "MMM d, yyyy")}</span>
-                              <span>•</span>
-                              <Badge variant="outline" className="text-xs">
-                                {item.visibility}
-                              </Badge>
-                            </div>
-                          </div>
-                          <div className="flex flex-col items-end gap-2">
-                            <Button variant="ghost" size="sm" onClick={() => openPreview(item, "media", "published")}>
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="text-amber-700 border-amber-200 hover:bg-amber-50"
-                              onClick={() => handleUnpublish(item.id, "media")}
-                            >
-                              <EyeOff className="h-4 w-4 mr-1" /> Unpublish
-                            </Button>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                )}
-              </TabsContent>
-              <TabsContent value="rejected" className="space-y-4">
-                {rejectedMedia.length === 0 ? (
-                  <Card>
-                    <CardContent className="py-8 text-center text-muted-foreground">No rejected media</CardContent>
-                  </Card>
-                ) : (
-                  <div className="grid gap-4">
-                    {rejectedMedia.map((item) => (
-                      <Card key={item.id}>
-                        <CardContent className="flex items-start gap-4 py-4">
-                          <div className="relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
-                            {item.media_type === "photo" ? (
-                              <img src={item.thumbnail_url || item.file_url} alt={item.title} className="h-full w-full object-cover" />
-                            ) : item.thumbnail_url ? (
-                              <img src={item.thumbnail_url} alt={item.title} className="h-full w-full object-cover" />
-                            ) : (
-                              <video 
-                                src={item.file_url} 
-                                className="h-full w-full object-cover" 
-                                muted 
-                                playsInline 
-                                preload="metadata"
-                                onLoadedMetadata={(e) => {
-                                  const video = e.currentTarget
-                                  video.currentTime = Math.min(0.5, video.duration / 2)
-                                }}
-                              />
-                            )}
-                            <Badge className="absolute bottom-1 left-1 text-xs">{item.media_type}</Badge>
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <h3 className="font-semibold truncate">{item.title}</h3>
-                              <Badge variant="destructive" className="text-xs shrink-0">
-                                Rejected
-                              </Badge>
-                            </div>
-                            <p className="text-sm text-muted-foreground line-clamp-2">{item.description || "No description"}</p>
-                            {item.rejection_reason && (
-                              <p className="text-xs text-muted-foreground mt-2">Reason: {item.rejection_reason}</p>
-                            )}
-                          </div>
-                          <div className="flex flex-col gap-2">
-                            <Button variant="outline" size="sm" onClick={() => handleMoveToPending(item.id, "media")}>
-                              <Clock className="h-4 w-4 mr-1" /> Move to Pending
-                            </Button>
-                            <Button 
-                              variant="destructive" 
-                              size="sm" 
-                              onClick={() => openDeleteDialog(item, "media")}
-                            >
-                              <Trash2 className="h-4 w-4 mr-1" /> Delete
-                            </Button>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                )}
-              </TabsContent>
-            </Tabs>
-          )}
-        </TabsContent>
-
-        <TabsContent value="messages" className="space-y-4">
-          {loading ? (
-            <Card>
-              <CardContent className="py-8 text-center text-muted-foreground">Loading...</CardContent>
-            </Card>
-          ) : (
-            <Tabs defaultValue="pending" className="space-y-4">
-              <TabsList className="grid h-auto w-full grid-cols-3">
-                <TabsTrigger value="pending">Pending ({pendingMessages.length})</TabsTrigger>
-                <TabsTrigger value="published">Published ({approvedMessages.length})</TabsTrigger>
-                <TabsTrigger value="rejected">Rejected ({rejectedMessages.length})</TabsTrigger>
-              </TabsList>
-              <TabsContent value="pending" className="space-y-4">
-                {pendingMessages.length === 0 ? (
-                  <Card>
-                    <CardContent className="py-8 text-center text-muted-foreground">No pending messages to review</CardContent>
-                  </Card>
-                ) : (
-                  <div className="grid gap-4">
-                    {pendingMessages.map((item) => (
-                      <Card key={item.id}>
-                        <CardHeader className="pb-2">
-                          <div className="flex items-start justify-between">
-                            <div>
-                              <CardTitle className="text-lg">{item.title}</CardTitle>
-                              <CardDescription>
-                                By{" "}
-                                {item.author_name ? (
-                                  <span>{item.author_name}</span>
-                                ) : (
-                                  <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
-                                    {getAuthorDisplayName(item.profiles)}
-                                  </span>
-                                )}{" "}
-                                •{" "}
-                                {format(new Date(item.created_at), "MMM d, yyyy")}
-                              </CardDescription>
-                            </div>
-                            <Badge variant="outline">{item.visibility}</Badge>
-                          </div>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                          <p className="text-sm text-muted-foreground line-clamp-3">{item.content}</p>
-                          <div className="flex items-center gap-2 justify-end">
-                            <Button variant="ghost" size="sm" onClick={() => openPreview(item, "message", "pending")}>
-                              <Eye className="h-4 w-4 mr-1" /> Preview
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-green-600 hover:text-green-700 hover:bg-green-50"
-                              onClick={() => handleApprove(item.id, "message")}
-                            >
-                              <Check className="h-4 w-4 mr-1" /> Approve
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                              onClick={() => openRejectDialog(item, "message")}
-                            >
-                              <X className="h-4 w-4 mr-1" /> Reject
-                            </Button>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                )}
-              </TabsContent>
-              <TabsContent value="published" className="space-y-4">
-                {approvedMessages.length === 0 ? (
-                  <Card>
-                    <CardContent className="py-8 text-center text-muted-foreground">No published messages</CardContent>
-                  </Card>
-                ) : (
-                  <div className="grid gap-4">
-                    {approvedMessages.map((item) => (
-                      <Card key={item.id}>
-                        <CardHeader className="pb-2">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <CardTitle className="text-lg">{item.title}</CardTitle>
-                                <Badge variant="secondary" className="text-xs">
-                                  Live
-                                </Badge>
-                              </div>
-                              <CardDescription>
-                                By{" "}
-                                {item.author_name ? (
-                                  <span>{item.author_name}</span>
-                                ) : (
-                                  <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
-                                    {getAuthorDisplayName(item.profiles)}
-                                  </span>
-                                )}{" "}
-                                •{" "}
-                                {format(new Date(item.created_at), "MMM d, yyyy")}
-                              </CardDescription>
-                            </div>
-                            <Badge variant="outline" className="shrink-0">
-                              {item.visibility}
-                            </Badge>
-                          </div>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                          <p className="text-sm text-muted-foreground line-clamp-3">{item.content}</p>
-                          <div className="flex items-center gap-2 justify-end">
-                            <Button variant="ghost" size="sm" onClick={() => openPreview(item, "message", "published")}>
-                              <Eye className="h-4 w-4 mr-1" /> Preview
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="text-amber-700 border-amber-200 hover:bg-amber-50"
-                              onClick={() => handleUnpublish(item.id, "message")}
-                            >
-                              <EyeOff className="h-4 w-4 mr-1" /> Unpublish
-                            </Button>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                )}
-              </TabsContent>
-              <TabsContent value="rejected" className="space-y-4">
-                {rejectedMessages.length === 0 ? (
-                  <Card>
-                    <CardContent className="py-8 text-center text-muted-foreground">No rejected messages</CardContent>
-                  </Card>
-                ) : (
-                  <div className="grid gap-4">
-                    {rejectedMessages.map((item) => (
-                      <Card key={item.id}>
-                        <CardHeader className="pb-2">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <CardTitle className="text-lg">{item.title}</CardTitle>
-                                <Badge variant="destructive" className="text-xs">
-                                  Rejected
-                                </Badge>
-                              </div>
-                              <CardDescription>
-                                By{" "}
-                                {item.author_name ? (
-                                  <span>{item.author_name}</span>
-                                ) : (
-                                  <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
-                                    {getAuthorDisplayName(item.profiles)}
-                                  </span>
-                                )}{" "}
-                                •{" "}
-                                {format(new Date(item.created_at), "MMM d, yyyy")}
-                              </CardDescription>
-                            </div>
-                            <Badge variant="outline" className="shrink-0">
-                              {item.visibility}
-                            </Badge>
-                          </div>
-                        </CardHeader>
-                        <CardContent className="space-y-3">
-                          <p className="text-sm text-muted-foreground line-clamp-3">{item.content}</p>
-                          {item.rejection_reason && (
-                            <p className="text-xs text-muted-foreground">Reason: {item.rejection_reason}</p>
-                          )}
-                          <div className="flex justify-end gap-2">
-                            <Button variant="outline" size="sm" onClick={() => handleMoveToPending(item.id, "message")}>
-                              <Clock className="h-4 w-4 mr-1" /> Move to Pending
-                            </Button>
-                            <Button 
-                              variant="destructive" 
-                              size="sm" 
-                              onClick={() => openDeleteDialog(item, "message")}
-                            >
-                              <Trash2 className="h-4 w-4 mr-1" /> Delete
-                            </Button>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                )}
-              </TabsContent>
-            </Tabs>
-          )}
-        </TabsContent>
-
-        <TabsContent value="comments" className="space-y-4">
-          {loading ? (
-            <Card>
-              <CardContent className="py-8 text-center text-muted-foreground">Loading...</CardContent>
-            </Card>
-          ) : (
-            <Tabs defaultValue="pending" className="space-y-4">
-              <TabsList className="grid h-auto w-full grid-cols-3">
-                <TabsTrigger value="pending">Pending ({pendingComments.length})</TabsTrigger>
-                <TabsTrigger value="published">Published ({approvedComments.length})</TabsTrigger>
-                <TabsTrigger value="rejected">Rejected ({rejectedComments.length})</TabsTrigger>
-              </TabsList>
-              <TabsContent value="pending" className="space-y-4">
-                {pendingComments.length === 0 ? (
-                  <Card>
-                    <CardContent className="py-8 text-center text-muted-foreground">No pending comments to review</CardContent>
-                  </Card>
-                ) : (
-                  <div className="grid gap-4">
-                    {pendingComments.map((item) => (
-                      <Card key={item.id}>
-                        <CardContent className="flex items-start gap-4 py-4">
-                          <div className="flex-1">
-                            <p className="text-sm">{item.comment_text}</p>
-                            <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
-                              <span>
-                                By{" "}
-                                <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
-                                  {getAuthorDisplayName(item.profiles)}
-                                </span>
-                              </span>
-                              <span>•</span>
-                              <span>{format(new Date(item.created_at), "MMM d, yyyy")}</span>
-                              <span>•</span>
-                              <span>On {item.content_type}</span>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-green-600 hover:text-green-700 hover:bg-green-50"
-                              onClick={() => handleApprove(item.id, "comment")}
-                            >
-                              <Check className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                              onClick={() => openRejectDialog(item, "comment")}
-                            >
-                              <X className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                )}
-              </TabsContent>
-              <TabsContent value="published" className="space-y-4">
-                {approvedComments.length === 0 ? (
-                  <Card>
-                    <CardContent className="py-8 text-center text-muted-foreground">No published comments</CardContent>
-                  </Card>
-                ) : (
-                  <div className="grid gap-4">
-                    {approvedComments.map((item) => (
-                      <Card key={item.id}>
-                        <CardContent className="flex items-start gap-4 py-4">
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap mb-1">
-                              <Badge variant="secondary" className="text-xs">
-                                Live
-                              </Badge>
-                            </div>
-                            <p className="text-sm">{item.comment_text}</p>
-                            <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
-                              <span>
-                                By{" "}
-                                <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
-                                  {getAuthorDisplayName(item.profiles)}
-                                </span>
-                              </span>
-                              <span>•</span>
-                              <span>{format(new Date(item.created_at), "MMM d, yyyy")}</span>
-                              <span>•</span>
-                              <span>On {item.content_type}</span>
-                            </div>
-                          </div>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="text-amber-700 border-amber-200 hover:bg-amber-50 shrink-0"
-                            onClick={() => handleUnpublish(item.id, "comment")}
-                          >
-                            <EyeOff className="h-4 w-4 mr-1" /> Unpublish
-                          </Button>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                )}
-              </TabsContent>
-              <TabsContent value="rejected" className="space-y-4">
-                {rejectedComments.length === 0 ? (
-                  <Card>
-                    <CardContent className="py-8 text-center text-muted-foreground">No rejected comments</CardContent>
-                  </Card>
-                ) : (
-                  <div className="grid gap-4">
-                    {rejectedComments.map((item) => (
-                      <Card key={item.id}>
-                        <CardContent className="flex items-start gap-4 py-4">
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap mb-1">
-                              <Badge variant="destructive" className="text-xs">
-                                Rejected
-                              </Badge>
-                            </div>
-                            <p className="text-sm">{item.comment_text}</p>
-                            <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
-                              <span>
-                                By{" "}
-                                <span className={isDeletedAuthor(item.profiles) ? "italic" : undefined}>
-                                  {getAuthorDisplayName(item.profiles)}
-                                </span>
-                              </span>
-                              <span>•</span>
-                              <span>{format(new Date(item.created_at), "MMM d, yyyy")}</span>
-                              <span>•</span>
-                              <span>On {item.content_type}</span>
-                            </div>
-                          </div>
-                          <div className="flex flex-col gap-2 shrink-0">
-                            <Button variant="outline" size="sm" onClick={() => handleMoveToPending(item.id, "comment")}>
-                              <Clock className="h-4 w-4 mr-1" /> Move to Pending
-                            </Button>
-                            <Button 
-                              variant="destructive" 
-                              size="sm" 
-                              onClick={() => openDeleteDialog(item, "comment")}
-                            >
-                              <Trash2 className="h-4 w-4 mr-1" /> Delete
-                            </Button>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                )}
-              </TabsContent>
-            </Tabs>
-          )}
-        </TabsContent>
-      </Tabs>
+                  <p className="text-sm text-muted-foreground">{meta.description}</p>
+                </div>
+              )}
+              {renderQueue(queue)}
+            </section>
+          )
+        })}
+      </div>
 
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
         <DialogContent className="max-w-2xl">

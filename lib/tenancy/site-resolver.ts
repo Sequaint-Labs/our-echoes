@@ -94,6 +94,19 @@ function isMissingRelationError(error: unknown): boolean {
   )
 }
 
+function isTransientSupabaseFetchError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false
+  const message = "message" in error && typeof error.message === "string" ? error.message : ""
+  const details = "details" in error && typeof error.details === "string" ? error.details : ""
+  const combined = `${message} ${details}`.toLowerCase()
+  return (
+    combined.includes("fetch failed")
+    || combined.includes("enotfound")
+    || combined.includes("econnrefused")
+    || combined.includes("network")
+  )
+}
+
 export async function getRequestedSiteSlug(
   searchParams?: SearchParamsSource,
 ): Promise<{ slug: string | null; source: SiteResolutionResult["source"] }> {
@@ -196,6 +209,9 @@ export async function getSiteBySlug(slug: string | null): Promise<SiteRecord | n
 
   if (error) {
     if (isMissingRelationError(error)) {
+      return null
+    }
+    if (isTransientSupabaseFetchError(error)) {
       return null
     }
     throw error

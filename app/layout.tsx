@@ -4,10 +4,8 @@ import { Analytics } from '@vercel/analytics/next'
 import { ConsentProvider } from '@/components/analytics/consent-provider'
 import { ConsentBanner } from '@/components/analytics/consent-banner'
 import { ConsentPreferencesDialog } from '@/components/analytics/consent-preferences-dialog'
-import {
-  GoogleTagManagerNoscript,
-  GoogleTagManagerScripts,
-} from '@/components/analytics/gtm'
+import { GoogleTagManagerScripts } from '@/components/analytics/gtm-client'
+import { GoogleTagManagerNoscript } from '@/components/analytics/gtm'
 import { AppPostHogProvider } from '@/components/analytics/posthog-provider'
 import { PostHogIdentify } from '@/components/analytics/posthog-identify'
 import { RouteProgressBar } from '@/components/loading/route-progress-bar'
