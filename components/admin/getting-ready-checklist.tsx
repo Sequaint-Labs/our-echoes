@@ -38,8 +38,8 @@ export function GettingReadyChecklist({
             </CardTitle>
             <CardDescription>
               {completeness.score >= 100
-                ? "Everything is set — this memorial is ready for family and friends."
-                : `${doneCount} of ${totalCount} thoughtful touches completed (${completeness.score}%)`}
+                ? "Everything is in place — this memorial is ready for family and friends."
+                : `${doneCount} of ${totalCount} setup steps done (${completeness.score}%)`}
             </CardDescription>
           </div>
           <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-primary">

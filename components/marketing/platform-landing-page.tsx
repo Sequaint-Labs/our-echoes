@@ -1,18 +1,22 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
-  Archive,
   ArrowRight,
-  EyeOff,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
+  Eye,
   Heart,
-  HeartHandshake,
+  Lock,
+  Pause,
+  Play,
   QrCode,
   Settings,
-  Users,
+  X,
 } from "lucide-react"
 import {
   Accordion,
@@ -23,23 +27,25 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  ArchiveAlbumVignette,
-  FounderBandMotif,
-  ServiceCardVignette,
-  SlideshowVignette,
-} from "@/components/marketing/homepage-graphics"
+import { EditorialReveal } from "@/components/motion/editorial-reveal"
+import { FounderBandMotif } from "@/components/marketing/homepage-graphics"
 import { InteractiveMemorialPreview } from "@/components/marketing/interactive-memorial-preview"
 import { OriginStoryModule } from "@/components/origin-story/origin-story-module"
 import type { AccessibleMemorialItem } from "@/components/header-client"
+import { suggestMemorialSlugs } from "@/lib/create-flow/slug-suggestions.mjs"
+import { generateQrSvg } from "@/lib/qr/qr-svg.mjs"
 import { shouldRenderOriginSurface } from "@/lib/origin-story/visibility.mjs"
 import type { OriginStoryContent } from "@/lib/platform-settings/origin-story"
 import { trackCta } from "@/lib/analytics/cta-tracking"
+import { cn } from "@/lib/utils"
 
 type PlatformLandingPageProps = {
   originStory: OriginStoryContent
   userMemorials?: AccessibleMemorialItem[]
 }
+
+type CollageCardId = "portrait" | "coast" | "table" | "letter"
+type SpecimenId = "qr" | "slideshow" | "privacy"
 
 function buildTenantHref(slug: string, path = "/"): string {
   const cleanPath = path.startsWith("/") ? path : `/${path}`
@@ -55,74 +61,112 @@ function buildTenantHref(slug: string, path = "/"): string {
   return `https://${slug}.ourechoes.org${cleanPath}`
 }
 
-const SERVICE_WORKFLOW_STEPS = [
+const SLIDESHOW_FRAMES = [
   {
-    Vignette: ServiceCardVignette,
-    title: "Print a QR code for the program",
-    description:
-      "Download SVG or high-resolution PNG QR codes ready to drop into an order of service or set on a table.",
+    src: "/images/homepage/preview-gallery-garden.jpg",
+    caption: "Blue and white hydrangeas by the back gate",
+    meta: "East Lothian garden · Added by Callum Vance",
   },
   {
-    Vignette: SlideshowVignette,
-    title: "Show photos at the reception",
-    description:
-      "Run a full-screen slideshow from a laptop or TV while guests add photos and stories from their phones — no app required.",
+    src: "/images/homepage/preview-gallery-table.jpg",
+    caption: "Letters, film camera, and morning tea",
+    meta: "Kitchen window · July 2023 · Added by Claire MacLeod",
   },
   {
-    Vignette: ArchiveAlbumVignette,
-    title: "Keep an organized family archive",
-    description:
-      "Close relatives can post immediately, while submissions from other guests wait in a review queue before going live.",
+    src: "/images/homepage/preview-gallery-coast.jpg",
+    caption: "Afternoon walk along the North Sea dunes",
+    meta: "St Andrews coast path · 1989 · Added by Arthur Vance",
   },
 ]
 
-const FAMILY_COMMITMENTS = [
+const SERVICE_CARDS: Array<{
+  id: SpecimenId
+  step: string
+  timing: string
+  title: string
+  description: string
+  ctaLabel: string
+}> = [
   {
-    icon: EyeOff,
-    title: "Private until you publish",
+    id: "qr",
+    step: "01",
+    timing: "At the service",
+    title: "Back of the printed program",
     description:
-      "Every memorial starts as a draft. Add a portrait, dates, and early photos at your own pace before sharing the link.",
+      "Download a sharp SVG or PNG QR code for your print shop. Guests point their phone camera at the card and open the page in Safari or Chrome — no app download, no account wall just to read.",
+    ctaLabel: "Inspect printed QR card",
   },
   {
-    icon: Users,
-    title: "Public or family-only posts",
+    id: "slideshow",
+    step: "02",
+    timing: "At the reception",
+    title: "On a screen in the room",
     description:
-      "Mark personal photos or notes for signed-in family members only, while keeping the rest open to friends and colleagues.",
+      "Plug a laptop into the venue TV and start the full-screen slideshow. Choose a calm seven- or ten-second pace while guests browse or add snapshots from their tables.",
+    ctaLabel: "Preview reception slideshow",
   },
   {
-    icon: HeartHandshake,
-    title: "No ads, no upsells",
+    id: "privacy",
+    step: "03",
+    timing: "In the years after",
+    title: "Open to friends, private where needed",
     description:
-      "Funded by optional donations. Guests never see flower banners, pop-ups, or emails from third parties.",
+      "A brother clears out a desk drawer in November. An old university friend writes from abroad. Keep personal family photos restricted to signed-in relatives while leaving the main page open.",
+    ctaLabel: "Try public vs. family view",
+  },
+]
+
+const PLAIN_TERMS = [
+  {
+    title: "No flower banners or renewal bills",
+    summary:
+      "Supported by voluntary donations from families who wish to chip in. Nobody will ever email you threatening to take a memorial offline.",
+    detail:
+      "There is no trial period, storage tier, or annual hosting invoice. Pages stay online whether or not anyone donates.",
   },
   {
-    icon: Archive,
-    title: "Download everything anytime",
-    description:
-      "Export a ZIP file with every original photo, video, and written message whenever you want an offline backup.",
+    title: "Relatives post right away; strangers wait",
+    summary:
+      "People who join through your family link publish immediately. Notes from wider acquaintances wait in a review queue until you approve them.",
+    detail:
+      "If a family invite link ever gets forwarded further than intended, you can rotate it in one click from Memorial Setup without affecting existing members.",
+  },
+  {
+    title: "Family-only privacy per photo",
+    summary:
+      "Keep personal snapshots visible only to signed-in relatives while leaving the main page open to colleagues and neighbors.",
+    detail:
+      "Phone uploads also have embedded GPS location coordinates (EXIF metadata) stripped automatically before storage.",
+  },
+  {
+    title: "Full-resolution ZIP backup",
+    summary:
+      "Export a single ZIP folder containing every original photograph, video, and written message to keep on your own computer.",
+    detail:
+      "Exports include the full-size uploaded image and video files alongside structured text copies of every story and timeline entry.",
   },
 ]
 
 const BEREAVEMENT_FAQS = [
   {
-    q: "Is it free to create and keep a memorial?",
-    a: "Yes. There is no trial window, renewal fee, or storage paywall later on. OurEchoes.org is funded by optional donations from families and visitors.",
+    q: "Can two or three siblings set up and manage the page together?",
+    a: "Yes. Any Memorial Admin can invite brothers, sisters, or spouses as additional admins in Members & Roles. Everyone shares moderation duties and gets notified when new guest notes arrive.",
   },
   {
-    q: "Do guests need to install an app to add photos or messages?",
-    a: "No. Anyone can open your memorial link or scan the printed QR code in Safari or Chrome and sign in quickly with their name and email.",
+    q: "What if older relatives aren't comfortable with apps or accounts?",
+    a: "Anyone can open the link or scan a program QR code in Safari or Chrome without installing an app. If a relative has photos they can only email or text to you, any admin can upload them on their behalf.",
   },
   {
-    q: "Can we control what appears on the page?",
-    a: "Yes. Family members you invite can publish right away, while posts from other guests wait for an admin to approve them first.",
+    q: "Do iPhone HEIC photos and phone videos work from a reception table?",
+    a: "Yes. iPhone HEIC images convert automatically to standard JPEG on upload, EXIF GPS coordinates are stripped, and video clips up to 50MB play right inside the gallery.",
   },
   {
-    q: "Can we set up the site privately before the funeral?",
-    a: "Every new memorial starts in draft mode. Visitors see a placeholder notice until you choose to publish.",
+    q: "Can we build the page privately weeks before a Celebration of Life?",
+    a: "Every new memorial starts in draft mode. Visitors see a placeholder notice while admins upload an early portrait, add dates, and pick a color theme at their own pace.",
   },
   {
-    q: "How are photos handled for privacy and long-term backups?",
-    a: "Location metadata (EXIF GPS) is stripped from phone photos on upload. Admins can also download a complete ZIP archive of all photos, videos, and messages at any time.",
+    q: "What happens if we want our own offline copy years from now?",
+    a: "Open Danger Zone & Export in Memorial Admin anytime to download a complete ZIP archive containing original photos, videos, messages, and timeline milestones.",
   },
 ]
 
@@ -131,7 +175,45 @@ export function PlatformLandingPage({
   userMemorials = [],
 }: PlatformLandingPageProps) {
   const router = useRouter()
+  const nameInputRef = useRef<HTMLInputElement | null>(null)
   const [personName, setPersonName] = useState("")
+  const [intakeOpen, setIntakeOpen] = useState(false)
+  const [activeCollageId, setActiveCollageId] = useState<CollageCardId>("letter")
+  const [activeSpecimen, setActiveSpecimen] = useState<SpecimenId | null>(null)
+  const [slideshowIndex, setSlideshowIndex] = useState(0)
+  const [slideshowPaused, setSlideshowPaused] = useState(false)
+  const [privacyPreviewMode, setPrivacyPreviewMode] = useState<"public" | "family">("public")
+
+  const sampleQr = useMemo(
+    () =>
+      generateQrSvg("https://eleanor-vance.ourechoes.org", {
+        ecc: "M",
+        margin: 2,
+      }),
+    [],
+  )
+
+  const suggestedSlugs = useMemo(() => suggestMemorialSlugs(personName), [personName])
+  const previewSlug = suggestedSlugs[0] || "peter-nelson"
+
+  useEffect(() => {
+    if (activeSpecimen !== "slideshow" || slideshowPaused) return
+    const prefersMotion = window.matchMedia("(prefers-reduced-motion: no-preference)").matches
+    if (!prefersMotion) return
+    const timer = window.setInterval(() => {
+      setSlideshowIndex((prev) => (prev + 1) % SLIDESHOW_FRAMES.length)
+    }, 6000)
+    return () => window.clearInterval(timer)
+  }, [activeSpecimen, slideshowPaused])
+
+  const handleOpenIntake = () => {
+    if (!intakeOpen) {
+      setIntakeOpen(true)
+      window.setTimeout(() => nameInputRef.current?.focus(), 70)
+      return
+    }
+    nameInputRef.current?.focus()
+  }
 
   const handleHeroIntakeSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -146,6 +228,10 @@ export function PlatformLandingPage({
       router.push("/create")
     }
   }
+
+  const snapshotIsTable = activeCollageId === "table"
+  const snapshotFocused = activeCollageId === "coast" || activeCollageId === "table"
+  const currentSlide = SLIDESHOW_FRAMES[slideshowIndex] ?? SLIDESHOW_FRAMES[0]
 
   return (
     <div className="relative">
@@ -200,218 +286,722 @@ export function PlatformLandingPage({
         </section>
       )}
 
-      {/* 1. Hero + Inline Intake (Porcelain canvas with subtle botanical edge wash) */}
-      <section className="relative overflow-hidden bg-background py-14 sm:py-20 md:py-24">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-70"
-          style={{
-            backgroundImage: "url('/images/homepage/hero-botanical-wash.jpg')",
-            maskImage: "linear-gradient(to bottom, black 75%, transparent 100%)",
-            WebkitMaskImage: "linear-gradient(to bottom, black 75%, transparent 100%)",
-          }}
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(250,251,249,0.92)_0%,rgba(250,251,249,0.55)_58%,transparent_100%)]"
-        />
+      {/* 1. HERO: LINEN MONOGRAPH COVER + INTERACTIVE LIVING COLLAGE */}
+      <section className="bg-background px-3 py-5 sm:px-6 sm:py-8">
+        <div className="mx-auto max-w-6xl overflow-hidden rounded-3xl border border-[#CEDBD3] bg-[#EBF2EE] shadow-xs">
+          <div className="grid items-center gap-9 p-6 sm:p-10 lg:grid-cols-12 lg:gap-12 lg:p-12">
+            {/* Interactive Living Album Collage (Left 6 cols on desktop, tactile prints & note) */}
+            <div className="order-2 lg:order-1 lg:col-span-6">
+              <div className="relative mx-auto max-w-[490px] sm:min-h-[465px]">
+                {/* Oval Portrait Card */}
+                <button
+                  type="button"
+                  onClick={() => setActiveCollageId("portrait")}
+                  className={cn(
+                    "relative block w-full max-w-[260px] mx-auto sm:ml-auto sm:mr-6 rounded-2xl border bg-[#FAFBF9] p-4 text-center transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2C4C46]",
+                    activeCollageId === "portrait"
+                      ? "z-30 -translate-y-1 border-[#C4A47C] ring-2 ring-[#C4A47C] shadow-xl"
+                      : "z-20 border-[#D4DFD8] shadow-md hover:-translate-y-0.5 hover:shadow-lg",
+                  )}
+                >
+                  <div
+                    className="mx-auto h-36 w-28 overflow-hidden border-2 border-[#C4A47C]/75 bg-[#EEF3F0] p-1 sm:h-40 sm:w-32"
+                    style={{ borderRadius: "50% / 44%" }}
+                  >
+                    <img
+                      src="/images/homepage/preview-portrait.jpg"
+                      alt="Sample portrait of wildflowers in a sunlit ceramic pitcher"
+                      className="h-full w-full object-cover"
+                      style={{ borderRadius: "50% / 44%" }}
+                    />
+                  </div>
+                  <p className="mt-3 font-serif text-xl font-medium text-[#2C4C46]">
+                    Eleanor Margaret Vance
+                  </p>
+                  <p className="mt-0.5 text-[11px] uppercase tracking-[0.14em] text-[#61736D]">
+                    May 1944 &mdash; March 2026
+                  </p>
+                </button>
 
-        <div className="container relative z-10 mx-auto max-w-4xl px-4 text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary/80">
-            Free memorial websites for families
-          </p>
-          <h1 className="mx-auto mt-3 max-w-3xl font-serif text-4xl font-medium leading-[1.12] tracking-tight text-foreground sm:text-5xl md:text-6xl text-balance">
-            One place for the photos and stories people want to share.
-          </h1>
-          <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg text-balance">
-            Set up a private page in a few minutes, invite relatives when you&apos;re ready, and keep everything together long after the service.
-          </p>
+                {/* Tilted Archival Print Card (swaps Coast <-> Morning Table) */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveCollageId(snapshotIsTable ? "coast" : "table")
+                  }
+                  className={cn(
+                    "relative mt-4 block w-full max-w-[255px] rounded-xl border bg-white p-2.5 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2C4C46] sm:-mt-16",
+                    snapshotFocused
+                      ? "z-30 rotate-0 -translate-y-1 border-[#C4A47C] ring-2 ring-[#C4A47C] shadow-xl"
+                      : "z-10 -rotate-2 border-[#D4DFD8] shadow-md hover:rotate-0 hover:shadow-lg",
+                  )}
+                >
+                  <div className="aspect-[4/3] overflow-hidden rounded-lg bg-[#E4ECE7]">
+                    <img
+                      src={
+                        snapshotIsTable
+                          ? "/images/homepage/preview-gallery-table.jpg"
+                          : "/images/homepage/preview-gallery-coast.jpg"
+                      }
+                      alt={
+                        snapshotIsTable
+                          ? "Handwritten letters, film camera, and morning tea on an oak table"
+                          : "Footpath over coastal dunes by the North Sea"
+                      }
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <p className="mt-2 px-1 font-serif italic text-xs text-[#2C3A36]">
+                    {snapshotIsTable
+                      ? "Letters, film camera, and morning tea"
+                      : "St Andrews coast path, 1989"}
+                  </p>
+                  <p className="px-1 text-[11px] text-[#667772]">
+                    {snapshotIsTable
+                      ? "Added by Claire MacLeod · Kitchen window"
+                      : "Added by Arthur Vance"}
+                  </p>
+                </button>
 
-          <div className="mx-auto mt-9 max-w-xl rounded-2xl border border-border bg-card p-5 text-left shadow-sm sm:p-6">
-            <form onSubmit={handleHeroIntakeSubmit} className="space-y-3">
-              <Label
-                htmlFor="hero-person-name"
-                className="block font-serif text-lg font-medium text-foreground"
+                {/* Warm Linen Family Memory Card */}
+                <button
+                  type="button"
+                  onClick={() => setActiveCollageId("letter")}
+                  className={cn(
+                    "relative mt-4 block w-full rounded-2xl border bg-[#FBF8F2] p-5 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2C4C46] sm:absolute sm:right-0 sm:bottom-2 sm:mt-0 sm:w-[63%]",
+                    activeCollageId === "letter"
+                      ? "z-30 rotate-0 -translate-y-1 border-[#C4A47C] ring-2 ring-[#C4A47C] shadow-xl"
+                      : "z-20 rotate-1 border-[#D8CEBC] shadow-lg hover:rotate-0",
+                  )}
+                >
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[#8E7351]">
+                    Written memory
+                  </p>
+                  <p className="mt-2 font-serif text-[15px] leading-relaxed text-[#2A3532]">
+                    &ldquo;Aunt Eleanor never rushed a visit. You stopped by for
+                    twenty minutes and left two hours later with shortbread
+                    wrapped in foil, cuttings from her hydrangea bush, and a book
+                    she insisted you borrow.&rdquo;
+                  </p>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E6DEC9] pt-2.5 text-xs text-[#66756F]">
+                    <span className="font-medium text-[#2C4C46]">
+                      Claire MacLeod &middot; Niece
+                    </span>
+                    <span className="font-mono text-[10px]">
+                      eleanor-vance.OurEchoes.org
+                    </span>
+                  </div>
+                </button>
+              </div>
+
+              {/* Quiet Interactive Collage Pill Switcher */}
+              <div
+                aria-label="Inspect parts of the sample memorial"
+                className="mt-4 flex flex-wrap items-center justify-center gap-1.5"
               >
-                Who are you remembering?
-              </Label>
-              <div className="flex flex-col gap-2.5 sm:flex-row">
-                <Input
-                  id="hero-person-name"
-                  name="personName"
-                  type="text"
-                  value={personName}
-                  onChange={(e) => setPersonName(e.target.value)}
-                  placeholder="Full name (for example, Peter Nelson)"
-                  className="h-11 flex-1 border-input bg-background text-base"
-                />
+                {(
+                  [
+                    ["portrait", "Portrait"],
+                    ["coast", "1989 Coast print"],
+                    ["table", "Morning table · 2023"],
+                    ["letter", "Claire's note"],
+                  ] as const
+                ).map(([id, label]) => {
+                  const selected = activeCollageId === id
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setActiveCollageId(id)}
+                      className={cn(
+                        "rounded-full border px-3 py-1 text-[11px] font-medium transition-colors",
+                        selected
+                          ? "border-[#2C4C46] bg-[#2C4C46] text-white"
+                          : "border-[#C6D5CD] bg-[#FAFBF9] text-[#455953] hover:border-[#2C4C46]/60",
+                      )}
+                    >
+                      {label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Monograph Book-Cover Typography + Progressive Draft Drawer (Right 6 cols) */}
+            <div className="order-1 lg:order-2 lg:col-span-6">
+              <div className="flex items-center gap-3">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#2C4C46]">
+                  OurEchoes.org &middot; Family Archives
+                </span>
+                <span className="h-px flex-1 max-w-[72px] bg-[#C4A47C]" />
+              </div>
+
+              <h1 className="mt-4 font-serif text-4xl font-medium leading-[1.09] tracking-tight text-[#1A2825] sm:text-5xl text-balance">
+                Every person leaves behind a hundred stories no single relative knows.
+              </h1>
+
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-[#465853] sm:text-[17px]">
+                A college friend remembers their first flat. A cousin in Toronto
+                has three snapshots from the seventies. Give everyone who loved
+                them one calm web address to leave what they remember &mdash; from
+                a phone browser on the drive home from the service, or months
+                later when an old memory surfaces.
+              </p>
+
+              {/* Calm Cover Buttons (Hidden draft bar unfolds cleanly on click) */}
+              <div className="mt-7 flex flex-wrap items-center gap-3">
                 <Button
-                  type="submit"
+                  type="button"
                   size="lg"
-                  className="h-11 shrink-0 rounded-lg bg-primary px-6 text-primary-foreground hover:bg-primary/90"
+                  aria-expanded={intakeOpen}
+                  aria-controls="hero-intake-drawer"
+                  onClick={handleOpenIntake}
+                  className="rounded-full bg-[#2C4C46] px-6 text-white hover:bg-[#233E39]"
                 >
                   Start a memorial
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
+                <a
+                  href="#example"
+                  className="inline-flex h-10 items-center rounded-full border border-[#BFD0C7] bg-[#FAFBF9] px-5 text-sm font-medium text-[#2C4C46] transition-colors hover:border-[#2C4C46]"
+                >
+                  See a sample page
+                </a>
               </div>
-              <p className="text-xs text-muted-foreground">
-                Begins as a private draft. Nothing is public until you choose to publish.
-              </p>
-            </form>
+
+              {/* Hidden Inline Draft Drawer */}
+              <div
+                id="hero-intake-drawer"
+                data-open={intakeOpen ? "true" : "false"}
+                aria-hidden={!intakeOpen}
+                className="oe-drawer"
+              >
+                <div className="oe-drawer-inner">
+                  <form
+                    onSubmit={handleHeroIntakeSubmit}
+                    className="mt-4 rounded-2xl border border-[#C7D6CE] bg-[#FAFBF9] p-4 shadow-sm sm:p-5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <Label
+                        htmlFor="hero-person-name"
+                        className="font-serif text-base font-medium text-[#1A2825]"
+                      >
+                        Who are you remembering?
+                      </Label>
+                      <button
+                        type="button"
+                        tabIndex={intakeOpen ? 0 : -1}
+                        onClick={() => setIntakeOpen(false)}
+                        aria-label="Close draft form"
+                        className="rounded-md p-1 text-[#5E706A] hover:bg-[#E7EFEA] hover:text-[#1A2825]"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <div className="mt-2.5 flex flex-col gap-2.5 sm:flex-row">
+                      <Input
+                        ref={nameInputRef}
+                        id="hero-person-name"
+                        name="personName"
+                        type="text"
+                        tabIndex={intakeOpen ? 0 : -1}
+                        value={personName}
+                        onChange={(e) => setPersonName(e.target.value)}
+                        placeholder="Full name (for example, Peter Nelson)"
+                        className="h-11 flex-1 border-[#C6D5CD] bg-white text-base"
+                      />
+                      <Button
+                        type="submit"
+                        tabIndex={intakeOpen ? 0 : -1}
+                        className="h-11 shrink-0 rounded-lg bg-[#2C4C46] px-5 text-white hover:bg-[#233E39]"
+                      >
+                        Open private draft
+                        <ArrowRight className="ml-2 h-4 w-4" />
+                      </Button>
+                    </div>
+                    <p className="mt-2 text-xs text-[#556761]">
+                      Reserves{" "}
+                      <span className="font-mono text-[#2C4C46]">
+                        {previewSlug}.OurEchoes.org
+                      </span>{" "}
+                      &middot; Private draft until you publish
+                    </p>
+                  </form>
+                </div>
+              </div>
+
+              <div className="mt-5">
+                <Link
+                  href="/for-services"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4A5D57] transition-colors hover:text-[#2C4C46]"
+                >
+                  <QrCode className="h-3.5 w-3.5 text-[#2C4C46]/75" />
+                  Organizing a funeral or celebration of life? Read the service guide &rarr;
+                </Link>
+              </div>
+            </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm">
-            <a
-              href="#example"
-              className="inline-flex items-center gap-1.5 font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:text-primary/80"
-            >
-              See an example
-              <ArrowRight className="h-3.5 w-3.5" />
-            </a>
-            <Link
-              href="/for-services"
-              className="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-primary"
-            >
-              <QrCode className="h-3.5 w-3.5 text-primary/75" />
-              Planning a memorial service?
-            </Link>
+          {/* Monograph Ledger Strip */}
+          <div className="grid grid-cols-2 gap-3 border-t border-[#CEDBD3] bg-[#E2ECE7]/80 px-6 py-3.5 text-xs text-[#354B46] lg:grid-cols-4 sm:px-10">
+            <div>
+              <span className="font-mono font-medium text-[#2C4C46]">
+                name.OurEchoes.org
+              </span>{" "}
+              &middot; Dedicated address
+            </div>
+            <div>No app for guests to install</div>
+            <div>Printable QR kit for programs</div>
+            <div>Full ZIP backup anytime</div>
           </div>
         </div>
       </section>
 
-      {/* 2. Interactive Example (Soft sage mist band) */}
+      {/* 2. INTERACTIVE SAMPLE MEMORIAL */}
       <section
         id="example"
-        className="scroll-mt-20 border-y border-border bg-secondary/75 py-16 md:py-20"
+        className="scroll-mt-20 border-y border-border bg-secondary/70 py-16 md:py-20"
       >
         <div className="container mx-auto max-w-6xl px-4">
-          <div className="mx-auto mb-10 max-w-2xl text-center">
+          <EditorialReveal className="mx-auto mb-10 max-w-2xl text-center">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              Example memorial
+              Sample memorial
             </p>
             <h2 className="mt-2 font-serif text-3xl font-medium tracking-tight text-foreground sm:text-4xl">
-              Simple to browse, easy to make your own
+              See how a finished family page reads
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Every memorial gets its own web address (<span className="font-mono text-xs text-foreground">name.OurEchoes.org</span>), five color themes, and pages for photos, written messages, and life milestones.
+              Each memorial gets its own web address, like{" "}
+              <span className="font-mono text-xs text-foreground">
+                eleanor-vance.OurEchoes.org
+              </span>
+              . Try another color palette below, or flip between her front page,
+              photo album, timeline, and letters from friends.
             </p>
-          </div>
+          </EditorialReveal>
 
-          <InteractiveMemorialPreview />
+          <EditorialReveal variant="unveil" delayMs={90}>
+            <InteractiveMemorialPreview />
+          </EditorialReveal>
         </div>
       </section>
 
-      {/* 3. How It Works (Crisp white band with custom editorial SVG vignettes) */}
+      {/* 3. AROUND THE SERVICE & BEYOND (With Interactive Specimen Stage Reveal) */}
       <section id="how-it-works" className="scroll-mt-20 bg-card py-16 md:py-22">
         <div className="container mx-auto max-w-6xl px-4">
-          <div className="mx-auto mb-12 max-w-2xl text-center">
+          <EditorialReveal className="mx-auto mb-12 max-w-2xl text-center">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              How it works
+              Around the service &amp; beyond
             </p>
             <h2 className="mt-2 font-serif text-3xl font-medium tracking-tight text-foreground sm:text-4xl">
-              Useful for the service, and still here years later
+              For the week of the service, and the quiet years after it
             </h2>
-          </div>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+              Put a small QR code on the back of the program so friends can add
+              snapshots that evening. Come back months later when someone finds
+              an envelope of old prints in a desk drawer.
+            </p>
+          </EditorialReveal>
 
           <div className="grid gap-6 md:grid-cols-3">
-            {SERVICE_WORKFLOW_STEPS.map(({ Vignette, title, description }) => (
-              <div
-                key={title}
-                className="flex flex-col rounded-2xl border border-border bg-background/60 p-6"
-              >
-                <div className="mb-5 overflow-hidden rounded-xl border border-border/60">
-                  <Vignette />
-                </div>
-                <h3 className="font-serif text-xl font-medium leading-snug text-foreground">
-                  {title}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                  {description}
-                </p>
-              </div>
-            ))}
+            {SERVICE_CARDS.map((card, idx) => {
+              const isSelected = activeSpecimen === card.id
+              return (
+                <EditorialReveal
+                  key={card.id}
+                  delayMs={idx * 85}
+                  className={cn(
+                    "flex flex-col justify-between rounded-2xl border p-6 transition-colors",
+                    isSelected
+                      ? "border-[#2C4C46] bg-[#EDF3F0]/65 shadow-sm"
+                      : "border-border bg-background/70",
+                  )}
+                >
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary/80">
+                      {card.step} &middot; {card.timing}
+                    </p>
+                    <h3 className="mt-2 font-serif text-xl font-medium leading-snug text-foreground">
+                      {card.title}
+                    </h3>
+                    <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+                      {card.description}
+                    </p>
+                  </div>
+
+                  <div className="mt-5 pt-3 border-t border-border/70">
+                    <button
+                      type="button"
+                      aria-expanded={isSelected}
+                      aria-controls="service-specimen-stage"
+                      onClick={() =>
+                        setActiveSpecimen((prev) =>
+                          prev === card.id ? null : card.id,
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:text-primary/80"
+                    >
+                      <span>{isSelected ? "Hide preview" : card.ctaLabel}</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </EditorialReveal>
+              )
+            })}
           </div>
 
-          <div className="mt-10 flex flex-col items-center justify-between gap-4 rounded-2xl border border-border bg-secondary/45 px-6 py-5 sm:flex-row sm:px-8">
-            <div>
-              <p className="font-serif text-xl font-medium text-foreground">
-                Organizing a service or celebration of life?
-              </p>
-              <p className="mt-0.5 text-sm text-muted-foreground">
-                Read a short checklist covering printed QR cards, reception slideshows, and day-of tips.
-              </p>
+          {/* Interactive Hidden Section Stage */}
+          <div
+            id="service-specimen-stage"
+            data-open={activeSpecimen !== null ? "true" : "false"}
+            aria-hidden={activeSpecimen === null}
+            className="oe-drawer"
+          >
+            <div className="oe-drawer-inner">
+              {activeSpecimen !== null ? (
+                <div className="mt-6 rounded-2xl border border-[#C8D7CF] bg-[#F5F9F7] p-6 shadow-xs sm:p-8">
+                  <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-border/80 pb-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {SERVICE_CARDS.map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setActiveSpecimen(tab.id)}
+                          className={cn(
+                            "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                            activeSpecimen === tab.id
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-card text-foreground/80 hover:border-primary/50",
+                          )}
+                        >
+                          {tab.timing}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveSpecimen(null)}
+                      className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs text-muted-foreground hover:bg-card hover:text-foreground"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      Close preview
+                    </button>
+                  </div>
+
+                  {activeSpecimen === "qr" && (
+                    <div className="grid items-center gap-8 md:grid-cols-12">
+                      <div className="md:col-span-5">
+                        <div className="mx-auto max-w-xs rounded-2xl border border-[#D4DFD8] bg-white p-6 text-center shadow-sm">
+                          <p className="font-serif italic text-sm text-muted-foreground">
+                            Share a memory of
+                          </p>
+                          <p className="font-serif text-2xl font-medium text-foreground">
+                            Eleanor Margaret Vance
+                          </p>
+                          <p className="mt-0.5 text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                            1944 &mdash; 2026
+                          </p>
+                          <div className="mx-auto my-4 inline-block rounded-xl border border-border bg-white p-2.5 shadow-2xs">
+                            <svg
+                              viewBox={`0 0 ${sampleQr.viewBoxSize} ${sampleQr.viewBoxSize}`}
+                              className="h-28 w-28"
+                              shapeRendering="crispEdges"
+                              role="img"
+                              aria-label="Sample printed memorial QR code"
+                            >
+                              <rect
+                                width={sampleQr.viewBoxSize}
+                                height={sampleQr.viewBoxSize}
+                                fill="#ffffff"
+                              />
+                              <path d={sampleQr.pathData} fill="#1E3A37" />
+                            </svg>
+                          </div>
+                          <p className="text-xs leading-relaxed text-muted-foreground">
+                            Point your phone camera here &mdash; opens in Safari
+                            or Chrome with no app needed.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="space-y-4 md:col-span-7">
+                        <h4 className="font-serif text-2xl font-medium text-foreground">
+                          Ready for print shops and WhatsApp groups
+                        </h4>
+                        <p className="text-sm leading-relaxed text-muted-foreground">
+                          Once you publish, Memorial Setup generates vector SVG
+                          files for printers and 1200px PNGs for Word, Pages, or
+                          Canva, alongside an editable invitation message you can
+                          paste into family chats.
+                        </p>
+                        <div className="rounded-xl border border-[#DFD5C2] bg-[#FBF8F2] p-4 text-xs leading-relaxed text-[#2C3834]">
+                          &ldquo;We&rsquo;ve put together a page for Eleanor
+                          where family and friends can look through photographs
+                          and add stories they remember:
+                          eleanor-vance.OurEchoes.org&rdquo;
+                        </div>
+                        <Button asChild variant="outline" className="bg-card">
+                          <Link href="/for-services">
+                            Open the full service guide
+                            <ArrowRight className="ml-2 h-4 w-4" />
+                          </Link>
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {activeSpecimen === "slideshow" && (
+                    <div className="grid items-center gap-8 md:grid-cols-12">
+                      <div className="md:col-span-7">
+                        <div className="overflow-hidden rounded-2xl border border-[#2C4C46]/30 bg-[#1B2C29] p-3 text-white shadow-md">
+                          <div className="aspect-[16/10] overflow-hidden rounded-xl bg-[#243935]">
+                            <img
+                              src={currentSlide.src}
+                              alt={currentSlide.caption}
+                              className="h-full w-full object-cover transition-opacity duration-500"
+                            />
+                          </div>
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
+                            <div>
+                              <p className="font-serif italic text-sm text-[#EDF3F0]">
+                                {currentSlide.caption}
+                              </p>
+                              <p className="text-[11px] text-[#B5C8C2]">
+                                {currentSlide.meta}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                aria-label="Previous slideshow photograph"
+                                onClick={() =>
+                                  setSlideshowIndex(
+                                    (prev) =>
+                                      (prev - 1 + SLIDESHOW_FRAMES.length) %
+                                      SLIDESHOW_FRAMES.length,
+                                  )
+                                }
+                                className="rounded-md border border-white/20 bg-white/10 p-1.5 hover:bg-white/20"
+                              >
+                                <ChevronLeft className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setSlideshowPaused((p) => !p)}
+                                className="inline-flex items-center gap-1 rounded-md border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-medium hover:bg-white/20"
+                              >
+                                {slideshowPaused ? (
+                                  <>
+                                    <Play className="h-3 w-3" />
+                                    Play
+                                  </>
+                                ) : (
+                                  <>
+                                    <Pause className="h-3 w-3" />
+                                    Pause
+                                  </>
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Next slideshow photograph"
+                                onClick={() =>
+                                  setSlideshowIndex(
+                                    (prev) =>
+                                      (prev + 1) % SLIDESHOW_FRAMES.length,
+                                  )
+                                }
+                                className="rounded-md border border-white/20 bg-white/10 p-1.5 hover:bg-white/20"
+                              >
+                                <ChevronRight className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="space-y-3 md:col-span-5">
+                        <h4 className="font-serif text-2xl font-medium text-foreground">
+                          Designed for a venue screen
+                        </h4>
+                        <p className="text-sm leading-relaxed text-muted-foreground">
+                          Every gallery has a full-screen slideshow mode with
+                          slow cross-dissolve pacing and keyboard controls. New
+                          photographs approved during the afternoon appear in
+                          the album right away.
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Showing slide {slideshowIndex + 1} of{" "}
+                          {SLIDESHOW_FRAMES.length} &middot; 6-second preview
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {activeSpecimen === "privacy" && (
+                    <div className="grid items-center gap-8 md:grid-cols-12">
+                      <div className="md:col-span-7">
+                        <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
+                          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+                            <span className="font-mono text-xs text-primary">
+                              eleanor-vance.OurEchoes.org
+                            </span>
+                            <div className="inline-flex rounded-lg border border-border bg-background p-0.5 text-xs">
+                              <button
+                                type="button"
+                                onClick={() => setPrivacyPreviewMode("public")}
+                                className={cn(
+                                  "inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition-colors",
+                                  privacyPreviewMode === "public"
+                                    ? "bg-primary text-primary-foreground"
+                                    : "text-muted-foreground hover:text-foreground",
+                                )}
+                              >
+                                <Eye className="h-3 w-3" />
+                                Public visitor
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPrivacyPreviewMode("family")}
+                                className={cn(
+                                  "inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition-colors",
+                                  privacyPreviewMode === "family"
+                                    ? "bg-primary text-primary-foreground"
+                                    : "text-muted-foreground hover:text-foreground",
+                                )}
+                              >
+                                <Lock className="h-3 w-3" />
+                                Signed-in relative
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3">
+                            <div className="rounded-xl border border-border bg-background p-2">
+                              <img
+                                src="/images/homepage/preview-gallery-coast.jpg"
+                                alt="Public coastal snapshot"
+                                className="aspect-[4/3] w-full rounded-lg object-cover"
+                              />
+                              <p className="mt-2 text-xs font-medium text-foreground">
+                                St Andrews coast &middot; Public
+                              </p>
+                            </div>
+                            <div className="relative overflow-hidden rounded-xl border border-border bg-background p-2">
+                              <img
+                                src="/images/homepage/preview-gallery-table.jpg"
+                                alt="Family-only morning letters snapshot"
+                                className={cn(
+                                  "aspect-[4/3] w-full rounded-lg object-cover transition-all duration-300",
+                                  privacyPreviewMode === "public"
+                                    ? "blur-sm brightness-90"
+                                    : "blur-0 brightness-100",
+                                )}
+                              />
+                              {privacyPreviewMode === "public" ? (
+                                <div className="absolute inset-x-4 top-8 rounded-lg bg-[#1E3A37]/90 px-2.5 py-1 text-center text-[11px] font-medium text-white shadow-xs">
+                                  Family-only snapshot
+                                </div>
+                              ) : null}
+                              <p className="mt-2 flex items-center gap-1 text-xs font-medium text-foreground">
+                                {privacyPreviewMode === "family" ? (
+                                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
+                                ) : (
+                                  <Lock className="h-3 w-3 text-muted-foreground" />
+                                )}
+                                {privacyPreviewMode === "family"
+                                  ? "Morning letters · Unlocked for family"
+                                  : "Hidden until relative signs in"}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="space-y-3 md:col-span-5">
+                        <h4 className="font-serif text-2xl font-medium text-foreground">
+                          Keep tender moments within the family circle
+                        </h4>
+                        <p className="text-sm leading-relaxed text-muted-foreground">
+                          Anyone contributing a photograph or story can mark it{" "}
+                          <span className="font-medium text-foreground">
+                            Family only
+                          </span>
+                          . Colleagues and neighbors still see public tributes,
+                          while signed-in relatives see the full archive &mdash;
+                          plus one-click ZIP export whenever you want a copy.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : null}
             </div>
-            <Button asChild variant="outline" className="shrink-0 bg-card">
-              <Link href="/for-services">
-                Read the service guide
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Link>
-            </Button>
           </div>
         </div>
       </section>
 
-      {/* 4. Founder's Note (Deep botanical slate contrast band) */}
+      {/* 4. FOUNDER'S NOTE (Deep botanical slate band) */}
       {shouldRenderOriginSurface(originStory.homeVisibility) ? (
         <section className="relative overflow-hidden bg-[#1E3A37] py-16 text-[#F4F7F5] md:py-22">
           <FounderBandMotif className="absolute -bottom-6 right-0 h-56 w-64" />
           <div className="container relative z-10 mx-auto max-w-4xl px-4">
-            <OriginStoryModule content={originStory} variant="dark" />
+            <EditorialReveal variant="unveil">
+              <OriginStoryModule content={originStory} variant="dark" />
+            </EditorialReveal>
           </div>
         </section>
       ) : null}
 
-      {/* 5. What You Can Expect (Clean porcelain canvas) */}
+      {/* 5. PLAIN TERMS (2x2 Cards with Native <details> Progressive Details) */}
       <section className="bg-background py-16 md:py-20">
         <div className="container mx-auto max-w-5xl px-4">
-          <div className="mx-auto mb-12 max-w-2xl text-center">
+          <EditorialReveal className="mx-auto mb-12 max-w-2xl text-center">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              How OurEchoes is run
+              Plain terms
             </p>
             <h2 className="mt-2 font-serif text-3xl font-medium tracking-tight text-foreground sm:text-4xl">
-              Built to stay simple and yours
+              What you won&rsquo;t have to worry about
             </h2>
-          </div>
+          </EditorialReveal>
 
           <div className="grid gap-5 md:grid-cols-2">
-            {FAMILY_COMMITMENTS.map((item) => {
-              const Icon = item.icon
-              return (
-                <div
-                  key={item.title}
-                  className="flex gap-4 rounded-2xl border border-border bg-card p-6 shadow-2xs"
-                >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-secondary text-primary">
-                    <Icon className="h-4 w-4" />
+            {PLAIN_TERMS.map((item, idx) => (
+              <EditorialReveal
+                key={item.title}
+                delayMs={idx * 75}
+                className="rounded-2xl border border-border bg-card p-6 shadow-2xs"
+              >
+                <h3 className="font-serif text-xl font-medium text-foreground">
+                  {item.title}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  {item.summary}
+                </p>
+                <details className="editorial-disclosure mt-3 text-xs text-primary">
+                  <summary className="font-medium hover:text-primary/80">
+                    How this works
+                  </summary>
+                  <div className="editorial-disclosure-body mt-2 border-l-2 border-[#C4A47C]/70 pl-3 leading-relaxed text-muted-foreground">
+                    <p>{item.detail}</p>
                   </div>
-                  <div>
-                    <h3 className="font-serif text-xl font-medium text-foreground">
-                      {item.title}
-                    </h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                      {item.description}
-                    </p>
-                  </div>
-                </div>
-              )
-            })}
+                </details>
+              </EditorialReveal>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* 6. FAQ + Closing CTA */}
+      {/* 6. COMMON QUESTIONS + CALM CLOSING */}
       <section className="border-t border-border bg-secondary/55 py-16 md:py-20">
         <div className="container mx-auto max-w-3xl px-4">
-          <div className="mb-10 text-center">
+          <EditorialReveal className="mb-10 text-center">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              FAQ
+              Common questions
             </p>
             <h2 className="mt-2 font-serif text-3xl font-medium tracking-tight text-foreground sm:text-4xl">
-              Common questions
+              Questions families often ask
             </h2>
-          </div>
+          </EditorialReveal>
 
-          <div className="rounded-2xl border border-border bg-card px-6 py-2 shadow-2xs">
+          <EditorialReveal className="rounded-2xl border border-border bg-card px-6 py-2 shadow-2xs">
             <Accordion type="single" collapsible className="w-full">
               {BEREAVEMENT_FAQS.map((faq, index) => (
                 <AccordionItem
@@ -428,14 +1018,18 @@ export function PlatformLandingPage({
                 </AccordionItem>
               ))}
             </Accordion>
-          </div>
+          </EditorialReveal>
 
-          <div className="mt-14 rounded-2xl border border-border bg-card p-8 text-center shadow-xs sm:p-10">
+          <EditorialReveal
+            variant="unveil"
+            className="mt-14 rounded-2xl border border-border bg-card p-8 text-center shadow-xs sm:p-10"
+          >
             <h2 className="font-serif text-3xl font-medium text-foreground sm:text-4xl">
-              Start whenever you&apos;re ready
+              Begin whenever you&rsquo;re ready
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Enter a name to open a private draft, or save your place and come back later.
+              All you need right now is their name. Dates, photographs, and
+              invitations can wait until you want to add them.
             </p>
             <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Button
@@ -443,7 +1037,9 @@ export function PlatformLandingPage({
                 size="lg"
                 className="rounded-full bg-primary px-7 text-primary-foreground hover:bg-primary/90"
                 onClick={() =>
-                  trackCta("start_create_memorial", { source: "home_closing_cta" })
+                  trackCta("start_create_memorial", {
+                    source: "home_closing_cta",
+                  })
                 }
               >
                 <Link href="/create">
@@ -451,13 +1047,16 @@ export function PlatformLandingPage({
                   Start a memorial
                 </Link>
               </Button>
-              <Button asChild size="lg" variant="outline" className="rounded-full">
-                <Link href="/for-services">
-                  Service guide
-                </Link>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="rounded-full"
+              >
+                <Link href="/for-services">Read the service guide</Link>
               </Button>
             </div>
-          </div>
+          </EditorialReveal>
         </div>
       </section>
     </div>

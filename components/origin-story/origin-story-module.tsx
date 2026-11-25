@@ -17,6 +17,19 @@ function splitParagraphs(text: string): string[] {
     .filter((p) => p.length > 0)
 }
 
+function remainingStoryParagraphs(excerpt: string, storyBody: string): string[] {
+  const excerptParts = splitParagraphs(excerpt)
+  const fullParts = splitParagraphs(storyBody)
+  if (fullParts.length <= 1) return []
+  const normalizedFirst = (excerptParts[0] ?? "").trim().toLowerCase()
+  return fullParts.filter((para, index) => {
+    if (index === 0 && normalizedFirst && para.trim().toLowerCase() === normalizedFirst) {
+      return false
+    }
+    return true
+  })
+}
+
 export function OriginStoryModule({
   content,
   variant = "light",
@@ -25,9 +38,12 @@ export function OriginStoryModule({
     return null
   }
 
-  const bodyText =
-    content.homeVisibility === "full" ? content.storyBody : content.homeExcerpt
+  const isFull = content.homeVisibility === "full"
+  const bodyText = isFull ? content.storyBody : content.homeExcerpt
   const paragraphs = splitParagraphs(bodyText)
+  const extraParagraphs = isFull
+    ? []
+    : remainingStoryParagraphs(content.homeExcerpt, content.storyBody)
   const isDark = variant === "dark"
 
   return (
@@ -71,6 +87,31 @@ export function OriginStoryModule({
         {paragraphs.map((para, idx) => (
           <p key={idx}>{para}</p>
         ))}
+
+        {extraParagraphs.length > 0 ? (
+          <details
+            className={cn(
+              "editorial-disclosure pt-1",
+              isDark ? "text-[#E7CBA5]" : "text-primary",
+            )}
+          >
+            <summary className="text-sm font-medium underline decoration-current/50 underline-offset-4 hover:opacity-85">
+              Read the rest of Bryan&apos;s note
+            </summary>
+            <div
+              className={cn(
+                "editorial-disclosure-body mt-4 space-y-4 border-l-2 pl-4 text-base leading-relaxed sm:text-[17px]",
+                isDark
+                  ? "border-[#C4A47C]/55 text-[#DCE7E3]"
+                  : "border-primary/30 text-foreground/85",
+              )}
+            >
+              {extraParagraphs.map((para, idx) => (
+                <p key={idx}>{para}</p>
+              ))}
+            </div>
+          </details>
+        ) : null}
       </div>
 
       <div

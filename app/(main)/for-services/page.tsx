@@ -13,13 +13,14 @@ import {
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { BotanicalRuleDivider } from "@/components/marketing/homepage-graphics"
+import { EditorialReveal } from "@/components/motion/editorial-reveal"
 import { EchoesMark } from "@/components/branding/echoes-mark"
 import { generateQrSvg } from "@/lib/qr/qr-svg.mjs"
 
 export const metadata = {
   title: "For Memorial Services & Gatherings | OurEchoes.org",
   description:
-    "Set up a private memorial draft before the service, print QR cards for programs and tables, run a reception photo slideshow, and gather photos from guests without an app.",
+    "Set up a private memorial before the service, print QR codes for programs and tables, show a reception slideshow, and gather photos from guests without an app.",
 }
 
 const TIMELINE_STEPS = [
@@ -27,33 +28,33 @@ const TIMELINE_STEPS = [
     step: "01",
     timing: "Before the service",
     icon: EyeOff,
-    title: "Start a private draft",
+    title: "Build the first pages privately",
     description:
-      "Add their name, pick a web address (for example, peter-nelson.OurEchoes.org), upload a portrait, and choose a color theme. Only admins can see the site until you publish.",
+      "Put down their name, choose a web address such as peter-nelson.OurEchoes.org, and upload an early portrait. Every memorial starts in draft mode so only your admins can see it until you are ready.",
   },
   {
     step: "02",
     timing: "For printing or cardstock",
     icon: Printer,
-    title: "Download printable QR cards",
+    title: "Put a QR code on the program",
     description:
-      "After you publish (or anytime from Memorial Setup), download vector SVG and high-resolution PNG QR codes ready to paste into a printed program or frame on a sign-in table.",
+      "Once you publish, Memorial Setup gives you a sharp SVG for print shops and a 1200px PNG for Word, Pages, or Canva. Place it on the back of the order of service or frame a card on the guestbook table.",
   },
   {
     step: "03",
-    timing: "During the gathering",
+    timing: "During the reception",
     icon: PlayCircle,
-    title: "Show photos on screen while guests contribute",
+    title: "Show photographs while guests add theirs",
     description:
-      "Open the photo gallery on a laptop or TV and start the full-screen slideshow. Guests scan the QR code from their phone camera to add photos or stories in their browser — no app download needed.",
+      "Run the photo album in full-screen slideshow mode on a venue TV or laptop. Meanwhile, anyone holding a phone can scan the program and leave a photo or written story in Safari or Chrome.",
   },
   {
     step: "04",
-    timing: "Afterward",
+    timing: "In the weeks after",
     icon: ShieldCheck,
-    title: "Approve guest posts and keep an archive",
+    title: "Keep late arrivals and save a full copy",
     description:
-      "Relatives on your family list publish right away, while other guests' posts wait in your review queue. Anytime later, download a single ZIP file with every original photo and message.",
+      "Relatives on your family invite link publish right away; posts from wider acquaintances wait in a short review queue. Later, download a single ZIP folder holding every original photo, video, and note.",
   },
 ]
 
@@ -71,11 +72,11 @@ export default function ForServicesPage() {
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary/80">
             Service organizer guide
           </p>
-          <h1 className="mt-2 font-serif text-4xl font-medium leading-[1.14] tracking-tight text-foreground sm:text-5xl md:text-6xl text-balance">
-            Help guests share the stories and photos they bring to the service.
+          <h1 className="mt-2 font-serif text-4xl font-medium leading-[1.12] tracking-tight text-foreground sm:text-5xl md:text-6xl text-balance">
+            Give guests a place for the stories they remember on the drive home.
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg text-balance">
-            Set up a draft in a few minutes, print a QR code on the program, display a slideshow during the reception, and keep every photo in one place afterward.
+            At a funeral or celebration of life, people talk about moments the immediate family has never heard. A small QR code on the back of the printed program lets them write those memories down that evening &mdash; straight from their phone browser, with no app to install.
           </p>
 
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
@@ -108,7 +109,7 @@ export default function ForServicesPage() {
 
       {/* Printed Order of Service Insert Preview */}
       <section className="container mx-auto max-w-5xl px-4">
-        <div className="grid items-center gap-10 lg:grid-cols-12">
+        <EditorialReveal className="grid items-center gap-10 lg:grid-cols-12">
           <div className="space-y-5 lg:col-span-6">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Included free
@@ -176,26 +177,27 @@ export default function ForServicesPage() {
               Sample printed program or reception table card
             </p>
           </div>
-        </div>
+        </EditorialReveal>
       </section>
 
       {/* 4-Step Timeline */}
       <section className="mt-16 border-y border-border bg-secondary/65 py-16 md:py-20">
         <div className="container mx-auto max-w-5xl px-4">
-          <div className="mx-auto mb-12 max-w-2xl text-center">
+          <EditorialReveal className="mx-auto mb-12 max-w-2xl text-center">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Step by step
             </p>
             <h2 className="mt-2 font-serif text-3xl font-medium tracking-tight text-foreground sm:text-4xl">
               How it fits around the service
             </h2>
-          </div>
+          </EditorialReveal>
 
           <div className="grid gap-6 md:grid-cols-2">
-            {TIMELINE_STEPS.map((item) => {
+            {TIMELINE_STEPS.map((item, idx) => {
               const Icon = item.icon
               return (
-                <Card key={item.step} className="border-border bg-card shadow-2xs">
+                <EditorialReveal key={item.step} delayMs={idx * 75}>
+                <Card className="h-full border-border bg-card shadow-2xs">
                   <CardContent className="space-y-3 p-6 sm:p-7">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold uppercase tracking-[0.14em] text-primary/80">
@@ -213,6 +215,7 @@ export default function ForServicesPage() {
                     </p>
                   </CardContent>
                 </Card>
+                </EditorialReveal>
               )
             })}
           </div>
@@ -221,7 +224,7 @@ export default function ForServicesPage() {
 
       {/* Practical Venue Tips */}
       <section className="container mx-auto max-w-4xl px-4 pt-16">
-        <div className="rounded-2xl border border-border bg-card p-7 sm:p-10">
+        <EditorialReveal variant="unveil" className="rounded-2xl border border-border bg-card p-7 sm:p-10">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             <QrCode className="h-4 w-4 text-primary" />
             <span>Day-of checklist</span>
@@ -279,7 +282,7 @@ export default function ForServicesPage() {
               </Link>
             </Button>
           </div>
-        </div>
+        </EditorialReveal>
       </section>
     </div>
   )

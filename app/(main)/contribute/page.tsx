@@ -22,11 +22,6 @@ export default async function ContributePage({ searchParams }: ContributePagePro
   const basics = await getMemorialBasics(siteContext.site?.id ?? null)
   const personName = (basics.memorialName ?? siteContext.site?.name ?? "").trim()
   const firstName = personName.split(/\s+/)[0] || ""
-  const possessive = firstName
-    ? firstName.endsWith("s")
-      ? `${firstName}'`
-      : `${firstName}'s`
-    : "their"
 
   return (
     <div className="py-8 md:py-12">
@@ -36,7 +31,7 @@ export default async function ContributePage({ searchParams }: ContributePagePro
             Share a Memory
           </h1>
           <p className="mx-auto max-w-2xl text-muted-foreground">
-            Add photos, videos, or a written story about {possessive} life
+            Add a photograph, a short video clip, or a story you remember about {firstName || "them"}.
           </p>
           {!siteContext.site ? (
             <p className="mt-2 text-xs text-muted-foreground">

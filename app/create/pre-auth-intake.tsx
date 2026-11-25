@@ -205,7 +205,7 @@ export function PreAuthCreateIntake({ initialDraft }: PreAuthCreateIntakeProps) 
             Start a memorial page
           </CardTitle>
           <CardDescription>
-            Enter the basic details and upload a portrait if you have one handy. Everything stays saved while you create a free account or sign in.
+            Start with what you have handy &mdash; even just their name. Dates and a front-page portrait can wait until later, and everything you enter here carries over when you sign in.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">

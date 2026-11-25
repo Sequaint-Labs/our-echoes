@@ -30,7 +30,7 @@ export default async function CreateSitePage(props: PageProps<"/create">) {
           </h1>
           {!user ? (
             <p className="mt-2 text-sm text-muted-foreground">
-              Start with their name and pick a web address. You&apos;ll create your account on the next step.
+              Put down their name and pick a web address. You&apos;ll sign in or create a free account on the next screen.
             </p>
           ) : null}
         </div>

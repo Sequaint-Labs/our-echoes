@@ -128,7 +128,7 @@ export function InteractiveMemorialPreview() {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="space-y-1.5">
           <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            1. Color theme
+            1. Color palette
           </p>
           <div
             role="radiogroup"
@@ -174,7 +174,7 @@ export function InteractiveMemorialPreview() {
 
         <div className="space-y-1.5">
           <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            2. Page views
+            2. Explore pages
           </p>
           <div
             role="tablist"
@@ -286,6 +286,7 @@ export function InteractiveMemorialPreview() {
 
         {/* Active View Canvas */}
         <div className="relative min-h-[420px] px-5 py-8 transition-colors duration-500 sm:px-10 sm:py-10">
+          <div key={activeView} className="animate-memory-in">
           {activeView === "front" && (
             <div className="mx-auto flex max-w-2xl flex-col items-center text-center">
               <p
@@ -547,6 +548,7 @@ export function InteractiveMemorialPreview() {
               </div>
             </div>
           )}
+          </div>
         </div>
 
         {/* Precedent Memorial Footer Bar */}
