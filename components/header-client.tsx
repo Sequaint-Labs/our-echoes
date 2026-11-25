@@ -234,7 +234,10 @@ export function HeaderClient({
           {/* Brand Mark */}
           <Link
             href={withSiteQuery("/")}
-            className="inline-flex min-w-0 items-center gap-2.5 text-lg font-medium text-primary hover:text-primary/80 transition-colors"
+            className={cn(
+              "inline-flex min-w-0 items-center gap-2.5 text-lg font-medium text-primary hover:text-primary/80 transition-colors",
+              !hasSiteContext && "shrink-0",
+            )}
           >
             <EchoesMark size={22} plain className="shrink-0 text-primary/80" />
             <span
@@ -252,7 +255,7 @@ export function HeaderClient({
           {/* Inline Desktop Navigation */}
           <nav
             aria-label="Primary"
-            className="hidden md:flex items-center gap-1 lg:gap-2"
+            className="hidden lg:flex items-center gap-1 xl:gap-2"
           >
             {(hasSiteContext ? memorialNavigation : platformDesktopNavigation).map((item) => {
               const isHashLink = item.href.includes("#")
@@ -262,7 +265,7 @@ export function HeaderClient({
                   key={item.name}
                   href={hasSiteContext ? withSiteQuery(item.href) : item.href}
                   className={cn(
-                    "relative rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                    "relative whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
                     isActive
                       ? "text-primary after:absolute after:inset-x-3 after:bottom-0.5 after:h-[1.5px] after:rounded-full after:bg-gold"
                       : "text-muted-foreground hover:text-primary",
@@ -278,7 +281,7 @@ export function HeaderClient({
           <div className="flex items-center gap-2">
             {hasSiteContext ? (
               <>
-                <div className="hidden md:flex items-center gap-2">
+                <div className="hidden lg:flex items-center gap-2">
                   {userData && userData.pendingContributionsCount > 0 && (
                     <Link
                       href={withSiteQuery("/my-contributions")}
@@ -440,7 +443,7 @@ export function HeaderClient({
                 </div>
               </>
             ) : (
-              <div className="hidden md:flex items-center gap-2.5">
+              <div className="hidden lg:flex items-center gap-2.5">
                 {userData ? (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -538,7 +541,7 @@ export function HeaderClient({
                 ) : (
                   <Link
                     href="/auth/login"
-                    className="px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
+                    className="whitespace-nowrap px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
                   >
                     Sign In
                   </Link>
@@ -558,7 +561,7 @@ export function HeaderClient({
             )}
 
             {/* Mobile Drawer */}
-            <div className="md:hidden">
+            <div className="lg:hidden">
               <Sheet open={isOpen} onOpenChange={setIsOpen}>
                 <SheetTrigger asChild>
                   <Button variant="ghost" size="icon" aria-label="Open menu">

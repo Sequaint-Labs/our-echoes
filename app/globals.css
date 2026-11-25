@@ -528,43 +528,63 @@ body {
 
 /* 3D blurred peek & scroll-driven fold-up chapter transitions */
 .oe-fold-perspective {
-  perspective: 1500px;
+  perspective: 760px;
+  perspective-origin: 50% 80px;
+}
+
+@media (max-width: 639px) {
+  .oe-fold-perspective {
+    perspective: 620px;
+    perspective-origin: 50% 60px;
+  }
 }
 
 .oe-fold-stage {
-  transform-origin: 50% 0%;
+  transform-origin: 50% 340px;
   backface-visibility: hidden;
+  will-change: transform, opacity;
+}
+
+@media (max-width: 639px) {
+  .oe-fold-stage {
+    transform-origin: 50% 240px;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   @supports ((animation-timeline: view()) and (animation-range: entry)) {
     @keyframes oe-section-fold-up-desktop {
       0% {
-        opacity: 0.6;
-        transform: rotateX(16deg) translate3d(0, 14px, -16px) scale(0.955);
-        filter: blur(3.5px);
+        opacity: 0.52;
+        transform: translate3d(0, 44px, -150px) rotateX(42deg) scale(0.92);
+        filter: blur(4px);
       }
-      55% {
-        opacity: 0.9;
-        transform: rotateX(5deg) translate3d(0, 4px, -4px) scale(0.988);
-        filter: blur(1px);
+      50% {
+        opacity: 0.86;
+        transform: translate3d(0, 14px, -45px) rotateX(18deg) scale(0.97);
+        filter: blur(1.2px);
       }
       100% {
         opacity: 1;
-        transform: rotateX(0deg) translate3d(0, 0, 0) scale(1);
+        transform: translate3d(0, 0, 0) rotateX(0deg) scale(1);
         filter: none;
       }
     }
 
     @keyframes oe-section-fold-up-mobile {
       0% {
-        opacity: 0.66;
-        transform: rotateX(10deg) translate3d(0, 10px, -10px) scale(0.972);
-        filter: blur(2px);
+        opacity: 0.58;
+        transform: translate3d(0, 28px, -95px) rotateX(34deg) scale(0.94);
+        filter: blur(2.5px);
+      }
+      50% {
+        opacity: 0.88;
+        transform: translate3d(0, 8px, -28px) rotateX(13deg) scale(0.98);
+        filter: blur(0.8px);
       }
       100% {
         opacity: 1;
-        transform: rotateX(0deg) translate3d(0, 0, 0) scale(1);
+        transform: translate3d(0, 0, 0) rotateX(0deg) scale(1);
         filter: none;
       }
     }
@@ -572,14 +592,14 @@ body {
     .oe-fold-stage {
       animation: oe-section-fold-up-desktop auto linear both;
       animation-timeline: view(block);
-      animation-range: entry 4% entry 58%;
+      animation-range: entry 0% entry 68%;
     }
 
     @media (max-width: 639px) {
       .oe-fold-stage {
         animation: oe-section-fold-up-mobile auto linear both;
         animation-timeline: view(block);
-        animation-range: entry 2% entry 42%;
+        animation-range: entry 0% entry 55%;
       }
     }
   }

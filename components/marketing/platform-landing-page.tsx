@@ -289,7 +289,7 @@ export function PlatformLandingPage({
       )}
 
       {/* 1. HERO: SINGLE-FOCUS LINEN MONOGRAPH COVER + PEEK TO SECTION 2 */}
-      <section className="flex min-h-[calc(100svh-9.5rem)] flex-col justify-center bg-background px-3 pt-4 pb-6 sm:px-6 sm:pt-7 sm:pb-8 md:min-h-[calc(100svh-12.5rem)] lg:pt-8 lg:pb-10">
+      <section className="flex min-h-[calc(100svh-10.5rem)] flex-col justify-center bg-background px-3 pt-4 pb-6 sm:px-6 sm:pt-7 sm:pb-8 md:min-h-[calc(100svh-14rem)] lg:pt-8 lg:pb-10">
         <div className="mx-auto w-full max-w-6xl overflow-hidden rounded-3xl border border-[#CEDBD3] bg-[#EBF2EE] shadow-xs">
           <div className="grid items-center gap-7 p-5 sm:gap-9 sm:p-10 lg:grid-cols-12 lg:gap-12 lg:p-12">
             {/* Interactive Living Album Collage (Left 6 cols on desktop; compact overlapped layout on mobile) */}
@@ -577,7 +577,7 @@ export function PlatformLandingPage({
         id="example"
         className="scroll-mt-16 px-3 pt-2 pb-16 sm:px-6 sm:pb-24 md:pb-32"
       >
-        <SectionFold className="mx-auto max-w-[1360px] rounded-[2rem] border border-[#CFDCD5] bg-[#EAF1ED] px-4 py-16 shadow-[0_-18px_44px_-22px_rgba(26,44,40,0.14)] sm:rounded-[2.5rem] sm:px-8 sm:py-22 md:py-28 lg:flex lg:min-h-[84svh] lg:flex-col lg:justify-center">
+        <SectionFold className="mx-auto max-w-[1360px] rounded-[2rem] border border-[#CFDCD5] border-t-2 border-t-white/80 bg-[#EAF1ED] px-4 py-16 shadow-[0_-22px_50px_-18px_rgba(24,44,40,0.18),0_24px_56px_-24px_rgba(24,44,40,0.12)] sm:rounded-[2.5rem] sm:px-8 sm:py-22 md:py-28 lg:flex lg:min-h-[84svh] lg:flex-col lg:justify-center">
           <div className="mx-auto w-full max-w-6xl">
             <EditorialReveal className="mx-auto mb-10 max-w-2xl text-center">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
@@ -604,8 +604,9 @@ export function PlatformLandingPage({
       </section>
 
       {/* 3. AROUND THE SERVICE & BEYOND (Single-focus chapter with interactive cards & specimen stage) */}
-      <section id="how-it-works" className="scroll-mt-16 bg-card px-4 py-20 sm:py-28 md:py-32 lg:flex lg:min-h-[78svh] lg:flex-col lg:justify-center">
-        <SectionFold className="mx-auto w-full max-w-6xl">
+      <section id="how-it-works" className="scroll-mt-16 px-3 py-12 sm:px-6 sm:py-20 md:py-24">
+        <SectionFold className="mx-auto max-w-[1360px] rounded-[2rem] border border-[#D5E1DA] border-t-2 border-t-white bg-card px-4 py-16 shadow-[0_-22px_50px_-18px_rgba(24,44,40,0.16),0_24px_56px_-24px_rgba(24,44,40,0.1)] sm:rounded-[2.5rem] sm:px-8 sm:py-22 md:py-28 lg:flex lg:min-h-[78svh] lg:flex-col lg:justify-center">
+          <div className="mx-auto w-full max-w-6xl">
           <EditorialReveal className="mx-auto mb-12 max-w-2xl text-center">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Around the service &amp; beyond
@@ -962,6 +963,7 @@ export function PlatformLandingPage({
               ) : null}
             </div>
           </div>
+          </div>
         </SectionFold>
       </section>
 
@@ -980,8 +982,9 @@ export function PlatformLandingPage({
       ) : null}
 
       {/* 5. PLAIN TERMS (2x2 Generously Spaced Cards with Tactile Hover & Native <details>) */}
-      <section className="bg-background px-4 py-20 sm:py-28 md:py-32 lg:flex lg:min-h-[76svh] lg:flex-col lg:justify-center">
-        <SectionFold className="mx-auto w-full max-w-5xl">
+      <section className="bg-background px-3 py-12 sm:px-6 sm:py-20 md:py-24">
+        <SectionFold className="mx-auto max-w-[1360px] rounded-[2rem] border border-[#D5E1DA] border-t-2 border-t-white bg-[#F6F9F7] px-4 py-16 shadow-[0_-22px_50px_-18px_rgba(24,44,40,0.16),0_24px_56px_-24px_rgba(24,44,40,0.1)] sm:rounded-[2.5rem] sm:px-8 sm:py-22 md:py-28 lg:flex lg:min-h-[76svh] lg:flex-col lg:justify-center">
+          <div className="mx-auto w-full max-w-5xl">
           <EditorialReveal className="mx-auto mb-12 max-w-2xl text-center">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Plain terms
@@ -1014,6 +1017,7 @@ export function PlatformLandingPage({
                 </details>
               </EditorialReveal>
             ))}
+          </div>
           </div>
         </SectionFold>
       </section>

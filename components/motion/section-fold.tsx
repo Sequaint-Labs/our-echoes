@@ -46,32 +46,35 @@ export function SectionFold({
       const vh = window.innerHeight || 800
       const rect = target.getBoundingClientRect()
       const startY = vh
-      const endY = vh * 0.45
+      const endY = vh * 0.36
       const raw = (startY - rect.top) / Math.max(1, startY - endY)
       const progress = Math.max(0, Math.min(1, raw))
       const eased = 1 - Math.pow(1 - progress, 2)
 
       if (eased >= 0.99) {
         target.style.opacity = "1"
-        target.style.transform = "rotateX(0deg) translate3d(0, 0, 0) scale(1)"
+        target.style.transform = "translate3d(0, 0, 0) rotateX(0deg) scale(1)"
         target.style.filter = "none"
         return
       }
 
       const isMobile = window.innerWidth < 640
-      const maxAngle = isMobile ? 10 : 16
-      const maxLift = isMobile ? 10 : 14
-      const minScale = isMobile ? 0.972 : 0.955
-      const maxBlur = isMobile ? 2 : 3.5
+      const maxAngle = isMobile ? 34 : 42
+      const maxLift = isMobile ? 28 : 44
+      const maxZ = isMobile ? -95 : -150
+      const minScale = isMobile ? 0.94 : 0.92
+      const maxBlur = isMobile ? 2.5 : 4
+      const minOpacity = isMobile ? 0.58 : 0.52
 
-      const opacity = (isMobile ? 0.66 : 0.6) + (1 - (isMobile ? 0.66 : 0.6)) * eased
+      const opacity = minOpacity + (1 - minOpacity) * eased
       const angle = maxAngle * (1 - eased)
       const lift = maxLift * (1 - eased)
+      const z = maxZ * (1 - eased)
       const scale = minScale + (1 - minScale) * eased
       const blur = maxBlur * (1 - eased)
 
       target.style.opacity = opacity.toFixed(3)
-      target.style.transform = `rotateX(${angle.toFixed(2)}deg) translate3d(0, ${lift.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`
+      target.style.transform = `translate3d(0, ${lift.toFixed(1)}px, ${z.toFixed(1)}px) rotateX(${angle.toFixed(2)}deg) scale(${scale.toFixed(4)})`
       target.style.filter = blur < 0.2 ? "none" : `blur(${blur.toFixed(2)}px)`
     }
 
