@@ -2,7 +2,7 @@
 
 This file is the single architecture source of truth for this repository.
 Agents and contributors should treat it as the current map of how the system is organized.
-Updated by: Claude Opus 4.7 (agent) on 2026-04-26.
+Updated by: Codex 5.3 (agent) on 2026-04-28.
 
 ## Scope
 
@@ -20,7 +20,7 @@ Use this role vocabulary consistently across architecture docs, ADRs, and plans:
 - Platform Admin - Has global administrative access across memorial sites.
 - Memorial Admin - Manages one memorial site (owners and admins were collapsed into this single role; see ADR-0019).
 - Contributor - Can contribute content according to site permissions.
-- Visitor - Public read-only viewer.
+- Visitor - Unauthenticated public viewer of memorial content. Not a stored role.
 
 Per-site membership flags ride alongside roles (not roles themselves):
 `is_family`, `is_unmoderated` (ADR-0019), and `suspended_at`. Any of `memorial_admin`,
@@ -237,8 +237,6 @@ Related decision: [ADR-0009](../adr/0009-non-stripe-moderation-and-media-reporti
   changes. Authorization mirrors other admin surfaces: Memorial Admin of the
   site, Platform Admin, or Platform Owner.
 
-### Roadmap (Not Yet Shipped)
-
 ### Site Health Monitoring and Nudge Emails
 
 - `public.site_activity_log` tracks site-scoped content changes (media uploads, messages,
@@ -253,6 +251,22 @@ Related decision: [ADR-0009](../adr/0009-non-stripe-moderation-and-media-reporti
   health-range/sort filters, and a "Send setup reminder" action (Resend email to the
   Memorial Admin). `sites.reminder_sent_at` gates re-sends to once per 7 days.
 - RLS on `site_activity_log`: Platform Owner/Admin can SELECT; service_role has full access.
+
+Related decision: [ADR-0023](../adr/0023-site-health-activity-and-reminder-workflow.md)
+
+### Identity Model and Name Fields
+
+- `Visitor` is now behavior-based only and no longer appears in `CanonicalRoleLabel` or
+  members-management role selectors. Site membership rows are only rendered for users with
+  an explicit `site_memberships` record.
+- First contribution write paths now call `ensureContributorMembership` so authenticated
+  users who post media/messages/comments are auto-promoted into a site-scoped `Contributor`
+  membership when they do not already have one.
+- `public.profiles` now stores `first_name` and `last_name`, with `full_name` maintained as a
+  derived compatibility field. Auth and admin forms now capture first/last directly while
+  existing display helpers preserve stable fallback behavior.
+
+Related decision: [ADR-0024](../adr/0024-visitor-behavior-only-and-profile-name-split.md)
 
 - **Custom domains** — implemented under **ECHO-20** ([ADR-0026](../adr/0026-custom-domains-and-peter-memorial-parity.md)); memorial admins manage domains in `/admin/site-settings` and platform operators govern all domains at `/platform-admin/domains`. Optional Peter parity fields (`about_image_url`, `about_poem_*`, `about_family_note`, `footer_tribute_line`) are supported in `memorial_basics`.
 
