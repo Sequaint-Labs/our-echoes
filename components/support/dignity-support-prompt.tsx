@@ -22,10 +22,10 @@ export function DignitySupportPrompt({
   const storyHref = `${base}/our-story`
 
   return (
-    <Card className="border-gold/20 bg-card/60 shadow-none">
+    <Card className="border-gold/20 bg-card/70 shadow-none">
       <CardContent className="space-y-2.5 px-5 py-4 text-center text-sm text-muted-foreground">
         <p className="leading-relaxed">
-          Our mission is to keep memorials free, simple, and respectful for every family. OurEchoes.org is supported by voluntary contributions only — never adverts, pop-ups, or selling family data.
+          OurEchoes.org is free for families and supported by optional donations, with no ads or paid upgrades.
         </p>
         {content.donationVisibility === "full" ? (
           <p className="leading-relaxed">{content.homeExcerpt}</p>

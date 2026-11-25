@@ -12,48 +12,48 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { GoldFlourish, LeafDivider } from "@/components/gold-flourish"
+import { BotanicalRuleDivider } from "@/components/marketing/homepage-graphics"
 import { EchoesMark } from "@/components/branding/echoes-mark"
 import { generateQrSvg } from "@/lib/qr/qr-svg.mjs"
 
 export const metadata = {
-  title: "For Celebration of Life & Memorial Services | OurEchoes.org",
+  title: "For Memorial Services & Gatherings | OurEchoes.org",
   description:
-    "Set up a private memorial in 5 minutes, print QR cards for orders of service and reception tables, display a live slideshow, and gather every guest's memories effortlessly.",
+    "Set up a private memorial draft before the service, print QR cards for programs and tables, run a reception photo slideshow, and gather photos from guests without an app.",
 }
 
 const TIMELINE_STEPS = [
   {
     step: "01",
-    timing: "Before the service (5 minutes)",
+    timing: "Before the service",
     icon: EyeOff,
-    title: "Begin privately in Draft Mode",
+    title: "Start a private draft",
     description:
-      "Enter your loved one's name, choose their subdomain (for example, peter-nelson.OurEchoes.org), upload a favourite portrait, and select one of five calm colour palettes. Nobody outside your admin circle can view the page until you publish.",
+      "Add their name, pick a web address (for example, peter-nelson.OurEchoes.org), upload a portrait, and choose a color theme. Only admins can see the site until you publish.",
   },
   {
     step: "02",
-    timing: "For the printer or home cardstock",
+    timing: "For printing or cardstock",
     icon: Printer,
-    title: "Download your Printable Service QR Kit",
+    title: "Download printable QR cards",
     description:
-      "The moment you publish (or from your Memorial Setup page), open the Service QR Kit to download crisp vector SVG and high-resolution PNG QR codes — ready to drop into a printed Order of Service booklet or frame on a welcome table.",
+      "After you publish (or anytime from Memorial Setup), download vector SVG and high-resolution PNG QR codes ready to paste into a printed program or frame on a sign-in table.",
   },
   {
     step: "03",
-    timing: "During the wake or reception",
+    timing: "During the gathering",
     icon: PlayCircle,
-    title: "Display the Reception Slideshow & gather guest photos",
+    title: "Show photos on screen while guests contribute",
     description:
-      "Connect a laptop or smart TV to the Gallery and press Start Reception Slideshow for a serene, full-screen presentation. Meanwhile, guests scan the QR code from their seats to upload stories and photographs right from their phone browser — zero apps to install.",
+      "Open the photo gallery on a laptop or TV and start the full-screen slideshow. Guests scan the QR code from their phone camera to add photos or stories in their browser — no app download needed.",
   },
   {
     step: "04",
-    timing: "In the quiet weeks and years afterward",
+    timing: "Afterward",
     icon: ShieldCheck,
-    title: "Calm moderation & a permanent family archive",
+    title: "Approve guest posts and keep an archive",
     description:
-      "Close relatives marked as Family publish immediately, while wider guest uploads wait in a calm review queue so nothing appears unapproved. Months later, download a 1-click ZIP archive of every original photograph and tribute.",
+      "Relatives on your family list publish right away, while other guests' posts wait in your review queue. Anytime later, download a single ZIP file with every original photo and message.",
   },
 ]
 
@@ -68,14 +68,14 @@ export default function ForServicesPage() {
       {/* Hero */}
       <section className="container mx-auto max-w-5xl px-4">
         <div className="mx-auto max-w-3xl text-center">
-          <p className="font-serif italic text-lg text-primary/75 sm:text-xl">
-            For Celebration of Life &amp; Funeral Organisers
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary/80">
+            Service organizer guide
           </p>
-          <h1 className="mt-2 font-serif text-4xl font-medium leading-[1.14] tracking-tight text-primary sm:text-5xl md:text-6xl text-balance">
-            Every story told in the room deserves a lasting home afterward.
+          <h1 className="mt-2 font-serif text-4xl font-medium leading-[1.14] tracking-tight text-foreground sm:text-5xl md:text-6xl text-balance">
+            Help guests share the stories and photos they bring to the service.
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg text-balance">
-            Set up in five quiet minutes before the service. Print a dignified QR code on the Order of Service, run a live slideshow at the reception, and let guests share photographs without downloading an app.
+            Set up a draft in a few minutes, print a QR code on the program, display a slideshow during the reception, and keep every photo in one place afterward.
           </p>
 
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
@@ -86,17 +86,17 @@ export default function ForServicesPage() {
             >
               <Link href="/create">
                 <Heart className="mr-2 h-4 w-4" />
-                Begin Memorial in Draft Mode
+                Start a private draft
               </Link>
             </Button>
             <Button
               asChild
               size="lg"
               variant="outline"
-              className="rounded-full border-gold/35"
+              className="rounded-full"
             >
               <Link href="/#example">
-                Preview Example Memorial
+                See an example memorial
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Link>
             </Button>
@@ -104,28 +104,28 @@ export default function ForServicesPage() {
         </div>
       </section>
 
-      <GoldFlourish variant="ornate" className="mx-auto my-12 max-w-md" />
+      <BotanicalRuleDivider className="my-10" />
 
-      {/* Visual Mockup: Printed Order of Service Insert + Reception Table Card */}
+      {/* Printed Order of Service Insert Preview */}
       <section className="container mx-auto max-w-5xl px-4">
         <div className="grid items-center gap-10 lg:grid-cols-12">
           <div className="space-y-5 lg:col-span-6">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              Included Free with Every Memorial
+              Included free
             </p>
-            <h2 className="font-serif text-3xl font-medium tracking-tight text-primary sm:text-4xl">
-              Print-shop ready QR cards &amp; WhatsApp invitations
+            <h2 className="font-serif text-3xl font-medium tracking-tight text-foreground sm:text-4xl">
+              Print-ready QR codes and ready-to-send invites
             </h2>
             <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-              At services and wakes, guests often mention a photograph tucked in an album at home or a story they did not have time to tell in person. Placing a quiet QR card on the back cover of the Order of Service gives them an effortless way to share it — that afternoon or weeks later.
+              At a memorial or reception, people often remember a snapshot in a drawer at home or think of a story on the drive back. Putting a small QR card on the back of the program gives them a direct way to add it that evening or weeks later.
             </p>
 
             <ul className="space-y-3 pt-1 text-sm text-foreground/85">
               {[
-                "Generated 100% offline — crisp vector SVG for professional funeral printers plus high-res PNG for Word, Canva, or Pages.",
-                "Works with every iPhone and Android camera out of the box — no app store, no QR redirect trackers, and zero adverts.",
-                "Includes ready-to-copy wording for WhatsApp family groups, SMS, and email announcements.",
-                "Automatic EXIF GPS stripping protects relatives' home addresses when uploading from phone camera rolls.",
+                "Vector SVG for print shops plus a 1200px PNG that drops cleanly into Word, Pages, or Canva.",
+                "Opens directly in iPhone and Android camera apps — no app to install and no ad banners.",
+                "Includes editable invitation text ready to copy into WhatsApp groups, SMS, or email.",
+                "Automatically removes EXIF GPS location data from uploaded phone photos.",
               ].map((point) => (
                 <li key={point} className="flex items-start gap-2.5">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
@@ -135,25 +135,24 @@ export default function ForServicesPage() {
             </ul>
           </div>
 
-          {/* Sample Printable Service Card Preview */}
           <div className="lg:col-span-6">
-            <div className="mx-auto max-w-sm rounded-2xl border border-gold/35 bg-card p-7 text-center shadow-md sm:p-9">
+            <div className="mx-auto max-w-sm rounded-2xl border border-border bg-card p-7 text-center shadow-md sm:p-9">
               <div className="mx-auto mb-3 flex justify-center">
-                <EchoesMark size={22} plain className="text-primary/65" />
+                <EchoesMark size={22} plain className="text-primary/70" />
               </div>
-              <p className="font-serif italic text-base text-primary/75">
-                Share a Memory of
+              <p className="font-serif italic text-base text-muted-foreground">
+                Share a memory of
               </p>
-              <h3 className="mt-0.5 font-serif text-2xl font-medium text-primary sm:text-3xl">
+              <h3 className="mt-0.5 font-serif text-2xl font-medium text-foreground sm:text-3xl">
                 Eleanor Margaret Vance
               </h3>
               <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
                 1944 &mdash; 2026
               </p>
 
-              <GoldFlourish className="my-5" />
+              <BotanicalRuleDivider className="py-3" />
 
-              <div className="mx-auto inline-block rounded-xl border border-gold/30 bg-white p-3 shadow-2xs">
+              <div className="mx-auto inline-block rounded-xl border border-border bg-white p-3 shadow-2xs">
                 <svg
                   viewBox={`0 0 ${sampleQr.viewBoxSize} ${sampleQr.viewBoxSize}`}
                   className="h-36 w-36 text-foreground"
@@ -162,33 +161,33 @@ export default function ForServicesPage() {
                   aria-label="Sample printed memorial QR code"
                 >
                   <rect width={sampleQr.viewBoxSize} height={sampleQr.viewBoxSize} fill="#ffffff" />
-                  <path d={sampleQr.pathData} fill="#3b2a1d" />
+                  <path d={sampleQr.pathData} fill="#1E3A37" />
                 </svg>
               </div>
 
               <p className="mx-auto mt-4 max-w-xs text-xs leading-relaxed text-muted-foreground">
-                Point your phone camera here to view photographs from Eleanor&apos;s life or share a favourite story and photo of your own.
+                Scan with your phone camera to see photos from Eleanor&apos;s life or add a photo or story of your own.
               </p>
               <p className="mt-3 font-mono text-xs font-medium text-primary">
                 eleanor-vance.OurEchoes.org
               </p>
             </div>
             <p className="mt-3 text-center text-xs text-muted-foreground">
-              Sample reception table / Order of Service back-cover card
+              Sample printed program or reception table card
             </p>
           </div>
         </div>
       </section>
 
-      {/* 4-Step Service Timeline */}
-      <section className="mt-16 border-y border-gold/20 bg-secondary/30 py-16 md:py-20">
+      {/* 4-Step Timeline */}
+      <section className="mt-16 border-y border-border bg-secondary/65 py-16 md:py-20">
         <div className="container mx-auto max-w-5xl px-4">
           <div className="mx-auto mb-12 max-w-2xl text-center">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              How Families Use It
+              Step by step
             </p>
-            <h2 className="mt-2 font-serif text-3xl font-medium tracking-tight text-primary sm:text-4xl">
-              A calm four-step rhythm before, during, and after the service
+            <h2 className="mt-2 font-serif text-3xl font-medium tracking-tight text-foreground sm:text-4xl">
+              How it fits around the service
             </h2>
           </div>
 
@@ -196,17 +195,17 @@ export default function ForServicesPage() {
             {TIMELINE_STEPS.map((item) => {
               const Icon = item.icon
               return (
-                <Card key={item.step} className="border-gold/25 bg-card shadow-2xs">
+                <Card key={item.step} className="border-border bg-card shadow-2xs">
                   <CardContent className="space-y-3 p-6 sm:p-7">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-primary/75">
+                      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-primary/80">
                         Step {item.step} &middot; {item.timing}
                       </span>
-                      <div className="flex h-9 w-9 items-center justify-center rounded-full border border-gold/30 bg-secondary/60 text-primary">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-secondary text-primary">
                         <Icon className="h-4 w-4" />
                       </div>
                     </div>
-                    <h3 className="font-serif text-2xl font-medium text-primary">
+                    <h3 className="font-serif text-2xl font-medium text-foreground">
                       {item.title}
                     </h3>
                     <p className="text-sm leading-relaxed text-muted-foreground">
@@ -222,53 +221,51 @@ export default function ForServicesPage() {
 
       {/* Practical Venue Tips */}
       <section className="container mx-auto max-w-4xl px-4 pt-16">
-        <div className="rounded-2xl border border-gold/25 bg-card p-7 sm:p-10">
+        <div className="rounded-2xl border border-border bg-card p-7 sm:p-10">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             <QrCode className="h-4 w-4 text-primary" />
-            <span>Practical Tips from Families</span>
+            <span>Day-of checklist</span>
           </div>
-          <h2 className="mt-2 font-serif text-2xl font-medium text-primary sm:text-3xl">
-            Helpful details for the day of the gathering
+          <h2 className="mt-2 font-serif text-2xl font-medium text-foreground sm:text-3xl">
+            Three things that help guests participate
           </h2>
-          <div className="mt-6 grid gap-6 sm:grid-cols-3 text-sm">
+          <div className="mt-6 grid gap-6 text-sm sm:grid-cols-3">
             <div className="space-y-1.5">
-              <h3 className="font-medium text-foreground flex items-center gap-1.5">
+              <h3 className="flex items-center gap-1.5 font-medium text-foreground">
                 <Printer className="h-4 w-4 text-primary" />
                 Print at least 2.5 cm wide
               </h3>
-              <p className="leading-relaxed text-muted-foreground text-xs sm:text-sm">
-                On a printed Order of Service, sizing the QR square to at least 2.5 cm (1 inch) lets guests scan effortlessly even in dim chapel or reception lighting.
+              <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                Keeping the printed QR code at least 2.5 cm (1 inch) square makes it easy to scan even in dim chapel or reception lighting.
               </p>
             </div>
             <div className="space-y-1.5">
-              <h3 className="font-medium text-foreground flex items-center gap-1.5">
+              <h3 className="flex items-center gap-1.5 font-medium text-foreground">
                 <Smartphone className="h-4 w-4 text-primary" />
-                Seed 5–10 photos beforehand
+                Add a few photos early
               </h3>
-              <p className="leading-relaxed text-muted-foreground text-xs sm:text-sm">
-                Uploading a handful of favourite photos and one warm tribute before the service makes guests feel immediately welcomed to add their own.
+              <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                Uploading 5 to 10 photos and one short note before the service gives guests context and makes them comfortable adding their own.
               </p>
             </div>
             <div className="space-y-1.5">
-              <h3 className="font-medium text-foreground flex items-center gap-1.5">
+              <h3 className="flex items-center gap-1.5 font-medium text-foreground">
                 <PlayCircle className="h-4 w-4 text-primary" />
-                Adjustable slideshow pace
+                Test the screen connection
               </h3>
-              <p className="leading-relaxed text-muted-foreground text-xs sm:text-sm">
-                Open your memorial&apos;s Gallery on any laptop connected via HDMI, click Start Reception Slideshow, and set a gentle 7- or 10-second pace.
+              <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                Open the memorial&apos;s photo gallery on a laptop plugged into the venue TV or projector and choose a 7- or 10-second slide interval.
               </p>
             </div>
           </div>
 
-          <LeafDivider className="my-7" />
-
-          <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
+          <div className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-border pt-6 sm:flex-row">
             <div>
-              <p className="font-serif text-xl font-medium text-primary">
-                Ready to prepare a space for your loved one?
+              <p className="font-serif text-xl font-medium text-foreground">
+                Ready to start setting up the page?
               </p>
-              <p className="text-xs sm:text-sm text-muted-foreground">
-                Free forever, private until you publish, with your printable QR kit ready immediately.
+              <p className="text-xs text-muted-foreground sm:text-sm">
+                Begins as a private draft, with your printable QR kit ready as soon as you publish.
               </p>
             </div>
             <Button
@@ -277,7 +274,7 @@ export default function ForServicesPage() {
               className="shrink-0 rounded-full bg-primary px-7 text-primary-foreground hover:bg-primary/90"
             >
               <Link href="/create">
-                Begin Memorial
+                Start a memorial
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Link>
             </Button>

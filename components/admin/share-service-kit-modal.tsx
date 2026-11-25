@@ -50,12 +50,12 @@ export function ShareServiceKitModal({
   const memorialUrl = `https://${siteSlug}.ourechoes.org`
   const defaultShareText = useMemo(
     () =>
-      `We have created an online memorial space to celebrate the life of ${memorialName}. Feel free to visit, look through photographs, and share your own memories or tributes:\n\n${memorialUrl}`,
+      `We put together an online memorial for ${memorialName} where everyone can look through photos and add their own stories:\n\n${memorialUrl}`,
     [memorialName, memorialUrl],
   )
   const defaultEmailText = useMemo(
     () =>
-      `Dear family and friends,\n\nWe've put together an online memorial for ${memorialName} so everyone can gather photos, stories, and messages in one calm place:\n\n${memorialUrl}\n\nThank you for helping us remember ${memorialName}.`,
+      `Dear family and friends,\n\nWe set up a memorial page for ${memorialName} so everyone has one place to share photos, stories, and notes:\n\n${memorialUrl}\n\nThank you for helping us remember ${memorialName}.`,
     [memorialName, memorialUrl],
   )
 

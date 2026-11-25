@@ -23,7 +23,7 @@ export default async function SupportPage({ searchParams }: SupportPageProps) {
           <CardHeader>
             <CardTitle className="text-3xl text-primary">Support OurEchoes.org</CardTitle>
             <CardDescription>
-              Voluntary donations keep memorials free and ad-free. Every contribution supports OurEchoes.org as a whole.
+              Optional donations keep memorials free for families without banner ads or annual renewals.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">

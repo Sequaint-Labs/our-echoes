@@ -33,32 +33,32 @@ type PresetItem = {
 }
 
 const PREVIEW_TABS: Array<{ id: PreviewTab; label: string; icon: typeof Sparkles }> = [
-  { id: "front", label: "Front Page", icon: Sparkles },
-  { id: "gallery", label: "Archival Gallery", icon: Camera },
-  { id: "timeline", label: "Life Timeline", icon: Clock },
-  { id: "tributes", label: "Tributes", icon: BookOpen },
+  { id: "front", label: "Front page", icon: Sparkles },
+  { id: "gallery", label: "Photos", icon: Camera },
+  { id: "timeline", label: "Timeline", icon: Clock },
+  { id: "tributes", label: "Messages", icon: BookOpen },
 ]
 
 const SAMPLE_TIMELINE = [
   {
     year: "1944",
-    title: "Born by the North Sea in St Andrews",
-    detail: "Grew up collecting sea glass with her brothers and sketching coastal wildflowers.",
+    title: "Born in St Andrews",
+    detail: "Spent summers on the Fife coast with her brothers and filled notebooks with botanical sketches.",
   },
   {
     year: "1968",
-    title: "First Classroom & Summer Wedding",
-    detail: "Began thirty-four years teaching literature and married Arthur in a small stone kirk.",
+    title: "First teaching post and marriage",
+    detail: "Taught English literature for thirty-four years and married Arthur in a small country parish.",
   },
   {
     year: "1994",
-    title: "The Walled Garden Restoration",
-    detail: "Turned an overgrown half-acre in East Lothian into a sanctuary for neighbours and grandchildren.",
+    title: "Restoring the walled garden",
+    detail: "Turned an overgrown half-acre in East Lothian into a kitchen garden for neighbors and grandchildren.",
   },
   {
     year: "2026",
-    title: "Remembered Across Three Generations",
-    detail: "Celebrated by four grandchildren, former pupils, and friends from every chapter of her life.",
+    title: "Remembered by family and former students",
+    detail: "Survived by four grandchildren, colleagues, and friends across Scotland and Canada.",
   },
 ]
 
@@ -66,26 +66,53 @@ const SAMPLE_TRIBUTES = [
   {
     initials: "CM",
     author: "Claire MacLeod · Niece",
-    date: "14 April 2026",
+    date: "April 14, 2026",
     title: "Sunday afternoons at the kitchen table",
     excerpt:
-      "Aunt Eleanor never hurried a conversation. You would arrive intending to stay twenty minutes and leave three hours later with warm shortbread wrapped in wax paper, two cuttings from her hydrangea bush, and the quiet sense that everything was going to be alright.",
+      "Aunt Eleanor never rushed a visit. You stopped by for twenty minutes and left two hours later with shortbread wrapped in foil, cuttings from her hydrangea bush, and a book she insisted you borrow.",
     hearts: 18,
   },
   {
     initials: "DH",
-    author: "Dr David Henderson · Colleague of 22 years",
-    date: "11 April 2026",
-    title: "The teacher every shy pupil hoped for",
+    author: "David Henderson · Colleague",
+    date: "April 11, 2026",
+    title: "Always kept spare paperbacks in her desk",
     excerpt:
-      "She kept a shelf of worn paperbacks solely to press into the hands of teenagers who had not yet discovered they loved reading. Decades later, former students still wrote to thank her.",
+      "She kept a shelf of worn paperbacks to lend to students who had not yet found a book they liked. Former pupils were still writing to her decades after graduation.",
     hearts: 24,
+  },
+]
+
+const SAMPLE_PHOTOS = [
+  {
+    src: "/images/homepage/preview-gallery-garden.jpg",
+    aspect: "aspect-[3/4]",
+    caption: "Blue and white hydrangeas by the back gate",
+    meta: "Morning garden · East Lothian",
+    author: "Callum Vance",
+    hearts: 21,
+  },
+  {
+    src: "/images/homepage/preview-gallery-table.jpg",
+    aspect: "aspect-[4/3]",
+    caption: "Letters, film camera, and morning tea",
+    meta: "Kitchen window · July 2023",
+    author: "Claire MacLeod",
+    hearts: 29,
+  },
+  {
+    src: "/images/homepage/preview-gallery-coast.jpg",
+    aspect: "aspect-[3/4]",
+    caption: "Afternoon walk along the North Sea dunes",
+    meta: "St Andrews coast path",
+    author: "Arthur Vance",
+    hearts: 14,
   },
 ]
 
 export function InteractiveMemorialPreview() {
   const presets = useMemo(() => listPresets() as PresetItem[], [])
-  const [selectedPresetId, setSelectedPresetId] = useState<string>(presets[0]?.id ?? "warm-classic")
+  const [selectedPresetId, setSelectedPresetId] = useState<string>("soft-spring")
   const [activeView, setActiveView] = useState<PreviewTab>("front")
 
   const activePreset = useMemo(
@@ -101,7 +128,7 @@ export function InteractiveMemorialPreview() {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="space-y-1.5">
           <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            1. Try a Memorial Palette
+            1. Color theme
           </p>
           <div
             role="radiogroup"
@@ -121,7 +148,7 @@ export function InteractiveMemorialPreview() {
                     "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all",
                     selected
                       ? "border-primary bg-primary text-primary-foreground shadow-xs"
-                      : "border-gold/30 bg-card text-foreground/85 hover:border-primary/50",
+                      : "border-border bg-card text-foreground/85 hover:border-primary/50",
                   )}
                 >
                   <span className="flex items-center -space-x-1" aria-hidden="true">
@@ -147,12 +174,12 @@ export function InteractiveMemorialPreview() {
 
         <div className="space-y-1.5">
           <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            2. Explore Pages
+            2. Page views
           </p>
           <div
             role="tablist"
             aria-label="Memorial preview views"
-            className="inline-flex flex-wrap rounded-xl border border-gold/25 bg-card p-1 shadow-2xs"
+            className="inline-flex flex-wrap rounded-xl border border-border bg-card p-1 shadow-2xs"
           >
             {PREVIEW_TABS.map((tab) => {
               const Icon = tab.icon
@@ -219,7 +246,7 @@ export function InteractiveMemorialPreview() {
           </div>
 
           <span className="hidden text-[11px] opacity-70 sm:inline">
-            {activePreset.label} palette
+            {activePreset.label}
           </span>
         </div>
 
@@ -235,7 +262,7 @@ export function InteractiveMemorialPreview() {
             {(
               [
                 ["front", "Home"],
-                ["gallery", "Gallery"],
+                ["gallery", "Photos"],
                 ["tributes", "Messages"],
                 ["timeline", "Timeline"],
               ] as const
@@ -265,7 +292,7 @@ export function InteractiveMemorialPreview() {
                 className="font-serif italic text-lg sm:text-2xl"
                 style={{ color: t.primary, opacity: 0.8 }}
               >
-                Celebrating the Life of
+                In memory of
               </p>
               <h3
                 className="mt-1 font-serif text-3xl font-medium tracking-tight sm:text-5xl"
@@ -274,10 +301,10 @@ export function InteractiveMemorialPreview() {
                 Eleanor Margaret Vance
               </h3>
 
-              {/* Archival Oval Portrait Illustration */}
+              {/* Editorial Portrait Photograph */}
               <div className="relative my-6">
                 <div
-                  className="flex h-48 w-38 items-center justify-center overflow-hidden p-1.5 shadow-md sm:h-56 sm:w-44"
+                  className="flex h-52 w-40 items-center justify-center overflow-hidden p-1.5 shadow-md sm:h-60 sm:w-48"
                   style={{
                     borderRadius: "50% / 42%",
                     backgroundColor: t.card,
@@ -285,46 +312,17 @@ export function InteractiveMemorialPreview() {
                   }}
                 >
                   <div
-                    className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden"
+                    className="relative h-full w-full overflow-hidden"
                     style={{
                       borderRadius: "50% / 42%",
-                      background: `radial-gradient(circle at 50% 35%, ${t.card}, ${t.muted})`,
+                      backgroundColor: t.muted,
                     }}
                   >
-                    <svg
-                      viewBox="0 0 120 150"
-                      className="h-full w-full"
-                      aria-label=" Botanical archival portrait illustration"
-                    >
-                      <circle cx="60" cy="54" r="22" fill={t.primary} fillOpacity="0.14" />
-                      <path
-                        d="M26 138 C 30 98, 90 98, 94 138 Z"
-                        fill={t.primary}
-                        fillOpacity="0.12"
-                      />
-                      <g
-                        fill="none"
-                        stroke={t.gold}
-                        strokeOpacity="0.65"
-                        strokeWidth="1"
-                        strokeLinecap="round"
-                      >
-                        <path d="M22 126 C 32 108, 42 96, 48 86" />
-                        <path d="M98 126 C 88 108, 78 96, 72 86" />
-                        <circle cx="60" cy="54" r="25" strokeDasharray="2 3" />
-                      </g>
-                      <text
-                        x="60"
-                        y="61"
-                        textAnchor="middle"
-                        fontFamily="Georgia, serif"
-                        fontSize="20"
-                        fill={t.primary}
-                        opacity="0.78"
-                      >
-                        EV
-                      </text>
-                    </svg>
+                    <img
+                      src="/images/homepage/preview-portrait.jpg"
+                      alt="Wildflowers in a ceramic pitcher by a sunlit window"
+                      className="h-full w-full object-cover"
+                    />
                   </div>
                 </div>
 
@@ -336,7 +334,7 @@ export function InteractiveMemorialPreview() {
                     color: t.foreground,
                   }}
                 >
-                  12 May 1944 &mdash; 19 March 2026
+                  May 12, 1944 &mdash; March 19, 2026
                 </div>
               </div>
 
@@ -344,7 +342,7 @@ export function InteractiveMemorialPreview() {
                 className="mt-4 max-w-xl font-serif italic text-base leading-relaxed sm:text-xl"
                 style={{ color: t.foreground, opacity: 0.88 }}
               >
-                &ldquo;She knew the Latin name of every wildflower on the coast, and never let anyone leave her kitchen hungry.&rdquo;
+                &ldquo;She knew the name of every wildflower on the coast, and never let anyone leave her kitchen without a tin of shortbread.&rdquo;
               </blockquote>
 
               <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -358,7 +356,7 @@ export function InteractiveMemorialPreview() {
                   }}
                 >
                   <Heart className="h-3.5 w-3.5" />
-                  Share a Memory
+                  Share a memory
                 </button>
                 <button
                   type="button"
@@ -371,7 +369,7 @@ export function InteractiveMemorialPreview() {
                   }}
                 >
                   <Camera className="h-3.5 w-3.5" />
-                  Explore Gallery
+                  Browse photos
                 </button>
               </div>
             </div>
@@ -382,10 +380,10 @@ export function InteractiveMemorialPreview() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-serif text-2xl font-medium" style={{ color: t.primary }}>
-                    Archival Photo Gallery
+                    Photo gallery
                   </h3>
                   <p className="text-xs opacity-75">
-                    Natural-aspect prints — vertical portraits and wide family tables are never cropped into squares.
+                    Vertical portraits and wide group shots keep their natural proportions without square cropping.
                   </p>
                 </div>
                 <span
@@ -393,68 +391,45 @@ export function InteractiveMemorialPreview() {
                   style={{ borderColor: t.border, backgroundColor: t.card, color: t.primary }}
                 >
                   <PlayCircle className="h-3.5 w-3.5" />
-                  Reception Slideshow Ready
+                  Slideshow mode included
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                {[
-                  {
-                    aspect: "aspect-[4/5]",
-                    caption: "Botanical sketchbook on the harbour wall",
-                    meta: "Summer 1978 · St Andrews",
-                    author: "Arthur Vance",
-                    hearts: 14,
-                  },
-                  {
-                    aspect: "aspect-[4/3]",
-                    caption: "Four generations gathered for Hogmanay dinner",
-                    meta: "December 2019 · Edinburgh",
-                    author: "Claire MacLeod",
-                    hearts: 29,
-                  },
-                  {
-                    aspect: "aspect-[3/4]",
-                    caption: "Morning light in the East Lothian walled garden",
-                    meta: "June 2023 · Gullane",
-                    author: "Callum Vance",
-                    hearts: 21,
-                  },
-                ].map((photo, idx) => (
+              <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-3">
+                {SAMPLE_PHOTOS.map((photo) => (
                   <div
-                    key={idx}
-                    className="flex flex-col justify-between rounded-xl border p-2 shadow-2xs"
+                    key={photo.caption}
+                    className="flex flex-col rounded-xl border p-2 shadow-2xs"
                     style={{ backgroundColor: t.card, borderColor: `${t.gold}55` }}
                   >
                     <div
                       className={cn(
-                        "relative flex w-full flex-col justify-between overflow-hidden rounded-lg p-3",
+                        "relative w-full overflow-hidden rounded-lg",
                         photo.aspect,
                       )}
-                      style={{
-                        background: `linear-gradient(155deg, ${t.muted}, ${t.background} 55%, ${t.accent}30)`,
-                      }}
+                      style={{ backgroundColor: t.muted }}
                     >
+                      <img
+                        src={photo.src}
+                        alt={photo.caption}
+                        className="h-full w-full object-cover"
+                      />
                       <span
-                        className="self-end rounded-full px-2 py-0.5 text-[10px] font-medium"
-                        style={{ backgroundColor: `${t.card}e6`, color: t.primary }}
+                        className="absolute right-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-medium shadow-2xs"
+                        style={{ backgroundColor: `${t.card}e8`, color: t.primary }}
                       >
                         <Heart className="mr-1 inline h-2.5 w-2.5" />
                         {photo.hearts}
                       </span>
-                      <div
-                        className="rounded-md p-2.5 text-xs backdrop-blur-xs"
-                        style={{ backgroundColor: `${t.card}eb`, color: t.foreground }}
-                      >
-                        <p className="font-serif text-sm font-medium leading-snug" style={{ color: t.primary }}>
-                          {photo.caption}
-                        </p>
-                        <p className="mt-0.5 text-[11px] opacity-75">{photo.meta}</p>
-                      </div>
                     </div>
-                    <p className="mt-2 px-1 text-[11px] font-medium" style={{ color: t.primary }}>
-                      Shared by {photo.author}
-                    </p>
+                    <div className="px-1 pb-1 pt-2.5">
+                      <p className="font-serif text-sm font-medium leading-snug" style={{ color: t.primary }}>
+                        {photo.caption}
+                      </p>
+                      <p className="mt-0.5 text-[11px] opacity-75">
+                        {photo.meta} &middot; {photo.author}
+                      </p>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -465,10 +440,10 @@ export function InteractiveMemorialPreview() {
             <div className="mx-auto max-w-2xl space-y-5">
               <div className="text-center">
                 <h3 className="font-serif text-2xl font-medium" style={{ color: t.primary }}>
-                  Chapters of a Life Well Lived
+                  Timeline
                 </h3>
                 <p className="text-xs opacity-75">
-                  Milestones, places, and quiet turning points remembered in order.
+                  Years, places, and milestones in chronological order.
                 </p>
               </div>
 
@@ -511,10 +486,10 @@ export function InteractiveMemorialPreview() {
             <div className="mx-auto max-w-3xl space-y-5">
               <div className="text-center">
                 <h3 className="font-serif text-2xl font-medium" style={{ color: t.primary }}>
-                  Messages &amp; Tributes
+                  Messages
                 </h3>
                 <p className="text-xs opacity-75">
-                  Literary tribute cards with generous typography and family moderation.
+                  Stories and notes written by family, friends, and neighbors.
                 </p>
               </div>
 
@@ -584,7 +559,7 @@ export function InteractiveMemorialPreview() {
           }}
         >
           <p className="text-center opacity-85 sm:text-left">
-            Want to see the real family memorial that inspired OurEchoes.org?
+            Want to browse a live memorial site?
           </p>
           <a
             href="https://peter.tudhopenelson.com"
@@ -593,7 +568,7 @@ export function InteractiveMemorialPreview() {
             className="inline-flex items-center gap-1.5 font-medium underline underline-offset-4 hover:opacity-80"
             style={{ color: t.primary }}
           >
-            Visit peter.tudhopenelson.com (Peter Nelson&apos;s memorial)
+            peter.tudhopenelson.com (Peter Nelson&apos;s memorial)
             <ExternalLink className="h-3.5 w-3.5" />
           </a>
         </div>

@@ -1,76 +1,112 @@
 import Link from "next/link"
 import { ArrowRight, ExternalLink } from "lucide-react"
 import { EchoesMark } from "@/components/branding/echoes-mark"
-import { GoldFlourish } from "@/components/gold-flourish"
 import type { OriginStoryContent } from "@/lib/platform-settings/origin-story"
 import { shouldRenderOriginSurface } from "@/lib/origin-story/visibility.mjs"
+import { cn } from "@/lib/utils"
 
 type OriginStoryModuleProps = {
   content: OriginStoryContent
+  variant?: "light" | "dark"
 }
 
-export function OriginStoryModule({ content }: OriginStoryModuleProps) {
+function splitParagraphs(text: string): string[] {
+  return text
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0)
+}
+
+export function OriginStoryModule({
+  content,
+  variant = "light",
+}: OriginStoryModuleProps) {
   if (!shouldRenderOriginSurface(content.homeVisibility)) {
     return null
   }
 
   const bodyText =
     content.homeVisibility === "full" ? content.storyBody : content.homeExcerpt
+  const paragraphs = splitParagraphs(bodyText)
+  const isDark = variant === "dark"
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-gold/30 bg-card px-6 py-8 shadow-xs sm:px-10 sm:py-10">
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute right-6 top-3 select-none font-serif text-7xl leading-none text-gold/20 sm:text-8xl"
+    <div
+      className={cn(
+        "relative overflow-hidden rounded-2xl px-6 py-8 sm:px-10 sm:py-11",
+        isDark
+          ? "border border-white/15 bg-white/[0.06] text-[#F4F7F5] shadow-sm backdrop-blur-xs"
+          : "border border-border bg-card text-foreground shadow-xs",
+      )}
+    >
+      <div
+        className={cn(
+          "flex items-center gap-2.5 text-xs font-medium uppercase tracking-[0.14em]",
+          isDark ? "text-[#B6CBC4]" : "text-muted-foreground",
+        )}
       >
-        &ldquo;
-      </span>
-
-      <div className="flex items-center gap-2.5 text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-        <EchoesMark size={18} plain className="text-primary/70" />
-        <span>A Note from the Founder</span>
+        <EchoesMark
+          size={18}
+          plain
+          className={isDark ? "text-[#C4A47C]" : "text-primary/75"}
+        />
+        <span>Founder&apos;s note</span>
       </div>
 
-      <h2 className="mt-3 font-serif text-2xl font-medium tracking-tight text-primary sm:text-3xl">
+      <h2
+        className={cn(
+          "mt-3 font-serif text-2xl font-medium tracking-tight sm:text-3xl",
+          isDark ? "text-white" : "text-primary",
+        )}
+      >
         {content.homeTitle}
       </h2>
 
-      <p className="mt-4 max-w-2xl text-base leading-relaxed text-foreground/85 sm:text-[17px]">
-        {bodyText}
-      </p>
+      <div
+        className={cn(
+          "mt-4 max-w-2xl space-y-4 text-base leading-relaxed sm:text-[17px]",
+          isDark ? "text-[#E4ECE9]" : "text-foreground/85",
+        )}
+      >
+        {paragraphs.map((para, idx) => (
+          <p key={idx}>{para}</p>
+        ))}
+      </div>
 
-      <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-        After my father, Peter Nelson, passed away in March 2026, our family built{" "}
-        <a
-          href="https://peter.tudhopenelson.com"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-medium text-primary underline decoration-gold/50 underline-offset-4 hover:text-primary/80"
-        >
-          peter.tudhopenelson.com
-        </a>{" "}
-        so everyone who loved him had one calm, lasting home to share photographs and memories. OurEchoes.org exists so every family can have that same quiet space — free forever.
-      </p>
-
-      <GoldFlourish className="my-6" />
-
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div
+        className={cn(
+          "mt-7 flex flex-col gap-4 border-t pt-6 sm:flex-row sm:items-end sm:justify-between",
+          isDark ? "border-white/15" : "border-border",
+        )}
+      >
         <div>
-          <p className="font-serif italic text-lg text-primary">
-            With warmth,
-          </p>
-          <p className="font-serif text-xl font-medium text-foreground">
+          <p
+            className={cn(
+              "font-serif text-xl font-medium",
+              isDark ? "text-white" : "text-foreground",
+            )}
+          >
             Bryan Nelson
           </p>
-          <p className="text-xs text-muted-foreground">
-            Founder, OurEchoes.org &middot; In memory of Peter Nelson
+          <p
+            className={cn(
+              "text-xs",
+              isDark ? "text-[#B6CBC4]" : "text-muted-foreground",
+            )}
+          >
+            Founder, OurEchoes.org
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 text-sm">
+        <div className="flex flex-wrap items-center gap-5 text-sm">
           <Link
             href="/our-story"
-            className="inline-flex items-center gap-1.5 font-medium text-primary underline decoration-gold/60 underline-offset-4 hover:text-primary/80"
+            className={cn(
+              "inline-flex items-center gap-1.5 font-medium underline underline-offset-4 transition-opacity hover:opacity-85",
+              isDark
+                ? "text-white decoration-[#C4A47C]/70"
+                : "text-primary decoration-primary/40",
+            )}
           >
             Read the full story
             <ArrowRight className="h-3.5 w-3.5" />
@@ -79,9 +115,14 @@ export function OriginStoryModule({ content }: OriginStoryModuleProps) {
             href="https://peter.tudhopenelson.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors"
+            className={cn(
+              "inline-flex items-center gap-1 transition-colors",
+              isDark
+                ? "text-[#C7D8D3] hover:text-white"
+                : "text-muted-foreground hover:text-primary",
+            )}
           >
-            Visit Peter&apos;s memorial
+            Visit peter.tudhopenelson.com
             <ExternalLink className="h-3.5 w-3.5" />
           </a>
         </div>

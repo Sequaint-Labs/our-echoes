@@ -42,7 +42,7 @@ export async function Footer() {
                   href={CANONICAL_PLATFORM_ORIGIN}
                   className="font-medium text-primary/85 underline decoration-gold/40 underline-offset-4 hover:text-primary"
                 >
-                  Created on OurEchoes.org — free, ad-free memorials
+                  Created on OurEchoes.org &middot; Free, ad-free memorials
                 </a>
               </p>
             ) : null}

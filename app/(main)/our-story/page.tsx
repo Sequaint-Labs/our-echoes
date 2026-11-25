@@ -2,16 +2,13 @@ import Link from "next/link"
 import { ArrowRight, ExternalLink, Heart } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { GoldFlourish, LeafDivider } from "@/components/gold-flourish"
-import {
-  getOriginStorySettings,
-  PLATFORM_ORIGIN_STORY_DEFAULTS,
-} from "@/lib/platform-settings/origin-story"
+import { BotanicalRuleDivider } from "@/components/marketing/homepage-graphics"
+import { getOriginStorySettings } from "@/lib/platform-settings/origin-story"
 
 export const metadata = {
   title: "Our Story | OurEchoes.org",
   description:
-    "A note from Bryan Nelson on why OurEchoes.org exists: keeping family memories alive in a quiet, lasting, ad-free place.",
+    "A note from Bryan Nelson on why OurEchoes.org exists: giving families a simple, ad-free website to gather photos and stories.",
 }
 
 function splitParagraphs(text: string): string[] {
@@ -23,25 +20,22 @@ function splitParagraphs(text: string): string[] {
 
 export default async function OurStoryPage() {
   const originStory = await getOriginStorySettings()
-  const trimmedBody = originStory.storyBody.trim()
   const paragraphs = splitParagraphs(originStory.storyBody)
-  const shouldAppendDefaultFounderCopy =
-    !trimmedBody || trimmedBody === PLATFORM_ORIGIN_STORY_DEFAULTS.storyBody.trim()
 
   return (
     <div className="py-12 md:py-20">
       <div className="container mx-auto max-w-3xl px-4">
         <div className="mb-10 text-center">
-          <p className="font-serif italic text-lg text-primary/75 md:text-xl">
-            A Founder&apos;s Note
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            Founder&apos;s note
           </p>
-          <h1 className="mt-1 font-serif text-4xl font-medium tracking-tight text-primary md:text-5xl">
+          <h1 className="mt-2 font-serif text-4xl font-medium tracking-tight text-primary md:text-5xl">
             {originStory.storyTitle}
           </h1>
-          <GoldFlourish variant="ornate" className="mx-auto mt-3 max-w-sm" />
+          <BotanicalRuleDivider className="mt-2" />
         </div>
 
-        <Card className="border-gold/25 bg-card shadow-sm">
+        <Card className="border-border bg-card shadow-xs">
           <CardContent className="space-y-6 p-7 sm:p-10 md:p-12">
             <div className="space-y-5 text-base leading-relaxed text-foreground/85 sm:text-[17px]">
               {paragraphs.map((para, idx) => (
@@ -49,40 +43,15 @@ export default async function OurStoryPage() {
                   {para}
                 </p>
               ))}
-
-              {shouldAppendDefaultFounderCopy && (
-                <>
-                  <p>
-                    In the days after losing my dad, Peter Nelson, our family wanted one calm place where cousins across continents, lifelong colleagues, and neighbours could gather the photographs in their shoeboxes and the stories only they knew — without being asked to download an app, dodge flower-shop banners, or worry that a subscription lapse might one day lock those memories away.
-                  </p>
-                  <p>
-                    Building{" "}
-                    <a
-                      href="https://peter.tudhopenelson.com"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-medium text-primary underline decoration-gold/60 underline-offset-4 hover:text-primary/80"
-                    >
-                      peter.tudhopenelson.com
-                    </a>{" "}
-                    gave us something deeply comforting both at his Celebration of Life and in the quiet months afterward. OurEchoes.org is my way of passing that same peaceful, heirloom space on to every family who needs one.
-                  </p>
-                </>
-              )}
             </div>
 
-            <LeafDivider className="py-2" />
-
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex flex-col gap-4 border-t border-border pt-6 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="font-serif italic text-xl text-primary">
-                  With warmth,
-                </p>
-                <p className="mt-1 font-serif text-2xl font-medium text-foreground">
+                <p className="font-serif text-2xl font-medium text-foreground">
                   Bryan Nelson
                 </p>
-                <p className="text-xs tracking-wide uppercase text-muted-foreground mt-0.5">
-                  Founder, OurEchoes.org &middot; In memory of Peter Nelson
+                <p className="mt-0.5 text-xs uppercase tracking-wide text-muted-foreground">
+                  Founder, OurEchoes.org
                 </p>
               </div>
 
@@ -90,9 +59,9 @@ export default async function OurStoryPage() {
                 href="https://peter.tudhopenelson.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline decoration-gold/50 underline-offset-4 hover:text-primary/80"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:text-primary/80"
               >
-                Visit Peter&apos;s memorial
+                Visit peter.tudhopenelson.com
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
             </div>
@@ -100,15 +69,15 @@ export default async function OurStoryPage() {
         </Card>
 
         <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <Button asChild size="lg" className="bg-primary hover:bg-primary/90">
+          <Button asChild size="lg" className="rounded-full bg-primary px-7 hover:bg-primary/90">
             <Link href="/create">
               <Heart className="mr-2 h-4 w-4" />
-              Create a Memorial
+              Start a memorial
             </Link>
           </Button>
-          <Button asChild size="lg" variant="outline" className="border-gold/30">
+          <Button asChild size="lg" variant="outline" className="rounded-full">
             <Link href="/for-services">
-              Planning a Celebration of Life
+              Service guide
               <ArrowRight className="ml-2 h-4 w-4" />
             </Link>
           </Button>

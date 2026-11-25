@@ -202,11 +202,10 @@ export function PreAuthCreateIntake({ initialDraft }: PreAuthCreateIntakeProps) 
       <Card className="mx-auto max-w-2xl border-gold/25">
         <CardHeader>
           <CardTitle className="font-serif text-2xl font-medium text-primary">
-            A note from Bryan
+            Start a memorial page
           </CardTitle>
           <CardDescription>
-            I built OurEchoes.org to make it simple to create a thoughtful memorial space, then invite family and friends
-            to keep the story alive together. Begin here — your details and portrait stay saved through quick sign-in.
+            Enter the basic details and upload a portrait if you have one handy. Everything stays saved while you create a free account or sign in.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">

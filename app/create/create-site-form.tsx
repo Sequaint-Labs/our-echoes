@@ -352,7 +352,7 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
                   defaultValue={knownAsDefault}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Optional day-to-day name used for personalised links.
+                  Optional day-to-day name used in page headings.
                 </p>
               </div>
               <PronounsField initialValue={initialDraft?.pronouns ?? ""} />

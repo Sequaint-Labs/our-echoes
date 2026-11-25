@@ -381,7 +381,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                 Recent Memories
               </h2>
               <p className="mx-auto mt-1.5 max-w-2xl text-sm text-muted-foreground sm:text-base">
-                Photographs, videos, and heartfelt tributes shared by family and friends
+                Photos, videos, and messages shared by family and friends
               </p>
             </div>
 
@@ -417,10 +417,10 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           <div className="container mx-auto max-w-xl px-4 text-center">
             <div className="rounded-2xl border border-gold/25 bg-card/85 p-8 shadow-2xs">
               <h2 className="font-serif text-2xl font-medium text-primary">
-                Gather the first memories of {firstName}
+                Start gathering memories of {firstName}
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Invite relatives and friends to share a favourite photograph, a quiet story, or a few heartfelt words.
+                Invite family and friends to add a photo, a story, or a short note whenever they&apos;re ready.
               </p>
               <Button
                 asChild

@@ -5,7 +5,7 @@ import { PreAuthCreateIntake } from "./pre-auth-intake"
 
 export const metadata = {
   title: "Create Memorial Site | OurEchoes.org",
-  description: "Create a free, dignified memorial space for your loved one in minutes.",
+  description: "Create a free memorial website for a loved one in a few minutes.",
 }
 
 export default async function CreateSitePage(props: PageProps<"/create">) {
@@ -30,7 +30,7 @@ export default async function CreateSitePage(props: PageProps<"/create">) {
           </h1>
           {!user ? (
             <p className="mt-2 text-sm text-muted-foreground">
-              Start with their name and choose your memorial address first — we&apos;ll set up your account on the next step.
+              Start with their name and pick a web address. You&apos;ll create your account on the next step.
             </p>
           ) : null}
         </div>

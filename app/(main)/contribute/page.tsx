@@ -36,7 +36,7 @@ export default async function ContributePage({ searchParams }: ContributePagePro
             Share a Memory
           </h1>
           <p className="mx-auto max-w-2xl text-muted-foreground">
-            Help us celebrate {possessive} life by sharing your photos, videos, and stories
+            Add photos, videos, or a written story about {possessive} life
           </p>
           {!siteContext.site ? (
             <p className="mt-2 text-xs text-muted-foreground">
