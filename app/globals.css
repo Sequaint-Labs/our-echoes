@@ -498,14 +498,14 @@ body {
 @media (hover: hover) {
   .oe-collage-card:hover {
     z-index: 40;
-    translate: 0 -12px;
+    translate: 0 -6px;
     rotate: 0deg;
-    scale: 1.035;
+    scale: 1.02;
     border-color: #C4A47C;
     box-shadow:
-      0 26px 50px -12px rgba(24, 44, 40, 0.26),
+      0 26px 50px -12px rgba(24, 44, 40, 0.24),
       0 8px 20px -6px rgba(24, 44, 40, 0.12),
-      0 0 0 2px rgba(196, 164, 124, 0.75);
+      0 0 0 2px rgba(196, 164, 124, 0.72);
   }
 
   .oe-collage-card:hover .oe-collage-photo {

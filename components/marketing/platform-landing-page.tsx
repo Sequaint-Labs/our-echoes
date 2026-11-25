@@ -47,7 +47,27 @@ type PlatformLandingPageProps = {
   userMemorials?: AccessibleMemorialItem[]
 }
 
-type CollageCardId = "portrait" | "coast" | "table" | "letter"
+const HERO_PRINT_STACK = [
+  {
+    src: "/images/homepage/preview-gallery-coast.jpg",
+    alt: "Footpath over coastal dunes by the North Sea",
+    caption: "St Andrews coast path, 1989",
+    credit: "Added by Arthur Vance",
+  },
+  {
+    src: "/images/homepage/preview-gallery-table.jpg",
+    alt: "Handwritten letters, film camera, and morning tea on an oak table",
+    caption: "Letters, film camera, and morning tea",
+    credit: "Added by Claire MacLeod",
+  },
+  {
+    src: "/images/homepage/preview-gallery-garden.jpg",
+    alt: "Blue and white hydrangeas beside a stone garden gate",
+    caption: "Hydrangeas by the back gate",
+    credit: "Added by Callum Vance",
+  },
+] as const
+
 type SpecimenId = "qr" | "slideshow" | "privacy"
 
 function buildTenantHref(slug: string, path = "/"): string {
@@ -215,7 +235,7 @@ export function PlatformLandingPage({
   const nameInputRef = useRef<HTMLInputElement | null>(null)
   const [personName, setPersonName] = useState("")
   const [intakeOpen, setIntakeOpen] = useState(false)
-  const [activeCollageId, setActiveCollageId] = useState<CollageCardId>("letter")
+  const [heroPrintIndex, setHeroPrintIndex] = useState(0)
   const [activeSpecimen, setActiveSpecimen] = useState<SpecimenId | null>(null)
   const [slideshowIndex, setSlideshowIndex] = useState(0)
   const [slideshowPaused, setSlideshowPaused] = useState(false)
@@ -266,8 +286,8 @@ export function PlatformLandingPage({
     }
   }
 
-  const snapshotIsTable = activeCollageId === "table"
-  const snapshotFocused = activeCollageId === "coast" || activeCollageId === "table"
+  const currentHeroPrint =
+    HERO_PRINT_STACK[heroPrintIndex] ?? HERO_PRINT_STACK[0]
   const currentSlide = SLIDESHOW_FRAMES[slideshowIndex] ?? SLIDESHOW_FRAMES[0]
   const showFounderNote = shouldRenderOriginSurface(originStory.homeVisibility)
 
@@ -327,103 +347,81 @@ export function PlatformLandingPage({
       {/* 1. HERO: SINGLE-FOCUS LINEN MONOGRAPH COVER + PEEK TO SECTION 2 */}
       <section className="flex min-h-[calc(100svh-10.5rem)] flex-col justify-center bg-background px-4 pt-4 pb-5 sm:px-8 sm:pt-5 sm:pb-6 md:min-h-[calc(100svh-15rem)] lg:px-12 lg:pt-5 lg:pb-6">
         <div className="mx-auto w-full max-w-3xl overflow-hidden rounded-[1.75rem] border border-[#CEDBD3] bg-[#EBF2EE] shadow-xs sm:rounded-[2.25rem] lg:max-w-6xl">
-          <div className="grid items-center gap-8 p-6 sm:gap-10 sm:p-10 md:p-12 lg:grid-cols-12 lg:gap-12 lg:p-10 xl:p-11">
-            {/* Interactive Living Album Collage (Left 6 cols on desktop; compact overlapped layout on mobile) */}
+          <div className="grid items-center gap-8 p-5 sm:gap-10 sm:p-10 md:p-12 lg:grid-cols-12 lg:gap-12 lg:p-10 xl:p-11">
+            {/* Living Album Triptych (Left 6 cols on desktop; balanced 2-over-1 staggered layout on all screens) */}
             <div className="order-2 lg:order-1 lg:col-span-6">
-              <div className="relative mx-auto max-w-[490px] sm:min-h-[415px] lg:min-h-[435px]">
-                <div className="grid grid-cols-2 items-end gap-2.5 sm:block">
-                  {/* Oval Portrait Card */}
-                  <button
-                    type="button"
-                    onClick={() => setActiveCollageId("portrait")}
-                    className={cn(
-                      "oe-collage-card relative block w-full cursor-pointer rounded-2xl border bg-[#FAFBF9] p-3 text-center sm:mx-auto sm:ml-auto sm:mr-6 sm:max-w-[260px] sm:p-4",
-                      activeCollageId === "portrait"
-                        ? "z-30 -translate-y-1 border-[#C4A47C] ring-2 ring-[#C4A47C] shadow-xl"
-                        : "z-20 border-[#D4DFD8] shadow-md",
-                    )}
-                  >
+              <div className="relative mx-auto w-full max-w-[470px] py-1 lg:max-w-[500px]">
+                {/* Top Row: Portrait Card + Stacked Archival Photo Print */}
+                <div className="grid grid-cols-12 items-start gap-3 sm:gap-5">
+                  {/* 1. Oval Portrait Card */}
+                  <article className="oe-collage-card col-span-6 -rotate-[1.5deg] rounded-2xl border border-[#D4DFD8] bg-[#FAFBF9] p-3 text-center shadow-[0_14px_30px_-14px_rgba(24,44,40,0.18)] sm:p-4">
                     <div
-                      className="mx-auto h-24 w-20 overflow-hidden border-2 border-[#C4A47C]/75 bg-[#EEF3F0] p-1 sm:h-36 sm:w-28 lg:h-40 lg:w-32"
+                      className="mx-auto h-22 w-18 overflow-hidden border-2 border-[#C4A47C]/75 bg-[#EEF3F0] p-1 sm:h-28 sm:w-23 lg:h-32 lg:w-[6.5rem]"
                       style={{ borderRadius: "50% / 44%" }}
                     >
                       <img
                         src="/images/homepage/preview-portrait.jpg"
                         alt="Sample portrait of wildflowers in a sunlit ceramic pitcher"
-                        className="oe-collage-photo h-full w-full object-cover"
+                        className="oe-collage-photo block h-full w-full object-cover"
                         style={{ borderRadius: "50% / 44%" }}
                       />
                     </div>
-                    <p className="mt-2 font-serif text-sm font-medium leading-tight text-[#2C4C46] sm:mt-3 sm:text-xl">
+                    <p className="mt-2 font-serif text-[14px] font-medium leading-snug text-[#2C4C46] sm:mt-3 sm:text-[18px]">
                       Eleanor Margaret Vance
                     </p>
                     <p className="mt-0.5 text-[10px] uppercase tracking-[0.12em] text-[#61736D] sm:text-[11px] sm:tracking-[0.14em]">
                       1944 &mdash; 2026
                     </p>
-                  </button>
+                  </article>
 
-                  {/* Tilted Archival Print Card (swaps Coast <-> Morning Table) */}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setActiveCollageId(snapshotIsTable ? "coast" : "table")
-                    }
-                    className={cn(
-                      "oe-collage-card relative block w-full cursor-pointer rounded-xl border bg-white p-2 text-left sm:-mt-16 sm:max-w-[255px] sm:p-2.5",
-                      snapshotFocused
-                        ? "z-30 rotate-0 -translate-y-1 border-[#C4A47C] ring-2 ring-[#C4A47C] shadow-xl"
-                        : "z-10 -rotate-2 border-[#D4DFD8] shadow-md",
-                    )}
-                  >
-                    <div className="aspect-[4/3] overflow-hidden rounded-lg bg-[#E4ECE7]">
-                      <img
-                        src={
-                          snapshotIsTable
-                            ? "/images/homepage/preview-gallery-table.jpg"
-                            : "/images/homepage/preview-gallery-coast.jpg"
-                        }
-                        alt={
-                          snapshotIsTable
-                            ? "Handwritten letters, film camera, and morning tea on an oak table"
-                            : "Footpath over coastal dunes by the North Sea"
-                        }
-                        className="oe-collage-photo h-full w-full object-cover"
-                      />
-                    </div>
-                    <p className="mt-1.5 px-0.5 font-serif italic text-[11px] leading-snug text-[#2C3A36] sm:mt-2 sm:px-1 sm:text-xs">
-                      {snapshotIsTable
-                        ? "Letters, film camera, and morning tea"
-                        : "St Andrews coast path, 1989"}
-                    </p>
-                    <p className="px-0.5 text-[10px] text-[#667772] sm:px-1 sm:text-[11px]">
-                      {snapshotIsTable
-                        ? "Added by Claire MacLeod"
-                        : "Added by Arthur Vance"}
-                    </p>
-                  </button>
+                  {/* 2. Stacked Archival Photo Print (click cycles through 3 prints) */}
+                  <div className="relative col-span-6 mt-2.5 sm:mt-5">
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 translate-x-1.5 translate-y-1.5 -rotate-2 rounded-xl border border-[#D4DFD8]/90 bg-[#F6F9F7] shadow-2xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setHeroPrintIndex(
+                          (prev) => (prev + 1) % HERO_PRINT_STACK.length,
+                        )
+                      }
+                      className="oe-collage-card relative z-10 block w-full rotate-[2deg] cursor-pointer rounded-xl border border-[#D4DFD8] bg-white p-2 text-left shadow-[0_14px_30px_-14px_rgba(24,44,40,0.18)] sm:p-2.5"
+                    >
+                      <div className="overflow-hidden rounded-lg bg-[#E4ECE7]">
+                        <img
+                          src={currentHeroPrint.src}
+                          alt={currentHeroPrint.alt}
+                          className="oe-collage-photo block aspect-[4/3] w-full object-cover"
+                        />
+                      </div>
+                      <p className="mt-1.5 px-0.5 font-serif italic text-[11px] leading-snug text-[#2C3A36] sm:mt-2 sm:px-1 sm:text-xs">
+                        {currentHeroPrint.caption}
+                      </p>
+                      <div className="mt-0.5 flex items-center justify-between gap-1 px-0.5 text-[10px] text-[#667772] sm:px-1 sm:text-[11px]">
+                        <span className="truncate">{currentHeroPrint.credit}</span>
+                        <span className="shrink-0 font-mono text-[10px] text-[#788A84]">
+                          {heroPrintIndex + 1}/{HERO_PRINT_STACK.length}
+                        </span>
+                      </div>
+                      <span className="sr-only"> (show next sample photograph)</span>
+                    </button>
+                  </div>
                 </div>
 
-                {/* Warm Linen Family Memory Card */}
-                <button
-                  type="button"
-                  onClick={() => setActiveCollageId("letter")}
-                  className={cn(
-                    "oe-collage-card relative -mt-3 block w-full cursor-pointer rounded-2xl border bg-[#FBF8F2] p-3.5 text-left sm:absolute sm:right-0 sm:bottom-2 sm:mt-0 sm:w-[63%] sm:p-5",
-                    activeCollageId === "letter"
-                      ? "z-30 rotate-0 -translate-y-1 border-[#C4A47C] ring-2 ring-[#C4A47C] shadow-xl"
-                      : "z-20 rotate-1 border-[#D8CEBC] shadow-lg",
-                  )}
-                >
+                {/* Bottom Row: Warm Linen Written Memory Card */}
+                <article className="oe-collage-card relative z-20 mt-3.5 -rotate-[0.75deg] rounded-2xl border border-[#D8CEBC] bg-[#FBF8F2] p-4 text-left shadow-[0_16px_34px_-16px_rgba(42,35,24,0.18)] sm:mt-4 sm:ml-5 sm:mr-2 sm:px-5 sm:py-4">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[#8E7351]">
                     Written memory
                   </p>
-                  <p className="mt-1.5 font-serif text-[13px] leading-relaxed text-[#2A3532] sm:mt-2 sm:text-[15px]">
+                  <p className="mt-1.5 font-serif text-[13px] leading-relaxed text-[#2A3532] sm:text-[14.5px]">
                     &ldquo;Aunt Eleanor never rushed a visit. You stopped by for
                     twenty minutes and left two hours later with shortbread
-                    wrapped in foil, cuttings from her hydrangea bush, and a book
-                    she insisted you borrow.&rdquo;
+                    wrapped in foil, cuttings from her hydrangea bush, and a
+                    book she insisted you borrow.&rdquo;
                   </p>
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E6DEC9] pt-2 text-[11px] text-[#66756F] sm:mt-3 sm:pt-2.5 sm:text-xs">
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E6DEC9] pt-2 text-[11px] text-[#66756F] sm:text-xs">
                     <span className="font-medium text-[#2C4C46]">
                       Claire MacLeod &middot; Niece
                     </span>
@@ -431,39 +429,7 @@ export function PlatformLandingPage({
                       eleanor-vance.OurEchoes.org
                     </span>
                   </div>
-                </button>
-              </div>
-
-              {/* Quiet Interactive Collage Pill Switcher */}
-              <div
-                aria-label="Inspect parts of the sample memorial"
-                className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5 sm:mt-4"
-              >
-                {(
-                  [
-                    ["portrait", "Portrait"],
-                    ["coast", "1989 Coast print"],
-                    ["table", "Morning table · 2023"],
-                    ["letter", "Claire's note"],
-                  ] as const
-                ).map(([id, label]) => {
-                  const selected = activeCollageId === id
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setActiveCollageId(id)}
-                      className={cn(
-                        "rounded-full border px-3 py-1 text-[11px] font-medium transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs",
-                        selected
-                          ? "border-[#2C4C46] bg-[#2C4C46] text-white"
-                          : "border-[#C6D5CD] bg-[#FAFBF9] text-[#455953] hover:border-[#2C4C46]/70",
-                      )}
-                    >
-                      {label}
-                    </button>
-                  )
-                })}
+                </article>
               </div>
             </div>
 
