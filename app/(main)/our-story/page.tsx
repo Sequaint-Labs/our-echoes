@@ -3,6 +3,7 @@ import { ArrowRight, ExternalLink, Heart } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { BotanicalRuleDivider } from "@/components/marketing/homepage-graphics"
+import { EditorialReveal } from "@/components/motion/editorial-reveal"
 import { getOriginStorySettings } from "@/lib/platform-settings/origin-story"
 
 export const metadata = {
@@ -35,38 +36,40 @@ export default async function OurStoryPage() {
           <BotanicalRuleDivider className="mt-2" />
         </div>
 
-        <Card className="border-border bg-card shadow-xs">
-          <CardContent className="space-y-6 p-7 sm:p-10 md:p-12">
-            <div className="space-y-5 text-base leading-relaxed text-foreground/85 sm:text-[17px]">
-              {paragraphs.map((para, idx) => (
-                <p key={idx}>
-                  {para}
-                </p>
-              ))}
-            </div>
-
-            <div className="flex flex-col gap-4 border-t border-border pt-6 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <p className="font-serif text-2xl font-medium text-foreground">
-                  Bryan Nelson
-                </p>
-                <p className="mt-0.5 text-xs uppercase tracking-wide text-muted-foreground">
-                  Founder, OurEchoes.org
-                </p>
+        <EditorialReveal>
+          <Card className="border-border bg-card shadow-xs">
+            <CardContent className="space-y-6 p-7 sm:p-10 md:p-12">
+              <div className="space-y-5 text-base leading-relaxed text-foreground/85 sm:text-[17px]">
+                {paragraphs.map((para, idx) => (
+                  <p key={idx}>
+                    {para}
+                  </p>
+                ))}
               </div>
 
-              <a
-                href="https://peter.tudhopenelson.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:text-primary/80"
-              >
-                Visit peter.tudhopenelson.com
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-            </div>
-          </CardContent>
-        </Card>
+              <div className="flex flex-col gap-4 border-t border-border pt-6 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <p className="font-serif text-2xl font-medium text-foreground">
+                    Bryan Nelson
+                  </p>
+                  <p className="mt-0.5 text-xs uppercase tracking-wide text-muted-foreground">
+                    Founder, OurEchoes.org
+                  </p>
+                </div>
+
+                <a
+                  href="https://peter.tudhopenelson.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline decoration-primary/40 underline-offset-4 transition-colors duration-180 hover:text-primary/80"
+                >
+                  Visit peter.tudhopenelson.com
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            </CardContent>
+          </Card>
+        </EditorialReveal>
 
         <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Button asChild size="lg" className="rounded-full bg-primary px-7 hover:bg-primary/90">
@@ -75,10 +78,10 @@ export default async function OurStoryPage() {
               Start a memorial
             </Link>
           </Button>
-          <Button asChild size="lg" variant="outline" className="rounded-full">
+          <Button asChild size="lg" variant="outline" className="group rounded-full">
             <Link href="/for-services">
               Service guide
-              <ArrowRight className="ml-2 h-4 w-4" />
+              <ArrowRight className="ml-2 h-4 w-4 transition-transform duration-200 motion-safe:group-hover:translate-x-0.5" />
             </Link>
           </Button>
         </div>

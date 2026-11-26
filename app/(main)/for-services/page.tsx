@@ -94,11 +94,11 @@ export default function ForServicesPage() {
               asChild
               size="lg"
               variant="outline"
-              className="rounded-full"
+              className="group rounded-full"
             >
               <Link href="/#example">
                 See an example memorial
-                <ArrowRight className="ml-2 h-4 w-4" />
+                <ArrowRight className="ml-2 h-4 w-4 transition-transform duration-200 motion-safe:group-hover:translate-x-0.5" />
               </Link>
             </Button>
           </div>
@@ -137,7 +137,7 @@ export default function ForServicesPage() {
           </div>
 
           <div className="lg:col-span-6">
-            <div className="mx-auto max-w-sm rounded-2xl border border-border bg-card p-7 text-center shadow-md sm:p-9">
+            <div className="mx-auto max-w-sm rounded-2xl border border-border bg-card p-7 text-center shadow-[var(--oe-shadow-lift)] sm:p-9">
               <div className="mx-auto mb-3 flex justify-center">
                 <EchoesMark size={22} plain className="text-primary/70" />
               </div>
@@ -197,7 +197,7 @@ export default function ForServicesPage() {
               const Icon = item.icon
               return (
                 <EditorialReveal key={item.step} delayMs={idx * 75}>
-                <Card className="h-full border-border bg-card shadow-2xs">
+                <Card className="oe-interactive-card h-full border-border bg-card">
                   <CardContent className="space-y-3 p-6 sm:p-7">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold uppercase tracking-[0.14em] text-primary/80">
@@ -274,11 +274,11 @@ export default function ForServicesPage() {
             <Button
               asChild
               size="lg"
-              className="shrink-0 rounded-full bg-primary px-7 text-primary-foreground hover:bg-primary/90"
+              className="group shrink-0 rounded-full bg-primary px-7 text-primary-foreground hover:bg-primary/90"
             >
               <Link href="/create">
                 Start a memorial
-                <ArrowRight className="ml-2 h-4 w-4" />
+                <ArrowRight className="ml-2 h-4 w-4 transition-transform duration-200 motion-safe:group-hover:translate-x-0.5" />
               </Link>
             </Button>
           </div>
