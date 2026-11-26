@@ -695,9 +695,11 @@ export function PlatformLandingPage({
               <p className="mt-3.5 max-w-xl text-[15px] leading-relaxed text-[#465853] sm:mt-4 sm:text-[17px]">
                 A college friend remembers their first flat. A cousin in Toronto
                 has three snapshots from the seventies. Give everyone who loved
-                them one calm web address to leave what they remember &mdash; from
-                a phone browser on the drive home from the service, or months
-                later when an old memory surfaces.
+                them one calm place to share their memories. Before or after the
+                service, or months later when an old memory surfaces.
+              </p>
+              <p className="mt-3 font-serif text-base font-medium text-[#2C4C46] sm:text-[17px]">
+                Dignified. No ads. No sales.
               </p>
 
               {/* Calm Cover Buttons (Hidden draft bar unfolds cleanly on click) */}
