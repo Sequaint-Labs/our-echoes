@@ -23,17 +23,17 @@ export default async function SupportPage({ searchParams }: SupportPageProps) {
           <CardHeader>
             <CardTitle className="text-3xl text-primary">Support OurEchoes.org</CardTitle>
             <CardDescription>
-              Voluntary donations keep memorials free and ad-free. Every contribution supports OurEchoes.org as a whole.
+              Voluntary contributions cover hosting and storage so families never face banner ads or annual renewal bills.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <DonateForm />
             <div className="space-y-3 text-sm text-muted-foreground">
               <p>
-                Donations are processed by Stripe. You&apos;ll receive a Stripe receipt by email shortly after a successful payment.
+                Donations are processed by Stripe. You&apos;ll receive a Stripe receipt by email shortly after a payment succeeds.
               </p>
               <p>
-                In the meantime, thank you for being here. Every memorial you help build, every memory you share, is its own kind of support.
+                Whether or not you choose to donate, every memorial on OurEchoes stays online and free of advertising.
               </p>
             </div>
             {originStory.supportPromptMode === "off" ? null : shouldRenderOriginSurface(

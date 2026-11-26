@@ -40,12 +40,12 @@ export default async function TimelinePage({ searchParams }: TimelinePageProps) 
         {/* Header */}
         <div className="text-center mb-12">
           <h1 className="text-3xl md:text-4xl font-semibold text-primary mb-2">
-            A Life Well Lived
+            Timeline
           </h1>
           <p className="text-muted-foreground max-w-2xl mx-auto">
             {personName
-              ? `Journey through the key moments and milestones that shaped ${possessive} remarkable life`
-              : "Journey through the key moments and milestones of a life remembered"}
+              ? `Dates, places, and milestones from ${possessive} life`
+              : "Dates, places, and milestones remembered in order"}
           </p>
         </div>
         

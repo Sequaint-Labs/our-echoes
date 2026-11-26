@@ -1,3 +1,4 @@
+import { cookies } from "next/headers"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
 import { Card, CardContent } from "@/components/ui/card"
@@ -8,6 +9,10 @@ import { getMultipleHeartData } from "@/app/actions/hearts"
 import { getSiteRolesForUser, getPlatformRolesForUser } from "@/lib/authz/memberships"
 import { canManagePlatform } from "@/lib/authz/roles"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
+import {
+  isVisitorPreviewForSite,
+  PREVIEW_VISITOR_COOKIE_NAME,
+} from "@/lib/tenancy/preview-cookie"
 import { getMemorialBasics } from "@/lib/site-settings/memorial-basics"
 
 type ProfileRelation = { full_name: string | null } | Array<{ full_name: string | null }> | null
@@ -105,7 +110,12 @@ export default async function MessagesPage({ searchParams }: MessagesPageProps) 
   const siteContext = await resolveCurrentSite(searchParams)
   const siteId = siteContext.site?.id ?? null
   const siteQuery = siteContext.site ? `?site=${siteContext.site.slug}` : ""
-  const canViewFamily = await canViewFamilyContent(siteId)
+  const cookieStore = await cookies()
+  const isVisitorPreview = isVisitorPreviewForSite(
+    cookieStore.get(PREVIEW_VISITOR_COOKIE_NAME)?.value,
+    siteContext.site?.slug,
+  )
+  const canViewFamily = isVisitorPreview ? false : await canViewFamilyContent(siteId)
   
   const messages = await getMessages(siteId, canViewFamily)
   const basics = await getMemorialBasics(siteId)
@@ -125,12 +135,12 @@ export default async function MessagesPage({ searchParams }: MessagesPageProps) 
         {/* Header */}
         <div className="text-center mb-8">
           <h1 className="text-3xl md:text-4xl font-semibold text-primary mb-2">
-            Messages & Tributes
+            Messages &amp; Tributes
           </h1>
           <p className="text-muted-foreground max-w-2xl mx-auto mb-4">
             {firstName
-              ? `Heartfelt words from those whose lives ${firstName} touched`
-              : "Heartfelt words from those who remember"}
+              ? `Stories and notes shared in memory of ${firstName}`
+              : "Stories and notes shared in memory"}
           </p>
           <div className="flex flex-row gap-3 justify-center">
             <Button asChild>
@@ -171,12 +181,12 @@ export default async function MessagesPage({ searchParams }: MessagesPageProps) 
           <Card className="max-w-md mx-auto border-gold/20">
             <CardContent className="p-8 text-center">
               <p className="text-muted-foreground text-lg">
-                No messages have been shared yet.
+                No messages yet.
               </p>
-              <p className="text-sm text-muted-foreground/70 mt-2">
+              <p className="text-sm text-muted-foreground/75 mt-2">
                 {firstName
-                  ? `Be the first to share your tribute to ${firstName}.`
-                  : "Be the first to share your tribute."}
+                  ? `Share the first note or story for ${firstName} whenever you're ready.`
+                  : "Share the first note or story whenever you're ready."}
               </p>
             </CardContent>
           </Card>
