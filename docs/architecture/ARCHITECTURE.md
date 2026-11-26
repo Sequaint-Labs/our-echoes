@@ -389,6 +389,14 @@ Related decision: [ADR-0024](../adr/0024-visitor-behavior-only-and-profile-name-
 
 Related decision: [ADR-0028](../adr/0028-editorial-ui-refresh-onboarding-and-share-kit.md)
 
+## Release and Deployment Governance
+
+- **Promotion pipeline (`staging` → `main`)**: Feature and migration PRs target `staging`; Vercel Production (`www.ourechoes.org`) deploys only from `main`, which receives versioned Release PRs (`staging` → `main`) prepared with `scripts/ops/prepare-release.mjs` (`pnpm release:prepare <patch|minor|major|X.Y.Z> [--open-pr]`).
+- **Automated CI & GitHub Releases**: `.github/workflows/ci.yml` runs unit tests (`pnpm test`) on PRs and pushes to `staging`/`main`, and blocks Release PRs into `main` if `package.json`'s SemVer `version` already has a `vX.Y.Z` tag. `.github/workflows/release-on-main.yml` tags new commits on `main` (`vX.Y.Z`) and creates the GitHub Release.
+- **Internal Version Visibility**: `next.config.mjs` injects `NEXT_PUBLIC_APP_VERSION`, `NEXT_PUBLIC_GIT_COMMIT_SHA`, and `NEXT_PUBLIC_DEPLOY_ENV`; `lib/version/build-info.mjs` formats the badge shown exclusively inside `PlatformAdminSidebar` (`/platform-admin/*`) for `Platform Owner` and `Platform Admin` verification.
+
+Related decision: [ADR-0029](../adr/0029-staging-to-main-release-versioning.md)
+
 ## Update Protocol
 
 Use the lightest update that preserves context.
