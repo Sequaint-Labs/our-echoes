@@ -330,7 +330,7 @@ export function GalleryGrid({
               type="button"
               onClick={() => setSelectedIndex(actualIndex)}
               className={cn(
-                "group relative block w-full overflow-hidden rounded-xl border border-gold/20 bg-card p-1.5 text-left shadow-xs transition-all duration-300 hover:border-gold/45 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50",
+                "group relative block w-full overflow-hidden rounded-xl border border-gold/20 bg-card p-1.5 text-left shadow-xs transition-[border-color,box-shadow] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-gold/45 hover:shadow-[var(--oe-shadow-lift)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50",
                 layoutMode === "archival" && "break-inside-avoid mb-4",
               )}
             >
@@ -351,7 +351,7 @@ export function GalleryGrid({
                         decoding="async"
                         fetchPriority={idx < 2 ? "high" : "auto"}
                         onError={() => markBroken(item.id)}
-                        className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                        className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:scale-[1.02]"
                       />
                       <div className="absolute inset-0 flex items-center justify-center bg-black/20">
                         <Play className="h-10 w-10 text-white drop-shadow-lg" aria-hidden />
@@ -389,7 +389,7 @@ export function GalleryGrid({
                     decoding="async"
                     fetchPriority={idx < 2 ? "high" : "auto"}
                     onError={() => markBroken(item.id)}
-                    className="block h-auto w-full rounded-lg transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+                    className="block h-auto w-full rounded-lg transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:scale-[1.02]"
                   />
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -400,7 +400,7 @@ export function GalleryGrid({
                     decoding="async"
                     fetchPriority={idx < 2 ? "high" : "auto"}
                     onError={() => markBroken(item.id)}
-                    className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                    className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:scale-[1.02]"
                   />
                 )}
 

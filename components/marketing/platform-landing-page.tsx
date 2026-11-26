@@ -172,7 +172,7 @@ function ChapterNextLink({
     <div className={cn("mt-7 flex justify-center sm:mt-9 md:mt-10", className)}>
       <a
         href={href}
-        className="oe-chapter-skip-link group inline-flex items-center gap-2 rounded-full border border-[#D4E0DA]/80 bg-card/75 text-xs font-medium text-[#435852] shadow-2xs backdrop-blur-[2px] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#2C4C46]/45 hover:bg-card hover:text-[#1E3A37] hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#1E3A37] sm:text-[13px]"
+        className="oe-chapter-skip-link group inline-flex items-center gap-2 rounded-full border border-[#D4E0DA]/80 bg-card/75 text-xs font-medium text-[#435852] shadow-2xs backdrop-blur-[2px] transition-[background-color,border-color,color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#2C4C46]/45 hover:bg-card hover:text-[#1E3A37] hover:shadow-[var(--oe-shadow-lift)] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#1E3A37] sm:text-[13px]"
       >
         <span>{label}</span>
         {direction === "up" ? (
@@ -688,8 +688,8 @@ export function PlatformLandingPage({
                 <span className="h-px flex-1 max-w-[72px] bg-[#C4A47C]" />
               </div>
 
-              <h1 className="mt-3 font-serif text-[2rem] font-medium leading-[1.1] tracking-tight text-[#1A2825] sm:mt-4 sm:text-5xl text-balance">
-                Every person leaves behind a hundred stories no single relative knows.
+              <h1 className="mt-3 max-w-[16ch] font-serif text-[2.15rem] font-medium leading-[1.08] tracking-tight text-[#1A2825] sm:mt-4 sm:text-5xl text-balance">
+                Cherish the echoes of the people we miss.
               </h1>
 
               <p className="mt-3.5 max-w-xl text-[15px] leading-relaxed text-[#465853] sm:mt-4 sm:text-[17px]">
@@ -698,9 +698,26 @@ export function PlatformLandingPage({
                 them one calm place to share their memories. Before or after the
                 service, or months later when an old memory surfaces.
               </p>
-              <p className="mt-3 font-serif text-base font-medium text-[#2C4C46] sm:text-[17px]">
-                Dignified. No ads. No sales.
-              </p>
+
+              <ul
+                aria-label="Our commitments"
+                className="mt-4 inline-flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-[#C9D8D0] bg-[#F6FAF8]/90 px-3.5 py-2 font-sans text-xs font-semibold tracking-[0.03em] text-[#1E3A37] shadow-2xs sm:text-[13px]"
+              >
+                <li className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#2C4C46]" />
+                  <span>Dignified</span>
+                </li>
+                <li aria-hidden="true" className="text-[#96ABA1]">&middot;</li>
+                <li className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#C4A47C]" />
+                  <span>No ads</span>
+                </li>
+                <li aria-hidden="true" className="text-[#96ABA1]">&middot;</li>
+                <li className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#2C4C46]" />
+                  <span>No sales</span>
+                </li>
+              </ul>
 
               {/* Calm Cover Buttons (Hidden draft bar unfolds cleanly on click) */}
               <div className="mt-5 flex flex-wrap items-center gap-3 sm:mt-7">
@@ -710,14 +727,14 @@ export function PlatformLandingPage({
                   aria-expanded={intakeOpen}
                   aria-controls="hero-intake-drawer"
                   onClick={handleOpenIntake}
-                  className="rounded-full bg-[#2C4C46] px-6 text-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#233E39] hover:shadow-md"
+                  className="group rounded-full bg-[#2C4C46] px-6 text-white shadow-xs transition-[background-color,border-color,color,box-shadow,scale] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#233E39] hover:shadow-[var(--oe-shadow-lift)]"
                 >
                   Start a memorial
-                  <ArrowRight className="ml-2 h-4 w-4" />
+                  <ArrowRight className="ml-2 h-4 w-4 transition-transform duration-200 motion-safe:group-hover:translate-x-0.5" />
                 </Button>
                 <a
                   href="#example"
-                  className="inline-flex h-10 items-center rounded-full border border-[#BFD0C7] bg-[#FAFBF9] px-5 text-sm font-medium text-[#2C4C46] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#2C4C46] hover:shadow-xs"
+                  className="inline-flex h-10 items-center rounded-full border border-[#BFD0C7] bg-[#FAFBF9] px-5 text-sm font-medium text-[#2C4C46] transition-[background-color,border-color,color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#2C4C46] hover:bg-white hover:shadow-[var(--oe-shadow-lift)]"
                 >
                   See a sample page
                 </a>
@@ -889,7 +906,7 @@ export function PlatformLandingPage({
                     className={cn(
                       "oe-interactive-card flex h-full cursor-pointer flex-col justify-between rounded-2xl border p-6 sm:p-7 lg:p-8",
                       isSelected
-                        ? "border-[#2C4C46] bg-[#EDF3F0]/75 shadow-md"
+                        ? "border-[#2C4C46] bg-[#EDF3F0]/75 shadow-[var(--oe-shadow-lift)]"
                         : "border-border bg-background/80",
                     )}
                   >
@@ -916,10 +933,10 @@ export function PlatformLandingPage({
                             prev === card.id ? null : card.id,
                           )
                         }}
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:text-primary/80"
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-primary underline decoration-primary/40 underline-offset-4 transition-colors duration-180 hover:text-primary/80"
                       >
                         <span>{isSelected ? "Hide preview" : card.ctaLabel}</span>
-                        <ArrowRight className="h-3.5 w-3.5" />
+                        <ArrowRight className="oe-card-arrow h-3.5 w-3.5" />
                       </button>
                     </div>
                   </article>
@@ -1335,7 +1352,7 @@ export function PlatformLandingPage({
                 <Button
                   asChild
                   size="lg"
-                  className="rounded-full bg-primary px-7 text-primary-foreground shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-md"
+                  className="rounded-full bg-primary px-7 text-primary-foreground shadow-xs transition-[background-color,border-color,color,box-shadow,scale] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-primary/90 hover:shadow-[var(--oe-shadow-lift)]"
                   onClick={() =>
                     trackCta("start_create_memorial", {
                       source: "home_closing_cta",
@@ -1351,7 +1368,7 @@ export function PlatformLandingPage({
                   asChild
                   size="lg"
                   variant="outline"
-                  className="rounded-full transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs"
+                  className="rounded-full transition-[background-color,border-color,color,box-shadow,scale] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:shadow-[var(--oe-shadow-lift)]"
                 >
                   <Link href="/for-services">Read the service guide</Link>
                 </Button>

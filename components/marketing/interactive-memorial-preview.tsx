@@ -145,7 +145,7 @@ export function InteractiveMemorialPreview() {
                   aria-checked={selected}
                   onClick={() => setSelectedPresetId(preset.id)}
                   className={cn(
-                    "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all",
+                    "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-[background-color,border-color,color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
                     selected
                       ? "border-primary bg-primary text-primary-foreground shadow-xs"
                       : "border-border bg-card text-foreground/85 hover:border-primary/50",
@@ -209,7 +209,7 @@ export function InteractiveMemorialPreview() {
 
       {/* Browser-framed live preview */}
       <div
-        className="overflow-hidden rounded-2xl border shadow-lg transition-colors duration-500"
+        className="overflow-hidden rounded-2xl border shadow-[0_16px_40px_-20px_rgba(24,44,40,0.14),0_2px_8px_-2px_rgba(24,44,40,0.05)] transition-colors duration-500"
         style={{
           backgroundColor: t.background,
           borderColor: t.border,
