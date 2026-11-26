@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { logHeart } from "@/lib/activity-log"
 import { getAuthorDisplayName } from "@/lib/users/display-name"
+import { ensureContributorMembership } from "@/app/actions/ensure-contributor"
+import { sendAuthenticatedNewHeartNotification } from "@/lib/notifications/dispatch"
 
 export type ContentType = "media" | "message" | "comment"
 
@@ -47,17 +49,18 @@ function isMissingSiteColumnError(error: unknown): boolean {
 export async function toggleHeart(
   contentType: ContentType,
   contentId: string,
-  pathToRevalidate?: string
+  pathToRevalidate?: string,
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
   const siteId = await resolveContentSiteId(contentType, contentId)
-  
-  const { data: { user } } = await supabase.auth.getUser()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
   if (!user) {
     return { success: false, error: "You must be logged in to heart content" }
   }
 
-  // Check if user already hearted this content
   let existingHeartQuery = supabase
     .from("hearts")
     .select("id")
@@ -70,7 +73,6 @@ export async function toggleHeart(
   const { data: existingHeart } = await existingHeartQuery.single()
 
   if (existingHeart) {
-    // Remove the heart
     const { error } = await supabase
       .from("hearts")
       .delete()
@@ -79,11 +81,16 @@ export async function toggleHeart(
     if (error) {
       return { success: false, error: "Failed to remove heart" }
     }
-    
-    // Log the action
+
     await logHeart(user.id, "heart_remove", contentType, contentId)
   } else {
-    // Add a heart
+    if (siteId) {
+      const membershipResult = await ensureContributorMembership(user.id, siteId)
+      if (!membershipResult.ok) {
+        return { success: false, error: membershipResult.error }
+      }
+    }
+
     const payload: Record<string, unknown> = {
       user_id: user.id,
       content_type: contentType,
@@ -93,42 +100,27 @@ export async function toggleHeart(
       payload.site_id = siteId
     }
 
-    let { error } = await supabase
-      .from("hearts")
-      .insert(payload)
+    let { error } = await supabase.from("hearts").insert(payload)
 
     if (error && siteId && isMissingSiteColumnError(error)) {
-      const fallbackInsert = await supabase
-        .from("hearts")
-        .insert({
-          user_id: user.id,
-          content_type: contentType,
-          content_id: contentId,
-        })
+      const fallbackInsert = await supabase.from("hearts").insert({
+        user_id: user.id,
+        content_type: contentType,
+        content_id: contentId,
+      })
       error = fallbackInsert.error
     }
 
     if (error) {
       return { success: false, error: "Failed to add heart" }
     }
-    
-    // Log the action
+
     await logHeart(user.id, "heart_add", contentType, contentId)
 
-    // Send notification email (fire and forget)
-    const siteUrl =
-      process.env.VERCEL_URL
-        ? `https://${process.env.VERCEL_URL}`
-        : process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
-    fetch(`${siteUrl}/api/notifications/send`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        type: "new_heart",
-        contentType,
-        contentId,
-        hearterId: user.id,
-      }),
+    sendAuthenticatedNewHeartNotification({
+      callerUserId: user.id,
+      contentType,
+      contentId,
     }).catch((err) => {
       console.error("[Hearts] Failed to send notification:", err)
     })
@@ -143,11 +135,13 @@ export async function toggleHeart(
 
 export async function getHeartData(
   contentType: ContentType,
-  contentId: string
+  contentId: string,
 ): Promise<HeartData> {
   const supabase = await createClient()
-  
-  const { data: { user } } = await supabase.auth.getUser()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
 
   const { data: hearts, error: heartsError } = await supabase
     .from("hearts")
@@ -165,9 +159,9 @@ export async function getHeartData(
 
   const { data: profiles, error: profilesError } = userIds.length
     ? await supabase
-      .from("profiles")
-      .select("id, full_name")
-      .in("id", userIds)
+        .from("profiles")
+        .select("id, full_name")
+        .in("id", userIds)
     : { data: [], error: null }
 
   if (profilesError) {
@@ -193,11 +187,13 @@ export async function getHeartData(
 
 export async function getMultipleHeartData(
   contentType: ContentType,
-  contentIds: string[]
+  contentIds: string[],
 ): Promise<Record<string, HeartData>> {
   const supabase = await createClient()
-  
-  const { data: { user } } = await supabase.auth.getUser()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
 
   if (contentIds.length === 0) {
     return {}
@@ -221,9 +217,9 @@ export async function getMultipleHeartData(
   const userIds = Array.from(new Set(heartsList.map((heart) => heart.user_id)))
   const { data: profiles, error: profilesError } = userIds.length
     ? await supabase
-      .from("profiles")
-      .select("id, full_name")
-      .in("id", userIds)
+        .from("profiles")
+        .select("id, full_name")
+        .in("id", userIds)
     : { data: [], error: null }
 
   if (profilesError) {
@@ -234,12 +230,11 @@ export async function getMultipleHeartData(
     (profiles || []).map((profile) => [profile.id, getAuthorDisplayName(profile)] as const),
   )
 
-  // Group by content_id
   const result: Record<string, HeartData> = {}
-  
+
   for (const contentId of contentIds) {
     const contentHearts = heartsList.filter((h) => h.content_id === contentId)
-    
+
     result[contentId] = {
       count: contentHearts.length,
       hasHearted: user ? contentHearts.some((h) => h.user_id === user.id) : false,

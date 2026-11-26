@@ -9,7 +9,6 @@ import {
   addOrUpdateSiteMemberWithDeps,
   reinstateSiteMemberWithDeps,
   removeSiteMemberWithDeps,
-  resetSiteMemberPasswordWithDeps,
   sendSiteMemberMagicLinkWithDeps,
   setSiteMemberFamilyWithDeps,
   setSiteMemberUnmoderatedWithDeps,
@@ -20,11 +19,13 @@ import {
 export type SiteMemberRole = "memorial_admin" | "contributor"
 
 export type SiteMemberResult =
-  | { ok: true; targetUserId: string; role?: SiteMemberRole; createdTempPassword?: string | null }
-  | { ok: false; error: string }
-
-export type ResetPasswordResult =
-  | { ok: true; targetUserId: string; tempPassword: string }
+  | {
+      ok: true
+      targetUserId: string
+      role?: SiteMemberRole
+      createdNewAccount?: boolean
+      createdTempPassword?: string | null
+    }
   | { ok: false; error: string }
 
 export type SendMagicLinkResult =
@@ -105,19 +106,6 @@ export async function updateSiteMemberName(
     { authClient: supabase, ...buildDeps() },
     input,
   )) as UpdateNameResult
-  if (result.ok) revalidatePath("/admin/members")
-  return result
-}
-
-export async function resetSiteMemberPassword(
-  siteId: string,
-  targetUserId: string,
-): Promise<ResetPasswordResult> {
-  const supabase = await createClient()
-  const result = (await resetSiteMemberPasswordWithDeps(
-    { authClient: supabase, ...buildDeps() },
-    { siteId, targetUserId },
-  )) as ResetPasswordResult
   if (result.ok) revalidatePath("/admin/members")
   return result
 }

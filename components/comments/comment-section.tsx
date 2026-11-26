@@ -130,6 +130,15 @@ export function CommentSection({ contentType, contentId, variant = "light" }: Co
 
     setSubmitting(true)
 
+    if (resolvedSiteId) {
+      const membershipResult = await ensureContributorMembership(user.id, resolvedSiteId)
+      if (!membershipResult.ok) {
+        toast.error(membershipResult.error)
+        setSubmitting(false)
+        return
+      }
+    }
+
     const status = await moderationStatusForUser(supabase, user.id, resolvedSiteId)
 
     const insertPayload: Record<string, unknown> = {
@@ -159,10 +168,6 @@ export function CommentSection({ contentType, contentId, variant = "light" }: Co
       toast.error(formatClientError(error))
       setSubmitting(false)
       return
-    }
-
-    if (resolvedSiteId) {
-      ensureContributorMembership(user.id, resolvedSiteId).catch(() => {})
     }
 
     if (status === "approved" && row) {

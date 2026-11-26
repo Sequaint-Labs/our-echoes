@@ -1,10 +1,30 @@
 import { createServerClient } from "@supabase/ssr"
 import { type NextRequest, NextResponse } from "next/server"
 import { getSiteOriginFromRequest, normalizePostAuthPath } from "@/lib/site-url"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { getSupabaseCookieOptions } from "@/lib/supabase/config"
 import { logActivity, logAuth } from "@/lib/activity-log"
 
 const POST_AUTH_REDIRECT_COOKIE = "ourechoes_post_auth_next"
+
+async function markUserEmailVerifiedByLink(user: {
+  id?: string
+  app_metadata?: Record<string, unknown>
+} | null) {
+  if (!user?.id) return
+  if (user.app_metadata?.email_verified_by_link === true) return
+  try {
+    const admin = createAdminClient()
+    await admin.auth.admin.updateUserById(user.id, {
+      app_metadata: {
+        ...(user.app_metadata ?? {}),
+        email_verified_by_link: true,
+      },
+    })
+  } catch {
+    // Best-effort; never block sign-in if service role is absent or transient error occurs.
+  }
+}
 
 /**
  * Route handlers must attach auth cookies to the same NextResponse that is
@@ -96,6 +116,7 @@ export async function GET(request: NextRequest) {
         return toError(error.message)
       }
       const { data: { user } } = await supabase.auth.getUser()
+      await markUserEmailVerifiedByLink(user)
       await logAuth(user?.id || null, "user_login", user?.email)
       return response
     }
@@ -125,6 +146,7 @@ export async function GET(request: NextRequest) {
         return toError(error.message)
       }
       const { data: { user } } = await supabase.auth.getUser()
+      await markUserEmailVerifiedByLink(user)
       await logAuth(user?.id || null, "user_login", user?.email)
       return response
     }

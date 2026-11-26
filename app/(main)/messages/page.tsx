@@ -6,8 +6,7 @@ import { Button } from "@/components/ui/button"
 import { MessageCard } from "@/components/messages/message-card"
 import { Plus, Camera } from "lucide-react"
 import { getMultipleHeartData } from "@/app/actions/hearts"
-import { getSiteRolesForUser, getPlatformRolesForUser } from "@/lib/authz/memberships"
-import { canManagePlatform } from "@/lib/authz/roles"
+import { canCurrentUserViewFamilyContent } from "@/lib/authz/family-visibility"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
 import {
   isVisitorPreviewForSite,
@@ -90,18 +89,6 @@ async function getCommentCounts(messageIds: string[], siteId: string | null) {
   }, {})
 }
 
-async function canViewFamilyContent(siteId: string | null) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  
-  if (!user) return false
-  const [platformRoles, siteRoles] = await Promise.all([
-    getPlatformRolesForUser(supabase, user.id),
-    siteId ? getSiteRolesForUser(supabase, user.id, siteId) : Promise.resolve([]),
-  ])
-  return canManagePlatform(platformRoles) || siteRoles.length > 0
-}
-
 type MessagesPageProps = {
   searchParams?: Record<string, string | string[] | undefined>
 }
@@ -115,7 +102,7 @@ export default async function MessagesPage({ searchParams }: MessagesPageProps) 
     cookieStore.get(PREVIEW_VISITOR_COOKIE_NAME)?.value,
     siteContext.site?.slug,
   )
-  const canViewFamily = isVisitorPreview ? false : await canViewFamilyContent(siteId)
+  const canViewFamily = isVisitorPreview ? false : await canCurrentUserViewFamilyContent(siteId)
   
   const messages = await getMessages(siteId, canViewFamily)
   const basics = await getMemorialBasics(siteId)
