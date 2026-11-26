@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Bodoni_Moda, Geist_Mono } from 'next/font/google'
+import { Cormorant_Garamond, Geist_Mono, Plus_Jakarta_Sans } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { ConsentProvider } from '@/components/analytics/consent-provider'
 import { ConsentBanner } from '@/components/analytics/consent-banner'
@@ -17,16 +17,24 @@ import { getResolvedThemeForSite } from '@/lib/themes/theme-catalog'
 import { applyThemeToHtml, getSiteTheme } from '@/lib/site-theme/site-theme'
 import './globals.css'
 
-const bodoni = Bodoni_Moda({ 
+const cormorant = Cormorant_Garamond({
   subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600", "700", "800", "900"],
+  weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
   variable: "--font-heading",
   display: "swap",
 })
 
-const geistMono = Geist_Mono({ 
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-sans-loaded",
+  display: "swap",
+})
+
+const geistMono = Geist_Mono({
   subsets: ["latin"],
-  variable: "--font-mono"
+  variable: "--font-mono",
 })
 
 export const metadata: Metadata = {
@@ -41,7 +49,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#f5f0e8',
+  themeColor: '#fafbf9',
   width: 'device-width',
   initialScale: 1,
 }
@@ -68,7 +76,10 @@ export default async function RootLayout({
   const memorialKnownAs = (memorialBasics?.memorialKnownAs ?? '').trim()
 
   return (
-    <html lang="en" className={`${bodoni.variable} ${geistMono.variable}`}>
+    <html
+      lang="en"
+      className={`${cormorant.variable} ${plusJakarta.variable} ${geistMono.variable}`}
+    >
       <head>
         {paletteStyle ? (
           <style
@@ -85,6 +96,7 @@ export default async function RootLayout({
         data-memorial-name={memorialPersonName}
         data-memorial-known-as={memorialKnownAs}
         data-site-source={siteContext.source}
+        data-surface={onTenantSurface ? 'memorial' : 'platform'}
         data-theme-key={resolvedTheme.theme.key}
         data-theme-pinned={resolvedTheme.pinned ? 'true' : 'false'}
         data-theme-source={resolvedTheme.source}

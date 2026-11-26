@@ -1,4 +1,5 @@
 import { Suspense } from "react"
+import { cookies } from "next/headers"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
 import { GalleryGrid } from "@/components/gallery/gallery-grid"
@@ -9,6 +10,10 @@ import { getMultipleHeartData } from "@/app/actions/hearts"
 import { signFamilyOnlyMediaItems } from "@/lib/authz/family-media-urls"
 import { canCurrentUserViewFamilyContent } from "@/lib/authz/family-visibility"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
+import {
+  isVisitorPreviewForSite,
+  PREVIEW_VISITOR_COOKIE_NAME,
+} from "@/lib/tenancy/preview-cookie"
 
 export const metadata = {
   title: "Photo Gallery",
@@ -112,8 +117,13 @@ export default async function GalleryPage({
   const siteContext = await resolveCurrentSite(params)
   const siteId = siteContext.site?.id ?? null
   const siteQuery = siteContext.site ? `?site=${siteContext.site.slug}` : ""
+  const cookieStore = await cookies()
+  const isVisitorPreview = isVisitorPreviewForSite(
+    cookieStore.get(PREVIEW_VISITOR_COOKIE_NAME)?.value,
+    siteContext.site?.slug,
+  )
 
-  const canViewFamily = await canCurrentUserViewFamilyContent(siteId)
+  const canViewFamily = isVisitorPreview ? false : await canCurrentUserViewFamilyContent(siteId)
 
   const media = await getMedia(siteId, canViewFamily)
   
@@ -133,7 +143,7 @@ export default async function GalleryPage({
             Photo Gallery
           </h1>
           <p className="text-muted-foreground max-w-2xl mx-auto mb-4">
-            A collection of cherished moments and memories shared by friends and family
+            Photos and videos shared by friends and family
           </p>
           <div className="flex flex-row gap-3 justify-center">
             <Button asChild>
@@ -172,10 +182,10 @@ export default async function GalleryPage({
         {media.length === 0 && (
           <div className="text-center py-12">
             <p className="text-muted-foreground text-lg">
-              No photos or videos have been shared yet.
+              No photos or videos yet.
             </p>
-            <p className="text-sm text-muted-foreground/70 mt-2">
-              Be the first to share a memory!
+            <p className="text-sm text-muted-foreground/75 mt-2">
+              You can add the first one whenever you&apos;re ready.
             </p>
           </div>
         )}

@@ -53,7 +53,7 @@ const MAX_LENGTHS = {
 const ERROR_MESSAGES = {
   not_authenticated: "You must be signed in.",
   forbidden: "You do not have permission to update memorial basics.",
-  forbidden_slug: "Only the Memorial Owner or a Platform Admin can change the subdomain.",
+  forbidden_slug: "Only a Memorial Admin or Platform Admin can change the subdomain.",
   invalid_site: "A target site id is required.",
   invalid_field: "One or more fields are invalid.",
   invalid_date: "Dates must be in YYYY-MM-DD format.",

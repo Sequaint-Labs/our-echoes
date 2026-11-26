@@ -14,6 +14,7 @@ export const MEMORIAL_BASICS_KEYS = [
   "about_intro",
   "about_body",
   "about_service_details",
+  "show_botanical_motifs",
 ] as const
 
 export type MemorialBasicsKey = (typeof MEMORIAL_BASICS_KEYS)[number]
@@ -30,6 +31,7 @@ export type MemorialBasics = {
   aboutIntro: string | null
   aboutBody: string | null
   aboutServiceDetails: string | null
+  showBotanicalMotifs: boolean
 }
 
 const DEFAULT_BASICS: MemorialBasics = {
@@ -44,6 +46,7 @@ const DEFAULT_BASICS: MemorialBasics = {
   aboutIntro: null,
   aboutBody: null,
   aboutServiceDetails: null,
+  showBotanicalMotifs: true,
 }
 
 /**
@@ -89,6 +92,7 @@ export async function getMemorialBasics(siteId: string | null): Promise<Memorial
     aboutIntro: pick("about_intro"),
     aboutBody: pick("about_body"),
     aboutServiceDetails: pick("about_service_details"),
+    showBotanicalMotifs: pick("show_botanical_motifs") !== "false",
   }
 }
 

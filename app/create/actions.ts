@@ -81,6 +81,7 @@ export async function createMemorialSiteAction(
     return {
       status: "error",
       message: "Please sign in to create a memorial site.",
+      siteId: null,
       siteSlug: null,
       adminPath: null,
     }
@@ -103,6 +104,7 @@ export async function createMemorialSiteAction(
     return {
       status: "error",
       message: "Too many memorial creation requests. Please wait a little while before trying again.",
+      siteId: null,
       siteSlug: null,
       adminPath: null,
     }
@@ -128,6 +130,7 @@ export async function createMemorialSiteAction(
     return {
       status: "error",
       message: "The remembered person's full name is required.",
+      siteId: null,
       siteSlug: null,
       adminPath: null,
     }
@@ -142,6 +145,7 @@ export async function createMemorialSiteAction(
       status: "error",
       message:
         "Site slug must use lowercase letters, numbers, and hyphens (3-63 chars).",
+      siteId: null,
       siteSlug: null,
       adminPath: null,
     }
@@ -156,6 +160,7 @@ export async function createMemorialSiteAction(
     return {
       status: "error",
       message: turnstileRes.error,
+      siteId: null,
       siteSlug: null,
       adminPath: null,
     }
@@ -174,6 +179,7 @@ export async function createMemorialSiteAction(
       return {
         status: "error",
         message: "That memorial subdomain is already taken. Please choose another slug.",
+        siteId: null,
         siteSlug: null,
         adminPath: null,
       }
@@ -198,6 +204,7 @@ export async function createMemorialSiteAction(
           status: "error",
           message:
             "Phase 3 database migration is not applied yet. Run tenancy migrations before creating new memorial sites.",
+          siteId: null,
           siteSlug: null,
           adminPath: null,
         }
@@ -329,26 +336,13 @@ export async function createMemorialSiteAction(
 
     if (timelineError) throw timelineError
 
-    const { error: messageSeedError } = await admin
-      .from("messages")
-      .insert({
-        site_id: siteId,
-        user_id: user.id,
-        title: `Welcome to ${siteNameInput}`,
-        content:
-          `This is a starter tribute message for ${personNameInput}. Edit or replace it with your own memories from the admin setup page.`,
-        visibility: "public",
-        status: "approved",
-      })
-
-    if (messageSeedError) throw messageSeedError
-
     revalidatePath("/admin")
     revalidatePath(`/admin/site-setup?site=${slugInput}`)
 
     return {
       status: "success",
-      message: "Memorial site created and seeded with starter content.",
+      message: "Memorial site created and ready for your setup.",
+      siteId,
       siteSlug: slugInput,
       adminPath: `/admin/site-setup?site=${slugInput}`,
     }
@@ -357,6 +351,7 @@ export async function createMemorialSiteAction(
     return {
       status: "error",
       message,
+      siteId: null,
       siteSlug: null,
       adminPath: null,
     }

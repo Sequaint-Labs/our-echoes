@@ -47,7 +47,7 @@ export async function updateSession(
 
   // Only run auth lookups on routes that actually require auth.
   // This avoids unnecessary Supabase fetches for public pages/assets.
-  const protectedPaths = ['/contribute', '/my-contributions']
+  const protectedPaths = ['/my-contributions']
   const isProtectedPath = protectedPaths.some(path =>
     request.nextUrl.pathname.startsWith(path)
   )

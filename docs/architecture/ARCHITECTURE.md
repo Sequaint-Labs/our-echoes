@@ -384,6 +384,25 @@ Related decision: [ADR-0024](../adr/0024-visitor-behavior-only-and-profile-name-
   Memorial Owner role (ADR-0019). The All-memorials kebab now exposes "Manage members" alongside the
   Phase 12 lifecycle items.
 
+## Editorial UI, Pre-Auth Onboarding & Share Kit (ECHO-40, ECHO-41 & ECHO-43)
+
+- **Marketing & Conversion (`ECHO-40`)**: `components/marketing/platform-landing-page.tsx`, `components/marketing/interactive-memorial-preview.tsx`, `/for-services`, `/our-story` cleanup, and `?from=<slug>` `<MemorialReturnBanner />` on `www.ourechoes.org`.
+- **Onboarding, First-Run Setup & Share Kit (`ECHO-41`)**:
+  - `/create` serves `<PreAuthCreateIntake />` before sign-in with auto-suggested slugs (`lib/create-flow/slug-suggestions.mjs`) and optional cropped portrait handoff; `createMemorialSiteAction` no longer inserts fake approved starter messages.
+  - `/admin` and `/admin/site-setup` render `<GettingReadyChecklist />` (`computeSiteCompleteness`); `MemorialBasicsEditor` uses progressive `<details>` sections; **Preview as Visitor** uses the `oe_preview_visitor` cookie (`app/admin/actions/preview-visitor.ts`) to inspect public view without admin chrome.
+  - Publishing opens `<ShareServiceKitModal />` with pre-written WhatsApp/Email copy, self-contained QR SVG/PNG exports (`lib/qr/qr-svg.mjs`), and a reusable HMAC-signed Family Invite link (`/join-family?token=...`, `lib/invites/family-invite-core.mjs`) granting `is_family = true` with version-based rotation.
+- **Visual System & Contribution UX (`ECHO-43`)**: `Cormorant_Garamond` + `Plus_Jakarta_Sans` fonts, palette-aware `currentColor` botanical motifs with `show_botanical_motifs` toggle, crisp `data-surface="platform"` / stone admin chrome, cross-dissolve `AnimatedMemoryGrid` (`prefers-reduced-motion` safe), natural-aspect `GalleryGrid`, inline desktop nav + *My Memorials* switcher, and compose-first `/contribute` with 50MB video alignment, `.heic` conversion (`app/api/media/convert-heic/route.ts`), and client-side EXIF/GPS stripping (`lib/media/client-image-prep.ts`).
+
+Related decision: [ADR-0028](../adr/0028-editorial-ui-refresh-onboarding-and-share-kit.md)
+
+## Release and Deployment Governance
+
+- **Promotion pipeline (`staging` → `main`)**: Feature and migration PRs target `staging`; Vercel Production (`www.ourechoes.org`) deploys only from `main`, which receives versioned Release PRs (`staging` → `main`) prepared with `scripts/ops/prepare-release.mjs` (`pnpm release:prepare <patch|minor|major|X.Y.Z> [--open-pr]`).
+- **Automated CI & GitHub Releases**: `.github/workflows/ci.yml` runs unit tests (`pnpm test`) on PRs and pushes to `staging`/`main`, and blocks Release PRs into `main` if `package.json`'s SemVer `version` already has a `vX.Y.Z` tag. `.github/workflows/release-on-main.yml` tags new commits on `main` (`vX.Y.Z`) and creates the GitHub Release.
+- **Internal Version Visibility**: `next.config.mjs` injects `NEXT_PUBLIC_APP_VERSION`, `NEXT_PUBLIC_GIT_COMMIT_SHA`, and `NEXT_PUBLIC_DEPLOY_ENV`; `lib/version/build-info.mjs` formats the badge shown exclusively inside `PlatformAdminSidebar` (`/platform-admin/*`) for `Platform Owner` and `Platform Admin` verification.
+
+Related decision: [ADR-0029](../adr/0029-staging-to-main-release-versioning.md)
+
 ## Update Protocol
 
 Use the lightest update that preserves context.
