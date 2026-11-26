@@ -6,6 +6,9 @@ import { Image, MessageSquare, MessageCircle, Users, Clock, ArrowRight, AlertCir
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
 import { getMemorialBasics } from "@/lib/site-settings/memorial-basics"
 import { memorialDisplayName } from "@/lib/site-display/memorial-display-name"
+import { computeSiteCompleteness } from "@/lib/site-health/completeness"
+import { createAdminClient } from "@/lib/supabase/admin"
+import { GettingReadyChecklist } from "@/components/admin/getting-ready-checklist"
 import { getAuthorDisplayName } from "@/lib/users/display-name"
 
 type ProfileRelation = { full_name: string | null } | Array<{ full_name: string | null }> | null
@@ -138,10 +141,11 @@ export default async function AdminDashboardPage({ searchParams }: AdminDashboar
   const siteContext = await resolveCurrentSite(searchParams)
   const siteId = siteContext.site?.id ?? null
   const siteQuery = siteContext.site ? `?site=${siteContext.site.slug}` : ""
-  const [stats, activity, memorialBasics] = await Promise.all([
+  const [stats, activity, memorialBasics, completeness] = await Promise.all([
     getDashboardStats(siteId),
     getRecentActivity(siteId),
     siteId ? getMemorialBasics(siteId) : Promise.resolve(null),
+    siteId ? computeSiteCompleteness(siteId, createAdminClient()) : Promise.resolve(null),
   ])
   const memorialName = siteContext.site
     ? memorialDisplayName({
@@ -170,6 +174,17 @@ export default async function AdminDashboardPage({ searchParams }: AdminDashboar
           <p className="text-muted-foreground">Platform overview - aggregate counts across all memorial sites.</p>
         )}
       </div>
+
+      {/* Getting Ready checklist for site admins */}
+      {siteContext.site && completeness ? (
+        <div className="mb-6">
+          <GettingReadyChecklist
+            completeness={completeness}
+            siteSlug={siteContext.site.slug}
+            compact
+          />
+        </div>
+      ) : null}
 
       {/* Alert for pending items */}
       {totalPending > 0 && (

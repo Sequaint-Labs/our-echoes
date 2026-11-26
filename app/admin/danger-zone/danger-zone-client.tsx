@@ -257,7 +257,7 @@ export function DangerZoneClient({
                     setDeleteDialog((s) => ({ ...s, iAmTheOwner: v === true }))
                   }
                 />
-                <span>I am the Memorial Owner of this site.</span>
+                <span>I am a Memorial Admin of this site.</span>
               </label>
               <label className="flex items-start gap-2 text-sm">
                 <Checkbox

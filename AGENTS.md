@@ -83,3 +83,8 @@ All future updates to governance and memory docs must record who made the change
 - Prefer short updates over long narratives.
 - One clear ADR beats many partial notes.
 - If no architecture-impacting decision occurred, do not create an ADR.
+
+## Production Release Policy
+
+- Feature, security, and database-migration PRs target `staging`, not `main`.
+- `main` (Vercel Production for `www.ourechoes.org`) is updated exclusively via versioned Release PRs (`staging` → `main`) prepared with `pnpm release:prepare <patch|minor|major|X.Y.Z>` and gated on CI + an untagged SemVer version in `package.json` (`docs/adr/0029-staging-to-main-release-versioning.md`).

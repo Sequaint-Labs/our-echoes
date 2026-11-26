@@ -79,7 +79,11 @@ test("happy path: creates user with email_confirm + metadata, returns base64url 
   assert.equal(attrs.email, "new.user@example.com")
   assert.equal(attrs.email_confirm, true)
   assert.equal(attrs.password, result.password)
-  assert.deepEqual(attrs.user_metadata, { full_name: "Jane Doe" })
+  assert.deepEqual(attrs.user_metadata, {
+    full_name: "Jane Doe",
+    first_name: null,
+    last_name: null,
+  })
 
   assert.equal(logCalls.length, 1)
   assert.equal(logCalls[0].action, "user_signup")

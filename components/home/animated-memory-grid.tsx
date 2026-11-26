@@ -22,6 +22,7 @@ function isUsableImageUrl(url: string | null | undefined): boolean {
 const INITIAL_VISIBLE_CARDS = 4
 const REVEAL_BATCH_SIZE = 1
 const REVEAL_BATCH_INTERVAL_MS = 120
+const CROSSFADE_DURATION_MS = 900
 
 type MemoryFeedItem =
   | {
@@ -52,19 +53,101 @@ interface AnimatedMemoryGridProps {
   flipMaxSeconds?: number
 }
 
-export function AnimatedMemoryGrid({ 
-  initialMemories, 
-  allMemories, 
-  flipMinSeconds = 3,
-  flipMaxSeconds = 6
+function MemoryTileInner({
+  item,
+  priorityIndex,
+  isBroken,
+  onMarkBroken,
+}: {
+  item: MemoryFeedItem
+  priorityIndex: number
+  isBroken: boolean
+  onMarkBroken: (id: string) => void
+}) {
+  return (
+    <div className="flex h-full w-full flex-col overflow-hidden rounded-lg bg-card">
+      <div className="relative min-h-0 flex-1 overflow-hidden rounded-t-md bg-muted/50">
+        {item.kind === "media" && item.media_type === "photo" && (() => {
+          const previewSrc = item.thumbnail_url || item.file_url
+          const broken = !isUsableImageUrl(previewSrc) || isBroken
+          if (broken) {
+            return (
+              <div
+                className="flex h-full flex-col items-center justify-center gap-1.5 bg-secondary/50 p-3 text-muted-foreground"
+                role="img"
+                aria-label="No photo uploaded yet"
+              >
+                <ImageOff className="h-7 w-7 opacity-60" aria-hidden />
+                <span className="text-[10px] font-medium uppercase tracking-wider">No photo</span>
+              </div>
+            )
+          }
+          return (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={previewSrc}
+              alt={item.preview}
+              loading={priorityIndex < 2 ? "eager" : "lazy"}
+              decoding="async"
+              fetchPriority={priorityIndex === 0 ? "high" : "auto"}
+              onError={() => onMarkBroken(item.id)}
+              className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+              style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
+            />
+          )
+        })()}
+        {item.kind === "media" && item.media_type === "video" && (
+          <div className="flex h-full flex-col items-center justify-center gap-1.5 bg-secondary/70 p-3 text-muted-foreground">
+            <Play className="h-8 w-8 text-primary opacity-85" aria-hidden />
+            <span className="text-[10px] font-medium uppercase tracking-wider">Video memory</span>
+          </div>
+        )}
+        {item.kind === "message" && (
+          <div className="relative flex h-full flex-col justify-center bg-gradient-to-b from-card via-secondary/25 to-secondary/45 px-4 py-3.5 text-center">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none mx-auto mb-0.5 select-none font-serif text-2xl leading-none text-gold/45"
+            >
+              &ldquo;
+            </span>
+            <p className="font-serif italic text-base font-medium leading-snug text-primary line-clamp-2 sm:text-lg">
+              {item.title}
+            </p>
+            <p className="mt-1.5 text-xs leading-relaxed text-foreground/75 line-clamp-3 sm:line-clamp-4">
+              {item.content}
+            </p>
+          </div>
+        )}
+      </div>
+      <div className="shrink-0 border-t border-gold/15 bg-card px-2.5 py-1.5">
+        <p
+          className={
+            item.authorName === DELETED_USER_DISPLAY_NAME
+              ? "truncate text-[11px] italic text-muted-foreground sm:text-xs"
+              : "truncate text-[11px] font-medium text-primary/90 sm:text-xs"
+          }
+        >
+          {item.authorName}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+export function AnimatedMemoryGrid({
+  initialMemories,
+  allMemories,
+  flipMinSeconds = 4,
+  flipMaxSeconds = 7,
 }: AnimatedMemoryGridProps) {
   const [displayedMemories, setDisplayedMemories] = useState<MemoryFeedItem[]>(initialMemories)
+  const [outgoingMemory, setOutgoingMemory] = useState<{ index: number; item: MemoryFeedItem } | null>(null)
   const [visibleCardCount, setVisibleCardCount] = useState(() =>
     Math.min(INITIAL_VISIBLE_CARDS, initialMemories.length),
   )
-  const [flippingIndex, setFlippingIndex] = useState<number | null>(null)
-  const [isFlippingIn, setIsFlippingIn] = useState(false)
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false)
   const [brokenIds, setBrokenIds] = useState<Set<string>>(new Set())
+
   const markBroken = useCallback((id: string) => {
     setBrokenIds((prev) => {
       if (prev.has(id)) return prev
@@ -73,13 +156,24 @@ export function AnimatedMemoryGrid({
       return next
     })
   }, [])
+
   const displayedMemoriesRef = useRef(displayedMemories)
   const revealTimerRef = useRef<number | null>(null)
-  
-  // Keep ref in sync
+
   useEffect(() => {
     displayedMemoriesRef.current = displayedMemories
   }, [displayedMemories])
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return
+    const mql = window.matchMedia("(prefers-reduced-motion: reduce)")
+    setPrefersReducedMotion(mql.matches)
+    const onChange = (event: MediaQueryListEvent) => {
+      setPrefersReducedMotion(event.matches)
+    }
+    mql.addEventListener("change", onChange)
+    return () => mql.removeEventListener("change", onChange)
+  }, [])
 
   useEffect(() => {
     const initialCount = Math.min(INITIAL_VISIBLE_CARDS, displayedMemories.length)
@@ -114,143 +208,106 @@ export function AnimatedMemoryGrid({
     }
   }, [displayedMemories.length])
 
-  // Get a random memory that isn't currently displayed
   const getRandomNewMemory = useCallback(() => {
-    const displayedIds = new Set(displayedMemoriesRef.current.map(m => m.id))
-    const available = allMemories.filter(m => !displayedIds.has(m.id))
+    const displayedIds = new Set(displayedMemoriesRef.current.map((m) => m.id))
+    const available = allMemories.filter((m) => !displayedIds.has(m.id))
     if (available.length === 0) return null
     return available[Math.floor(Math.random() * available.length)]
   }, [allMemories])
 
-  // Calculate random delay based on configurable timing
   const getRandomDelay = useCallback(() => {
-    const minMs = flipMinSeconds * 1000
-    const maxMs = flipMaxSeconds * 1000
+    const minMs = Math.max(3, flipMinSeconds) * 1000
+    const maxMs = Math.max(minMs + 1000, flipMaxSeconds * 1000)
     return minMs + Math.random() * (maxMs - minMs)
   }, [flipMinSeconds, flipMaxSeconds])
 
-  // Single effect to manage the entire flip cycle
   useEffect(() => {
+    if (prefersReducedMotion) return
     if (allMemories.length <= initialMemories.length) return
 
-    let timeoutId: NodeJS.Timeout
+    let cycleTimer: ReturnType<typeof setTimeout> | null = null
+    let clearOutgoingTimer: ReturnType<typeof setTimeout> | null = null
 
-    const doFlip = () => {
-      const newMemory = getRandomNewMemory()
-      if (!newMemory || displayedMemoriesRef.current.length === 0) {
-        // Schedule next attempt
-        timeoutId = setTimeout(doFlip, getRandomDelay())
+    const doCrossDissolve = () => {
+      const nextMemory = getRandomNewMemory()
+      const currentList = displayedMemoriesRef.current
+      if (!nextMemory || currentList.length === 0) {
+        cycleTimer = setTimeout(doCrossDissolve, getRandomDelay())
         return
       }
 
-      // Pick a random card to flip
-      const indexToFlip = Math.floor(Math.random() * displayedMemoriesRef.current.length)
-      
-      // Start flip-out animation
-      setFlippingIndex(indexToFlip)
-      setIsFlippingIn(false)
+      const indexToSwap = Math.floor(Math.random() * currentList.length)
+      const previousItem = currentList[indexToSwap]
 
-      // After flip-out (500ms), swap the content and start flip-in
-      setTimeout(() => {
-        setDisplayedMemories(prev => {
-          const newMemories = [...prev]
-          newMemories[indexToFlip] = newMemory
-          return newMemories
-        })
-        setIsFlippingIn(true)
-        
-        // After flip-in (500ms), reset state and schedule next flip
-        setTimeout(() => {
-          setFlippingIndex(null)
-          setIsFlippingIn(false)
-          
-          // Schedule next flip with configurable random delay
-          timeoutId = setTimeout(doFlip, getRandomDelay())
-        }, 500)
-      }, 500)
+      setOutgoingMemory({ index: indexToSwap, item: previousItem })
+      setDisplayedMemories((prev) => {
+        const next = [...prev]
+        next[indexToSwap] = nextMemory
+        return next
+      })
+
+      clearOutgoingTimer = setTimeout(() => {
+        setOutgoingMemory(null)
+        cycleTimer = setTimeout(doCrossDissolve, getRandomDelay())
+      }, CROSSFADE_DURATION_MS)
     }
 
-    // Start the first flip after initial delay
-    timeoutId = setTimeout(doFlip, getRandomDelay())
+    cycleTimer = setTimeout(doCrossDissolve, getRandomDelay())
 
-    return () => clearTimeout(timeoutId)
-  }, [allMemories.length, initialMemories.length, getRandomNewMemory, getRandomDelay])
+    return () => {
+      if (cycleTimer) clearTimeout(cycleTimer)
+      if (clearOutgoingTimer) clearTimeout(clearOutgoingTimer)
+    }
+  }, [
+    prefersReducedMotion,
+    allMemories.length,
+    initialMemories.length,
+    getRandomNewMemory,
+    getRandomDelay,
+  ])
 
   return (
-    <div className="mx-auto grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-      {displayedMemories.slice(0, visibleCardCount).map((item, index) => (
-        <Link
-          key={item.id}
-          href={item.href}
-          className={cn(
-            "group flex aspect-square flex-col overflow-hidden rounded-lg border border-gold/20 bg-card shadow-sm transition-shadow hover:shadow-md hover:ring-2 hover:ring-gold/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40",
-            flippingIndex === index && !isFlippingIn && "animate-flip-out",
-            flippingIndex === index && isFlippingIn && "animate-flip-in"
-          )}
-          style={{
-            perspective: "1000px",
-            transformStyle: "preserve-3d",
-          }}
-        >
-          <div className="relative min-h-0 flex-1 bg-muted">
-            {item.kind === "media" && item.media_type === "photo" && (() => {
-              const previewSrc = item.thumbnail_url || item.file_url
-              const isBroken = !isUsableImageUrl(previewSrc) || brokenIds.has(item.id)
-              if (isBroken) {
-                return (
-                  <div
-                    className="flex h-full flex-col items-center justify-center gap-1 bg-secondary/60 p-2 text-muted-foreground"
-                    role="img"
-                    aria-label="No photo uploaded yet"
-                  >
-                    <ImageOff className="h-8 w-8 opacity-70" aria-hidden />
-                    <span className="text-[10px] font-medium uppercase tracking-wide">No photo</span>
-                  </div>
-                )
-              }
-              return (
-                <img
-                  src={previewSrc}
-                  alt={item.preview}
-                  loading={index < 2 ? "eager" : "lazy"}
-                  decoding="async"
-                  fetchPriority={index === 0 ? "high" : "auto"}
-                  onError={() => markBroken(item.id)}
-                  className="object-cover transition-transform group-hover:scale-105"
-                  style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
+    <div className="mx-auto grid max-w-4xl grid-cols-2 gap-3.5 sm:grid-cols-4 sm:gap-4">
+      {displayedMemories.slice(0, visibleCardCount).map((item, index) => {
+        const outgoing = outgoingMemory?.index === index ? outgoingMemory.item : null
+        return (
+          <Link
+            key={`slot-${index}`}
+            href={item.href}
+            className={cn(
+              "group relative flex aspect-square flex-col overflow-hidden rounded-xl border border-gold/20 bg-card p-1.5 shadow-xs transition-all duration-300 hover:border-gold/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40",
+            )}
+          >
+            <div className="relative h-full w-full overflow-hidden rounded-lg">
+              {outgoing ? (
+                <div
+                  key={`out-${outgoing.id}`}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-10 animate-memory-out"
+                >
+                  <MemoryTileInner
+                    item={outgoing}
+                    priorityIndex={index}
+                    isBroken={brokenIds.has(outgoing.id)}
+                    onMarkBroken={markBroken}
+                  />
+                </div>
+              ) : null}
+              <div
+                key={`in-${item.id}`}
+                className={cn("h-full w-full", outgoing && "animate-memory-in")}
+              >
+                <MemoryTileInner
+                  item={item}
+                  priorityIndex={index}
+                  isBroken={brokenIds.has(item.id)}
+                  onMarkBroken={markBroken}
                 />
-              )
-            })()}
-            {item.kind === "media" && item.media_type === "video" && (
-              <div className="flex h-full flex-col items-center justify-center gap-1 bg-secondary/80 p-2 text-muted-foreground">
-                <Play className="h-8 w-8 text-primary opacity-90" aria-hidden />
-                <span className="text-[10px] font-medium uppercase tracking-wide">Video</span>
               </div>
-            )}
-            {item.kind === "message" && (
-              <div className="flex h-full flex-col justify-center bg-secondary/40 p-4 gap-2">
-                <p className="text-center text-sm font-bold leading-snug text-foreground line-clamp-2 sm:text-base">
-                  {item.title}
-                </p>
-                <p className="text-center text-xs leading-relaxed text-muted-foreground line-clamp-4 sm:text-sm sm:line-clamp-5">
-                  {item.content}
-                </p>
-              </div>
-            )}
-          </div>
-          <div className="shrink-0 border-t border-gold/15 bg-card px-2 py-1.5">
-            <p
-              className={
-                item.authorName === DELETED_USER_DISPLAY_NAME
-                  ? "truncate text-[11px] italic text-muted-foreground sm:text-xs"
-                  : "truncate text-[11px] font-medium text-primary sm:text-xs"
-              }
-            >
-              {item.authorName}
-            </p>
-          </div>
-        </Link>
-      ))}
+            </div>
+          </Link>
+        )
+      })}
     </div>
   )
 }

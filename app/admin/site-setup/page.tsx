@@ -1,12 +1,17 @@
 import Link from "next/link"
 import { redirect } from "next/navigation"
-import { Palette } from "lucide-react"
+import { Eye, Palette } from "lucide-react"
+import { GettingReadyChecklist } from "@/components/admin/getting-ready-checklist"
 import { MemorialBasicsEditor } from "@/components/admin/memorial-basics-editor"
 import { PublishStateCard } from "@/components/admin/publish-state-card"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { enterVisitorPreviewAction } from "@/app/admin/actions/preview-visitor"
 import { getMemorialBasics } from "@/lib/site-settings/memorial-basics"
 import { memorialDisplayName } from "@/lib/site-display/memorial-display-name"
+import { computeSiteCompleteness } from "@/lib/site-health/completeness"
 import { hasMemorialManagementRole, hasPlatformManagementRole } from "@/lib/authz/memberships"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
 
@@ -52,26 +57,41 @@ export default async function SiteSetupPage(props: PageProps<"/admin/site-setup"
     redirect("/admin")
   }
 
-  const memorialBasics = await getMemorialBasics(siteContext.site.id)
+  const [memorialBasics, completeness] = await Promise.all([
+    getMemorialBasics(siteContext.site.id),
+    computeSiteCompleteness(siteContext.site.id, createAdminClient()),
+  ])
   const memorialName = memorialDisplayName({
     memorialName: memorialBasics.memorialName,
     fallbackSiteName: siteContext.site.name,
     slug: siteContext.site.slug,
   })
+  const previewAction = enterVisitorPreviewAction.bind(null, siteContext.site.slug)
 
   return (
     <div className="space-y-6">
-      <div className="pl-12 md:pl-0">
-        <h1 className="text-2xl font-semibold text-primary md:text-3xl">Memorial Setup</h1>
-        <p className="text-muted-foreground">
-          Memorial: <span className="font-medium">{memorialName}</span> (
-          <span className="font-mono">{siteContext.site.slug}.OurEchoes.org</span>)
-        </p>
+      <div className="flex flex-col gap-3 pl-12 sm:flex-row sm:items-center sm:justify-between md:pl-0">
+        <div>
+          <h1 className="text-2xl font-semibold text-primary md:text-3xl">Memorial Setup</h1>
+          <p className="text-muted-foreground">
+            Memorial: <span className="font-medium">{memorialName}</span> (
+            <span className="font-mono">{siteContext.site.slug}.OurEchoes.org</span>)
+          </p>
+        </div>
+        <form action={previewAction}>
+          <Button type="submit" variant="outline" size="sm">
+            <Eye className="mr-1.5 h-4 w-4" />
+            Preview as Visitor
+          </Button>
+        </form>
       </div>
+
+      <GettingReadyChecklist completeness={completeness} siteSlug={siteContext.site.slug} compact />
 
       <PublishStateCard
         siteId={siteContext.site.id}
         siteSlug={siteContext.site.slug}
+        memorialName={memorialName}
         initialPublished={Boolean(siteContext.site.published_at)}
       />
 

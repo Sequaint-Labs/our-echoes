@@ -210,7 +210,7 @@ export default async function AdminLayout({
         activeMemorialName={activeMemorialName}
         user={sidebarUser}
       />
-      <main className="flex min-h-screen min-w-0 flex-1 flex-col bg-secondary/20">
+      <main className="flex min-h-screen min-w-0 flex-1 flex-col bg-stone-50/75 dark:bg-background">
         <div className="box-border w-full min-w-0 max-w-full flex-1 px-5 py-6 pt-6 pb-12 sm:px-6 md:px-8 md:py-8 lg:px-12 xl:px-14">
           {children}
         </div>
