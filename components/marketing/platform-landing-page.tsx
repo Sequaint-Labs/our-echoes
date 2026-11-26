@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
@@ -47,6 +48,34 @@ type PlatformLandingPageProps = {
   userMemorials?: AccessibleMemorialItem[]
 }
 
+const HERO_PORTRAIT_STACK = [
+  {
+    id: "cover",
+    kind: "portrait" as const,
+    name: "Eleanor Margaret Vance",
+    dates: "1944 — 2026",
+  },
+  {
+    id: "dedication",
+    kind: "dedication" as const,
+    kicker: "Dedication",
+    quote:
+      "She knew every wildflower along the Fife coast, and never let anyone leave without shortbread.",
+    footer: "Front page",
+  },
+  {
+    id: "timeline",
+    kind: "timeline" as const,
+    kicker: "Timeline",
+    rows: [
+      { year: "1944", event: "St Andrews" },
+      { year: "1968", event: "Taught in Fife" },
+      { year: "1994", event: "Walled garden" },
+    ],
+    footer: "Milestones",
+  },
+] as const
+
 const HERO_PRINT_STACK = [
   {
     src: "/images/homepage/preview-gallery-coast.jpg",
@@ -67,6 +96,50 @@ const HERO_PRINT_STACK = [
     credit: "Added by Callum Vance",
   },
 ] as const
+
+const HERO_MEMORY_STACK = [
+  {
+    kicker: "Written memory",
+    quote:
+      "Aunt Eleanor never rushed a visit. You stopped by for twenty minutes and left two hours later with shortbread wrapped in foil, cuttings from her hydrangea bush, and a book she insisted you borrow.",
+    author: "Claire MacLeod · Niece",
+  },
+  {
+    kicker: "Written memory",
+    quote:
+      "She kept a shelf of worn paperbacks by her desk for pupils who hadn’t yet met a book they loved. Former students were still writing to her thirty years after leaving school.",
+    author: "David Henderson · Colleague",
+  },
+  {
+    kicker: "Written memory",
+    quote:
+      "In our first Edinburgh flat in 1966 we owned two mismatched armchairs and a kettle, yet Eleanor still made a pot of Sunday lentil soup for half the stair.",
+    author: "Moira Fraser · Old friend",
+  },
+] as const
+
+type ScopedTransitionEl = HTMLElement & {
+  startViewTransition?: (cb: () => void) => { ready: Promise<unknown> }
+}
+
+function runScopedStackTransition(
+  scopeEl: HTMLElement | null,
+  update: () => void,
+) {
+  const el = scopeEl as ScopedTransitionEl | null
+  if (
+    el &&
+    typeof el.startViewTransition === "function" &&
+    window.matchMedia("(prefers-reduced-motion: no-preference)").matches
+  ) {
+    const vt = el.startViewTransition(() => {
+      flushSync(update)
+    })
+    vt.ready.catch(() => {})
+    return
+  }
+  update()
+}
 
 type SpecimenId = "qr" | "slideshow" | "privacy"
 
@@ -233,9 +306,14 @@ export function PlatformLandingPage({
 }: PlatformLandingPageProps) {
   const router = useRouter()
   const nameInputRef = useRef<HTMLInputElement | null>(null)
+  const coverStackRef = useRef<HTMLDivElement | null>(null)
+  const printStackRef = useRef<HTMLDivElement | null>(null)
+  const memoryStackRef = useRef<HTMLDivElement | null>(null)
   const [personName, setPersonName] = useState("")
   const [intakeOpen, setIntakeOpen] = useState(false)
+  const [heroCoverIndex, setHeroCoverIndex] = useState(0)
   const [heroPrintIndex, setHeroPrintIndex] = useState(0)
+  const [heroMemoryIndex, setHeroMemoryIndex] = useState(0)
   const [activeSpecimen, setActiveSpecimen] = useState<SpecimenId | null>(null)
   const [slideshowIndex, setSlideshowIndex] = useState(0)
   const [slideshowPaused, setSlideshowPaused] = useState(false)
@@ -286,8 +364,6 @@ export function PlatformLandingPage({
     }
   }
 
-  const currentHeroPrint =
-    HERO_PRINT_STACK[heroPrintIndex] ?? HERO_PRINT_STACK[0]
   const currentSlide = SLIDESHOW_FRAMES[slideshowIndex] ?? SLIDESHOW_FRAMES[0]
   const showFounderNote = shouldRenderOriginSurface(originStory.homeVisibility)
 
@@ -348,88 +424,258 @@ export function PlatformLandingPage({
       <section className="flex min-h-[calc(100svh-10.5rem)] flex-col justify-center bg-background px-4 pt-4 pb-5 sm:px-8 sm:pt-5 sm:pb-6 md:min-h-[calc(100svh-15rem)] lg:px-12 lg:pt-5 lg:pb-6">
         <div className="mx-auto w-full max-w-3xl overflow-hidden rounded-[1.75rem] border border-[#CEDBD3] bg-[#EBF2EE] shadow-xs sm:rounded-[2.25rem] lg:max-w-6xl">
           <div className="grid items-center gap-8 p-5 sm:gap-10 sm:p-10 md:p-12 lg:grid-cols-12 lg:gap-12 lg:p-10 xl:p-11">
-            {/* Living Album Triptych (Left 6 cols on desktop; balanced 2-over-1 staggered layout on all screens) */}
+            {/* Living Album Triptych (Left 6 cols on desktop; 3 straight-top interactive stacks with angled backing sheets) */}
             <div className="order-2 lg:order-1 lg:col-span-6">
-              <div className="relative mx-auto w-full max-w-[470px] py-1 lg:max-w-[500px]">
-                {/* Top Row: Portrait Card + Stacked Archival Photo Print */}
-                <div className="grid grid-cols-12 items-start gap-3 sm:gap-5">
-                  {/* 1. Oval Portrait Card */}
-                  <article className="oe-collage-card col-span-6 -rotate-[1.5deg] rounded-2xl border border-[#D4DFD8] bg-[#FAFBF9] p-3 text-center shadow-[0_14px_30px_-14px_rgba(24,44,40,0.18)] sm:p-4">
-                    <div
-                      className="mx-auto h-22 w-18 overflow-hidden border-2 border-[#C4A47C]/75 bg-[#EEF3F0] p-1 sm:h-28 sm:w-23 lg:h-32 lg:w-[6.5rem]"
-                      style={{ borderRadius: "50% / 44%" }}
-                    >
-                      <img
-                        src="/images/homepage/preview-portrait.jpg"
-                        alt="Sample portrait of wildflowers in a sunlit ceramic pitcher"
-                        className="oe-collage-photo block h-full w-full object-cover"
-                        style={{ borderRadius: "50% / 44%" }}
-                      />
-                    </div>
-                    <p className="mt-2 font-serif text-[14px] font-medium leading-snug text-[#2C4C46] sm:mt-3 sm:text-[18px]">
-                      Eleanor Margaret Vance
-                    </p>
-                    <p className="mt-0.5 text-[10px] uppercase tracking-[0.12em] text-[#61736D] sm:text-[11px] sm:tracking-[0.14em]">
-                      1944 &mdash; 2026
-                    </p>
-                  </article>
-
-                  {/* 2. Stacked Archival Photo Print (click cycles through 3 prints) */}
-                  <div className="relative col-span-6 mt-2.5 sm:mt-5">
+              <div className="relative mx-auto w-full max-w-[475px] py-1.5 lg:max-w-[500px]">
+                {/* Top Row: Front-Page Cover Stack + Archival Photo Print Stack */}
+                <div className="grid grid-cols-12 items-stretch gap-4 sm:gap-5">
+                  {/* 1. Memorial Front Page & Life Stack */}
+                  <div ref={coverStackRef} className="oe-card-stack relative col-span-6 h-full">
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 translate-x-1.5 translate-y-1.5 -rotate-2 rounded-xl border border-[#D4DFD8]/90 bg-[#F6F9F7] shadow-2xs"
+                      className="oe-stack-back-2 pointer-events-none absolute inset-0 translate-x-1.5 translate-y-2 -rotate-[3.2deg] rounded-2xl border border-[#CEDBD3] bg-[#F1F6F3] shadow-2xs"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="oe-stack-back-1 pointer-events-none absolute inset-0 -translate-x-1 translate-y-1.5 rotate-[2.2deg] rounded-2xl border border-[#D4DFD8] bg-[#F7FAF8] shadow-2xs"
                     />
                     <button
                       type="button"
                       onClick={() =>
-                        setHeroPrintIndex(
-                          (prev) => (prev + 1) % HERO_PRINT_STACK.length,
+                        runScopedStackTransition(coverStackRef.current, () =>
+                          setHeroCoverIndex(
+                            (prev) => (prev + 1) % HERO_PORTRAIT_STACK.length,
+                          ),
                         )
                       }
-                      className="oe-collage-card relative z-10 block w-full rotate-[2deg] cursor-pointer rounded-xl border border-[#D4DFD8] bg-white p-2 text-left shadow-[0_14px_30px_-14px_rgba(24,44,40,0.18)] sm:p-2.5"
+                      className="oe-collage-card relative z-10 flex h-full w-full cursor-pointer flex-col rounded-2xl border border-[#D4DFD8] bg-[#FAFBF9] p-3 text-left shadow-[0_14px_30px_-14px_rgba(24,44,40,0.18)] sm:p-4"
                     >
-                      <div className="overflow-hidden rounded-lg bg-[#E4ECE7]">
-                        <img
-                          src={currentHeroPrint.src}
-                          alt={currentHeroPrint.alt}
-                          className="oe-collage-photo block aspect-[4/3] w-full object-cover"
-                        />
+                      <div className="grid h-full w-full grid-cols-1">
+                        {HERO_PORTRAIT_STACK.map((card, idx) => {
+                          const isActive = idx === heroCoverIndex
+                          return (
+                            <div
+                              key={card.id}
+                              aria-hidden={!isActive}
+                              className={cn(
+                                "col-start-1 row-start-1 flex h-full flex-col justify-between transition-opacity duration-200",
+                                isActive
+                                  ? "visible opacity-100"
+                                  : "invisible pointer-events-none opacity-0",
+                              )}
+                            >
+                              {card.kind === "portrait" && (
+                                <>
+                                  <div className="flex flex-1 flex-col items-center justify-center text-center">
+                                    <div
+                                      className="mx-auto h-22 w-18 overflow-hidden border-2 border-[#C4A47C]/75 bg-[#EEF3F0] p-1 sm:h-28 sm:w-23 lg:h-30 lg:w-24"
+                                      style={{ borderRadius: "50% / 44%" }}
+                                    >
+                                      <img
+                                        src="/images/homepage/preview-portrait.jpg"
+                                        alt="Sample portrait of wildflowers in a sunlit ceramic pitcher"
+                                        className="oe-collage-photo block h-full w-full object-cover"
+                                        style={{ borderRadius: "50% / 44%" }}
+                                      />
+                                    </div>
+                                    <p className="mt-2 font-serif text-[14px] font-medium leading-snug text-[#2C4C46] sm:mt-3 sm:text-[18px]">
+                                      {card.name}
+                                    </p>
+                                  </div>
+                                  <div className="mt-2 flex items-center justify-between gap-1 border-t border-[#E6EDE8] pt-1.5 text-[10px] text-[#61736D] sm:text-[11px]">
+                                    <span className="uppercase tracking-[0.1em]">
+                                      {card.dates}
+                                    </span>
+                                    <span className="shrink-0 font-mono text-[10px] text-[#788A84]">
+                                      {idx + 1}/{HERO_PORTRAIT_STACK.length}
+                                    </span>
+                                  </div>
+                                </>
+                              )}
+
+                              {card.kind === "dedication" && (
+                                <>
+                                  <div>
+                                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8E7351]">
+                                      {card.kicker}
+                                    </p>
+                                    <div className="my-2 h-px w-8 bg-[#C4A47C]/70" />
+                                    <p className="font-serif italic text-[13px] leading-relaxed text-[#2C3E39] sm:text-[15px]">
+                                      &ldquo;{card.quote}&rdquo;
+                                    </p>
+                                  </div>
+                                  <div className="mt-2 flex items-center justify-between gap-1 border-t border-[#E6EDE8] pt-1.5 text-[10px] text-[#61736D] sm:text-[11px]">
+                                    <span>{card.footer}</span>
+                                    <span className="shrink-0 font-mono text-[10px] text-[#788A84]">
+                                      {idx + 1}/{HERO_PORTRAIT_STACK.length}
+                                    </span>
+                                  </div>
+                                </>
+                              )}
+
+                              {card.kind === "timeline" && (
+                                <>
+                                  <div>
+                                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8E7351]">
+                                      {card.kicker}
+                                    </p>
+                                    <div className="mt-2.5 space-y-2">
+                                      {card.rows.map((row) => (
+                                        <div
+                                          key={row.year}
+                                          className="flex items-baseline justify-between gap-1.5 border-b border-[#EDF2EE] pb-1.5 last:border-b-0 last:pb-0"
+                                        >
+                                          <span className="font-mono text-[10px] font-medium text-[#2C4C46] sm:text-[11px]">
+                                            {row.year}
+                                          </span>
+                                          <span className="truncate font-serif text-[12px] text-[#2A3532] sm:text-[13.5px]">
+                                            {row.event}
+                                          </span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                  <div className="mt-2 flex items-center justify-between gap-1 border-t border-[#E6EDE8] pt-1.5 text-[10px] text-[#61736D] sm:text-[11px]">
+                                    <span>{card.footer}</span>
+                                    <span className="shrink-0 font-mono text-[10px] text-[#788A84]">
+                                      {idx + 1}/{HERO_PORTRAIT_STACK.length}
+                                    </span>
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          )
+                        })}
                       </div>
-                      <p className="mt-1.5 px-0.5 font-serif italic text-[11px] leading-snug text-[#2C3A36] sm:mt-2 sm:px-1 sm:text-xs">
-                        {currentHeroPrint.caption}
-                      </p>
-                      <div className="mt-0.5 flex items-center justify-between gap-1 px-0.5 text-[10px] text-[#667772] sm:px-1 sm:text-[11px]">
-                        <span className="truncate">{currentHeroPrint.credit}</span>
-                        <span className="shrink-0 font-mono text-[10px] text-[#788A84]">
-                          {heroPrintIndex + 1}/{HERO_PRINT_STACK.length}
-                        </span>
+                      <span className="sr-only"> (show next card in stack)</span>
+                    </button>
+                  </div>
+
+                  {/* 2. Stacked Archival Photo Print Stack */}
+                  <div ref={printStackRef} className="oe-card-stack relative col-span-6 h-full">
+                    <div
+                      aria-hidden="true"
+                      className="oe-stack-back-2 pointer-events-none absolute inset-0 translate-x-2 translate-y-2 rotate-[3.4deg] rounded-xl border border-[#CEDBD3] bg-[#EFF4F1] shadow-2xs"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="oe-stack-back-1 pointer-events-none absolute inset-0 -translate-x-1 translate-y-1.5 -rotate-[2.2deg] rounded-xl border border-[#D4DFD8] bg-[#F7FAF8] shadow-2xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        runScopedStackTransition(printStackRef.current, () =>
+                          setHeroPrintIndex(
+                            (prev) => (prev + 1) % HERO_PRINT_STACK.length,
+                          ),
+                        )
+                      }
+                      className="oe-collage-card relative z-10 flex h-full w-full cursor-pointer flex-col rounded-xl border border-[#D4DFD8] bg-white p-2 text-left shadow-[0_14px_30px_-14px_rgba(24,44,40,0.18)] sm:p-2.5"
+                    >
+                      <div className="grid h-full w-full grid-cols-1">
+                        {HERO_PRINT_STACK.map((print, idx) => {
+                          const isActive = idx === heroPrintIndex
+                          return (
+                            <div
+                              key={print.src}
+                              aria-hidden={!isActive}
+                              className={cn(
+                                "col-start-1 row-start-1 flex h-full flex-col justify-between transition-opacity duration-200",
+                                isActive
+                                  ? "visible opacity-100"
+                                  : "invisible pointer-events-none opacity-0",
+                              )}
+                            >
+                              <div>
+                                <div className="overflow-hidden rounded-lg bg-[#E4ECE7]">
+                                  <img
+                                    src={print.src}
+                                    alt={isActive ? print.alt : ""}
+                                    className="oe-collage-photo block aspect-[4/3] w-full object-cover"
+                                  />
+                                </div>
+                                <p className="mt-1.5 px-0.5 font-serif italic text-[11px] leading-snug text-[#2C3A36] sm:mt-2 sm:px-1 sm:text-xs">
+                                  {print.caption}
+                                </p>
+                              </div>
+                              <div className="mt-1 flex items-center justify-between gap-1 border-t border-[#EEF2EF] px-0.5 pt-1.5 text-[10px] text-[#667772] sm:px-1 sm:text-[11px]">
+                                <span className="truncate">{print.credit}</span>
+                                <span className="shrink-0 font-mono text-[10px] text-[#788A84]">
+                                  {idx + 1}/{HERO_PRINT_STACK.length}
+                                </span>
+                              </div>
+                            </div>
+                          )
+                        })}
                       </div>
-                      <span className="sr-only"> (show next sample photograph)</span>
+                      <span className="sr-only"> (show next card in stack)</span>
                     </button>
                   </div>
                 </div>
 
-                {/* Bottom Row: Warm Linen Written Memory Card */}
-                <article className="oe-collage-card relative z-20 mt-3.5 -rotate-[0.75deg] rounded-2xl border border-[#D8CEBC] bg-[#FBF8F2] p-4 text-left shadow-[0_16px_34px_-16px_rgba(42,35,24,0.18)] sm:mt-4 sm:ml-5 sm:mr-2 sm:px-5 sm:py-4">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[#8E7351]">
-                    Written memory
-                  </p>
-                  <p className="mt-1.5 font-serif text-[13px] leading-relaxed text-[#2A3532] sm:text-[14.5px]">
-                    &ldquo;Aunt Eleanor never rushed a visit. You stopped by for
-                    twenty minutes and left two hours later with shortbread
-                    wrapped in foil, cuttings from her hydrangea bush, and a
-                    book she insisted you borrow.&rdquo;
-                  </p>
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E6DEC9] pt-2 text-[11px] text-[#66756F] sm:text-xs">
-                    <span className="font-medium text-[#2C4C46]">
-                      Claire MacLeod &middot; Niece
-                    </span>
-                    <span className="font-mono text-[10px]">
-                      eleanor-vance.OurEchoes.org
-                    </span>
-                  </div>
-                </article>
+                {/* Bottom Row: Warm Linen Written Memories Stack */}
+                <div ref={memoryStackRef} className="oe-card-stack relative mt-4 sm:mt-5">
+                  <div
+                    aria-hidden="true"
+                    className="oe-stack-back-2 pointer-events-none absolute inset-0 translate-x-2 translate-y-2 -rotate-[1.6deg] rounded-2xl border border-[#D8CEBC]/85 bg-[#F2EBE0] shadow-2xs"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="oe-stack-back-1 pointer-events-none absolute inset-0 -translate-x-1 translate-y-1.5 rotate-[1.4deg] rounded-2xl border border-[#D8CEBC] bg-[#F7F2E7] shadow-2xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      runScopedStackTransition(memoryStackRef.current, () =>
+                        setHeroMemoryIndex(
+                          (prev) => (prev + 1) % HERO_MEMORY_STACK.length,
+                        ),
+                      )
+                    }
+                    className="oe-collage-card relative z-10 flex w-full cursor-pointer flex-col rounded-2xl border border-[#D8CEBC] bg-[#FBF8F2] p-4 text-left shadow-[0_16px_34px_-16px_rgba(42,35,24,0.18)] sm:px-5 sm:py-4"
+                  >
+                    <div className="grid w-full grid-cols-1">
+                      {HERO_MEMORY_STACK.map((entry, idx) => {
+                        const isActive = idx === heroMemoryIndex
+                        return (
+                          <div
+                            key={entry.author}
+                            aria-hidden={!isActive}
+                            className={cn(
+                              "col-start-1 row-start-1 flex h-full flex-col justify-between transition-opacity duration-200",
+                              isActive
+                                ? "visible opacity-100"
+                                : "invisible pointer-events-none opacity-0",
+                            )}
+                          >
+                            <div>
+                              <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[#8E7351]">
+                                {entry.kicker}
+                              </p>
+                              <p className="mt-1.5 font-serif text-[13px] leading-relaxed text-[#2A3532] sm:text-[14.5px]">
+                                &ldquo;{entry.quote}&rdquo;
+                              </p>
+                            </div>
+                            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E6DEC9] pt-2 text-[11px] text-[#66756F] sm:text-xs">
+                              <span className="font-medium text-[#2C4C46]">
+                                {entry.author}
+                              </span>
+                              <div className="flex items-center gap-2.5">
+                                <span className="font-mono text-[10px]">
+                                  eleanor-vance.OurEchoes.org
+                                </span>
+                                <span className="font-mono text-[10px] text-[#8A7D66]">
+                                  {idx + 1}/{HERO_MEMORY_STACK.length}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                    <span className="sr-only"> (show next card in stack)</span>
+                  </button>
+                </div>
               </div>
             </div>
 
