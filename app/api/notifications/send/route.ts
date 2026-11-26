@@ -1,28 +1,11 @@
 import { NextResponse } from "next/server"
-import { createClient } from "@supabase/supabase-js"
+import { createClient } from "@/lib/supabase/server"
 import {
-  sendEmail,
-  contentStatusChangedEmail,
-  newCommentEmail,
-  newHeartEmail,
-} from "@/lib/email"
-import { getSiteOrigin } from "@/lib/env/site-origin"
-import type { SupabaseClient } from "@supabase/supabase-js"
-
-// Use service role to bypass RLS for admin operations.
-const getServiceClient = (): SupabaseClient | null => {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!supabaseUrl || !serviceRoleKey) return null
-  return createClient(supabaseUrl, serviceRoleKey)
-}
-
-const SITE_URL = getSiteOrigin()
-
-type RelationValue<T> = T | T[] | null
-
-const firstRelation = <T>(value: RelationValue<T>): T | null =>
-  Array.isArray(value) ? value[0] ?? null : value
+  dispatchNewCommentNotification,
+  dispatchNewHeartNotification,
+  dispatchStatusChangeNotification,
+  getNotificationServiceClient,
+} from "@/lib/notifications/dispatch"
 
 interface NotificationRequest {
   type: "status_change" | "new_comment" | "new_heart"
@@ -30,7 +13,6 @@ interface NotificationRequest {
   contentId?: string
   newStatus?: "approved" | "rejected" | "pending"
   reason?: string | null
-  // For comments and hearts
   commenterId?: string
   commentText?: string
   hearterId?: string
@@ -38,8 +20,17 @@ interface NotificationRequest {
 
 export async function POST(request: Request) {
   try {
-    const supabase = getServiceClient()
-    if (!supabase) {
+    const authSupabase = await createClient()
+    const {
+      data: { user },
+    } = await authSupabase.auth.getUser()
+
+    if (!user) {
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 })
+    }
+
+    const serviceClient = getNotificationServiceClient()
+    if (!serviceClient) {
       console.warn("[Notifications API] Missing Supabase service credentials; skipping notification send")
       return NextResponse.json({
         success: false,
@@ -61,7 +52,15 @@ export async function POST(request: Request) {
     } = body
 
     if (type === "status_change" && newStatus && contentType && contentId) {
-      return handleStatusChange(supabase, contentType, contentId, newStatus, reason)
+      const outcome = await dispatchStatusChangeNotification({
+        serviceClient,
+        callerUserId: user.id,
+        contentType,
+        contentId,
+        newStatus,
+        reason,
+      })
+      return NextResponse.json(outcome.body, { status: outcome.status })
     }
 
     if (
@@ -71,11 +70,26 @@ export async function POST(request: Request) {
       commenterId &&
       commentText
     ) {
-      return handleNewComment(supabase, contentType, contentId, commenterId, commentText)
+      const outcome = await dispatchNewCommentNotification({
+        serviceClient,
+        callerUserId: user.id,
+        contentType,
+        contentId,
+        commenterId,
+        commentText,
+      })
+      return NextResponse.json(outcome.body, { status: outcome.status })
     }
 
     if (type === "new_heart" && contentType && contentId && hearterId) {
-      return handleNewHeart(supabase, contentType, contentId, hearterId)
+      const outcome = await dispatchNewHeartNotification({
+        serviceClient,
+        callerUserId: user.id,
+        contentType,
+        contentId,
+        hearterId,
+      })
+      return NextResponse.json(outcome.body, { status: outcome.status })
     }
 
     return NextResponse.json({ error: "Invalid request" }, { status: 400 })
@@ -83,274 +97,4 @@ export async function POST(request: Request) {
     console.error("[Notifications API] Error:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
-}
-
-async function handleStatusChange(
-  supabase: SupabaseClient,
-  contentType: "media" | "message" | "comment",
-  contentId: string,
-  newStatus: "approved" | "rejected" | "pending",
-  reason?: string | null
-) {
-  // Get content details and owner info
-  const table = contentType === "media" ? "media" : contentType === "message" ? "messages" : "comments"
-  
-  let query
-  if (contentType === "comment") {
-    query = supabase
-      .from(table)
-      .select("*, profiles(full_name, email, email_notifications)")
-      .eq("id", contentId)
-      .single()
-  } else {
-    query = supabase
-      .from(table)
-      .select("*, profiles(full_name, email, email_notifications)")
-      .eq("id", contentId)
-      .single()
-  }
-
-  const { data: content, error } = await query
-
-  if (error || !content) {
-    console.error("[Notifications] Content not found:", error)
-    return NextResponse.json({ error: "Content not found" }, { status: 404 })
-  }
-
-  const profile = firstRelation(
-    content.profiles as RelationValue<{ full_name: string; email: string; email_notifications: boolean }>
-  )
-  if (!profile?.email) {
-    console.log("[Notifications] No email for user")
-    return NextResponse.json({ success: true, message: "No email to send to" })
-  }
-
-  // Check if user has email notifications enabled
-  if (profile.email_notifications === false) {
-    console.log("[Notifications] User has disabled email notifications")
-    return NextResponse.json({ success: true, message: "User has disabled notifications" })
-  }
-
-  // Determine content title
-  let contentTitle: string
-  if (contentType === "comment") {
-    contentTitle = (content.comment_text as string)?.substring(0, 50) + "..."
-  } else {
-    contentTitle = content.title || "Untitled"
-  }
-
-  // Build view URL for approved content
-  let viewUrl: string | undefined
-  if (newStatus === "approved") {
-    if (contentType === "media") {
-      viewUrl = `${SITE_URL}/gallery`
-    } else if (contentType === "message") {
-      viewUrl = `${SITE_URL}/messages#${contentId}`
-    }
-  }
-
-  // Determine display content type
-  let displayType: "photo" | "video" | "message" | "comment"
-  if (contentType === "media") {
-    displayType = content.media_type === "video" ? "video" : "photo"
-  } else {
-    displayType = contentType
-  }
-
-  const emailContent = contentStatusChangedEmail({
-    userName: profile.full_name || "there",
-    contentType: displayType,
-    contentTitle,
-    newStatus,
-    reason,
-    viewUrl,
-  })
-
-  const result = await sendEmail({
-    to: profile.email,
-    subject: emailContent.subject,
-    html: emailContent.html,
-    emailType: `status_${newStatus}`,
-    relatedContentType: contentType,
-    relatedContentId: contentId,
-    recipientUserId: content.user_id,
-    siteId: (content as { site_id?: string | null }).site_id ?? null,
-  })
-
-  return NextResponse.json({ success: result.success })
-}
-
-async function handleNewComment(
-  supabase: SupabaseClient,
-  contentType: "media" | "message",
-  contentId: string,
-  commenterId: string,
-  commentText: string
-) {
-  // Get content owner
-  const table = contentType === "media" ? "media" : "messages"
-  
-  const { data: content, error } = await supabase
-    .from(table)
-    .select("*, profiles(full_name, email, email_notifications)")
-    .eq("id", contentId)
-    .single()
-
-  if (error || !content) {
-    console.error("[Notifications] Content not found:", error)
-    return NextResponse.json({ error: "Content not found" }, { status: 404 })
-  }
-
-  const contentOwner = firstRelation(
-    content.profiles as RelationValue<{ full_name: string; email: string; email_notifications: boolean }>
-  )
-  if (!contentOwner?.email) {
-    return NextResponse.json({ success: true, message: "No email to send to" })
-  }
-
-  // Check if user has email notifications enabled
-  if (contentOwner.email_notifications === false) {
-    console.log("[Notifications] User has disabled email notifications")
-    return NextResponse.json({ success: true, message: "User has disabled notifications" })
-  }
-
-  // Get commenter info
-  const { data: commenter } = await supabase
-    .from("profiles")
-    .select("full_name")
-    .eq("id", commenterId)
-    .single()
-
-  // Determine view URL
-  const viewUrl = contentType === "media" 
-    ? `${SITE_URL}/gallery`
-    : `${SITE_URL}/messages#${contentId}`
-
-  // Determine display type
-  let displayType: "photo" | "video" | "message"
-  if (contentType === "media") {
-    displayType = content.media_type === "video" ? "video" : "photo"
-  } else {
-    displayType = "message"
-  }
-
-  const emailContent = newCommentEmail({
-    userName: contentOwner.full_name || "there",
-    contentType: displayType,
-    contentTitle: content.title || "Untitled",
-    commenterName: commenter?.full_name || "Someone",
-    commentText: commentText.substring(0, 500),
-    viewUrl,
-  })
-
-  const result = await sendEmail({
-    to: contentOwner.email,
-    subject: emailContent.subject,
-    html: emailContent.html,
-    emailType: "new_comment",
-    relatedContentType: contentType,
-    relatedContentId: contentId,
-    recipientUserId: content.user_id,
-    siteId: (content as { site_id?: string | null }).site_id ?? null,
-  })
-
-  return NextResponse.json({ success: result.success })
-}
-
-async function handleNewHeart(
-  supabase: SupabaseClient,
-  contentType: "media" | "message" | "comment",
-  contentId: string,
-  hearterId: string
-) {
-  // Get content owner
-  const table = contentType === "media" ? "media" : contentType === "message" ? "messages" : "comments"
-  
-  const { data: content, error } = await supabase
-    .from(table)
-    .select("*, profiles(id, full_name, email, email_notifications)")
-    .eq("id", contentId)
-    .single()
-
-  if (error || !content) {
-    console.error("[Notifications] Content not found:", error)
-    return NextResponse.json({ error: "Content not found" }, { status: 404 })
-  }
-
-  const contentOwner = firstRelation(
-    content.profiles as RelationValue<{
-      id: string
-      full_name: string
-      email: string
-      email_notifications: boolean
-    }>
-  )
-  if (!contentOwner?.email) {
-    return NextResponse.json({ success: true, message: "No email to send to" })
-  }
-
-  // Don't notify if user hearts their own content
-  if (contentOwner.id === hearterId) {
-    return NextResponse.json({ success: true, message: "User hearted their own content" })
-  }
-
-  // Check if user has email notifications enabled
-  if (contentOwner.email_notifications === false) {
-    console.log("[Notifications] User has disabled email notifications")
-    return NextResponse.json({ success: true, message: "User has disabled notifications" })
-  }
-
-  // Get hearter info
-  const { data: hearter } = await supabase
-    .from("profiles")
-    .select("full_name")
-    .eq("id", hearterId)
-    .single()
-
-  // Determine view URL
-  let viewUrl: string
-  if (contentType === "media") {
-    viewUrl = `${SITE_URL}/gallery?item=${contentId}`
-  } else if (contentType === "message") {
-    viewUrl = `${SITE_URL}/messages#${contentId}`
-  } else {
-    viewUrl = `${SITE_URL}/messages` // For comments, link to messages
-  }
-
-  // Determine display type
-  let displayType: "photo" | "video" | "message" | "comment"
-  if (contentType === "media") {
-    displayType = content.media_type === "video" ? "video" : "photo"
-  } else {
-    displayType = contentType
-  }
-
-  // Get content title
-  let contentTitle: string
-  if (contentType === "comment") {
-    contentTitle = (content.comment_text as string)?.substring(0, 50) + "..."
-  } else {
-    contentTitle = content.title || content.description?.substring(0, 50) || "Untitled"
-  }
-
-  const emailContent = newHeartEmail({
-    userName: contentOwner.full_name || "there",
-    contentType: displayType,
-    contentTitle,
-    hearterName: hearter?.full_name || "Someone",
-    viewUrl,
-  })
-
-  const result = await sendEmail({
-    to: contentOwner.email,
-    subject: emailContent.subject,
-    html: emailContent.html,
-    emailType: "new_heart",
-    relatedContentType: contentType,
-    relatedContentId: contentId,
-    recipientUserId: contentOwner.id,
-    siteId: (content as { site_id?: string | null }).site_id ?? null,
-  })
-
-  return NextResponse.json({ success: result.success })
 }

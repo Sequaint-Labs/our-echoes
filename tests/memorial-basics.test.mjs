@@ -143,7 +143,9 @@ function makeAdminClient({ initialSettings = {}, initialSites = {} } = {}) {
       }
       if (table === "site_activity_log") {
         return {
-          insert() {
+          insert(row) {
+            log.activityInserts = log.activityInserts ?? []
+            log.activityInserts.push(row)
             return Promise.resolve({ error: null })
           },
         }

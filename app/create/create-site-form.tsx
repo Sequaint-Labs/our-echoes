@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { PronounsField } from "@/components/forms/pronouns-field"
+import { TurnstileWidget } from "@/components/security/turnstile-widget"
 import { ImageCropDialog } from "@/components/admin/image-crop-dialog"
 import { PENDING_CREATE_PORTRAIT_STORAGE_KEY } from "./pre-auth-intake"
 import { suggestMemorialSlugs } from "@/lib/create-flow/slug-suggestions.mjs"
@@ -192,6 +193,15 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
     }
     router.push(adminPath)
   }
+
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
+  const [turnstileResetNonce, setTurnstileResetNonce] = useState(0)
+  useEffect(() => {
+    if (state.status === "error") {
+      setTurnstileResetNonce((n) => n + 1)
+      setTurnstileToken(null)
+    }
+  }, [state])
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current)
@@ -532,6 +542,13 @@ export function CreateSiteForm({ initialDraft }: CreateSiteFormProps) {
                 className="min-h-[110px]"
               />
             </div>
+
+            <input type="hidden" name="turnstileToken" value={turnstileToken ?? ""} />
+            <TurnstileWidget
+              onTokenChange={setTurnstileToken}
+              resetNonce={turnstileResetNonce}
+              className="flex justify-center"
+            />
 
             {state.status === "error" && state.message ? (
               <p

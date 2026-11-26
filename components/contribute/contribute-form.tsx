@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
-import { MEMORIAL_MEDIA_BUCKET } from "@/lib/supabase/storage"
+import { FAMILY_MEDIA_BUCKET, MEMORIAL_MEDIA_BUCKET } from "@/lib/supabase/storage"
 import { moderationStatusForUser } from "@/lib/contribution-status"
 import { formatClientError } from "@/lib/format-client-error"
 import { Button } from "@/components/ui/button"
@@ -272,7 +272,15 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
     setLoading(true)
 
     try {
+      const membershipResult = await ensureContributorMembership(userId, siteId)
+      if (!membershipResult.ok) {
+        throw new Error(membershipResult.error)
+      }
+
       const status = await moderationStatusForUser(supabase, userId, siteId)
+      const dbVisibility = visibilityForDb(mediaVisibility)
+      const uploadBucket =
+        dbVisibility === "family_only" ? FAMILY_MEDIA_BUCKET : MEMORIAL_MEDIA_BUCKET
 
       for (let i = 0; i < files.length; i++) {
         const rawFile = files[i]
@@ -280,88 +288,99 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
         const file = isVideo ? rawFile : await prepareImageForUpload(rawFile)
         const fileExt = file.name.split(".").pop() || (isVideo ? "mp4" : "jpg")
         const fileName = `${userId}/${Date.now()}-${i}.${fileExt}`
-        
-        // Upload to Supabase Storage
-        const { error: uploadError } = await supabase.storage
-          .from(MEMORIAL_MEDIA_BUCKET)
-          .upload(fileName, file)
+        const uploadedPaths: string[] = []
 
-        if (uploadError) {
-          throw uploadError
-        }
+        try {
+          // Upload to Supabase Storage
+          const { error: uploadError } = await supabase.storage
+            .from(uploadBucket)
+            .upload(fileName, file)
 
-        // Get public URL
-        const { data: { publicUrl } } = supabase.storage
-          .from(MEMORIAL_MEDIA_BUCKET)
-          .getPublicUrl(fileName)
+          if (uploadError) {
+            throw uploadError
+          }
+          uploadedPaths.push(fileName)
 
-        // Generate and upload thumbnail for videos
-        let thumbnailUrl: string | null = null
-        if (file.type.startsWith("video/")) {
-          const thumbnailBlob = await generateVideoThumbnail(file)
-          if (thumbnailBlob) {
-            const thumbnailFileName = `${userId}/${Date.now()}-${i}-thumb.jpg`
-            const { error: thumbUploadError } = await supabase.storage
-              .from(MEMORIAL_MEDIA_BUCKET)
-              .upload(thumbnailFileName, thumbnailBlob, {
-                contentType: "image/jpeg",
-              })
-            
-            if (!thumbUploadError) {
-              const { data: { publicUrl: thumbUrl } } = supabase.storage
-                .from(MEMORIAL_MEDIA_BUCKET)
-                .getPublicUrl(thumbnailFileName)
-              thumbnailUrl = thumbUrl
+          // Get storage URL (family_only items live in the private bucket and are
+          // re-signed server-side for authorized viewers).
+          const { data: { publicUrl } } = supabase.storage
+            .from(uploadBucket)
+            .getPublicUrl(fileName)
+
+          // Generate and upload thumbnail for videos
+          let thumbnailUrl: string | null = null
+          if (file.type.startsWith("video/")) {
+            const thumbnailBlob = await generateVideoThumbnail(file)
+            if (thumbnailBlob) {
+              const thumbnailFileName = `${userId}/${Date.now()}-${i}-thumb.jpg`
+              const { error: thumbUploadError } = await supabase.storage
+                .from(uploadBucket)
+                .upload(thumbnailFileName, thumbnailBlob, {
+                  contentType: "image/jpeg",
+                })
+
+              if (!thumbUploadError) {
+                uploadedPaths.push(thumbnailFileName)
+                const { data: { publicUrl: thumbUrl } } = supabase.storage
+                  .from(uploadBucket)
+                  .getPublicUrl(thumbnailFileName)
+                thumbnailUrl = thumbUrl
+              }
             }
           }
-        }
 
-        const captionText = (mediaCaptions[i] || "").trim()
-        const locationText = (mediaLocations[i] || "").trim()
-        const dateText = (mediaDates[i] || "").trim()
-        const stem = file.name.replace(/\.[^.]+$/, "").trim()
-        const title =
-          stem || (file.type.startsWith("video/") ? "Video" : "Photo")
+          const captionText = (mediaCaptions[i] || "").trim()
+          const locationText = (mediaLocations[i] || "").trim()
+          const dateText = (mediaDates[i] || "").trim()
+          const stem = file.name.replace(/\.[^.]+$/, "").trim()
+          const title =
+            stem || (file.type.startsWith("video/") ? "Video" : "Photo")
 
-        // Create media record (see scripts/001_create_schema.sql)
-        const mediaType = file.type.startsWith("video/") ? "video" : "photo"
-        const { data: insertedMedia, error: insertError } = await supabase
-          .from("media")
-          .insert({
-            site_id: siteId,
-            user_id: userId,
-            file_url: publicUrl,
-            thumbnail_url: thumbnailUrl,
-            media_type: mediaType,
-            title,
-            description: captionText || null,
-            location: locationText || null,
-            photo_date: dateText || null,
-            is_date_approximate: dateText ? true : false,
-            visibility: visibilityForDb(mediaVisibility),
-            status,
+          // Create media record (see scripts/001_create_schema.sql)
+          const mediaType = file.type.startsWith("video/") ? "video" : "photo"
+          const { data: insertedMedia, error: insertError } = await supabase
+            .from("media")
+            .insert({
+              site_id: siteId,
+              user_id: userId,
+              file_url: publicUrl,
+              thumbnail_url: thumbnailUrl,
+              media_type: mediaType,
+              title,
+              description: captionText || null,
+              location: locationText || null,
+              photo_date: dateText || null,
+              is_date_approximate: dateText ? true : false,
+              visibility: dbVisibility,
+              status,
+            })
+            .select("id")
+            .single()
+
+          if (insertError) {
+            throw insertError
+          }
+
+          await logContributionActivity({
+            action: "media_upload",
+            targetType: "media",
+            targetId: insertedMedia?.id || null,
+            details: {
+              mediaType,
+              title,
+              status,
+              visibility: dbVisibility,
+              hasThumbnail: Boolean(thumbnailUrl),
+              relatedContentType: "media",
+              relatedContentId: insertedMedia?.id || null,
+            },
           })
-          .select("id")
-          .single()
-
-        if (insertError) {
-          throw insertError
+        } catch (fileErr) {
+          if (uploadedPaths.length > 0) {
+            await supabase.storage.from(uploadBucket).remove(uploadedPaths).catch(() => {})
+          }
+          throw fileErr
         }
-
-        await logContributionActivity({
-          action: "media_upload",
-          targetType: "media",
-          targetId: insertedMedia?.id || null,
-          details: {
-            mediaType,
-            title,
-            status,
-            visibility: visibilityForDb(mediaVisibility),
-            hasThumbnail: Boolean(thumbnailUrl),
-            relatedContentType: "media",
-            relatedContentId: insertedMedia?.id || null,
-          },
-        })
       }
 
       toast.success(
@@ -369,7 +388,6 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
           ? "Media uploaded and published."
           : "Media uploaded successfully! It will be visible after approval.",
       )
-      ensureContributorMembership(userId, siteId).catch(() => {})
       // Cleanup URLs before clearing
       fileUrls.forEach((url) => URL.revokeObjectURL(url))
       setFiles([])
@@ -419,6 +437,11 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
     setLoading(true)
 
     try {
+      const membershipResult = await ensureContributorMembership(userId, siteId)
+      if (!membershipResult.ok) {
+        throw new Error(membershipResult.error)
+      }
+
       const status = await moderationStatusForUser(supabase, userId, siteId)
 
       const { data: insertedMessage, error } = await supabase
@@ -454,7 +477,6 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
           ? "Message published."
           : "Message submitted successfully! It will be visible after approval.",
       )
-      ensureContributorMembership(userId, siteId).catch(() => {})
       setMessageTitle("")
       setMessageContent("")
       router.push(siteSlug ? `/my-contributions?site=${siteSlug}` : "/my-contributions")

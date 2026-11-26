@@ -83,7 +83,7 @@ export function MessageCard({ message, heartData, commentCount }: MessageCardPro
   return (
     <Card
       id={message.id}
-      className="relative scroll-mt-24 w-full max-w-full overflow-hidden rounded-xl border-gold/25 bg-card shadow-xs transition-shadow duration-300 hover:shadow-md"
+      className="relative scroll-mt-24 w-full max-w-full overflow-hidden rounded-xl border-gold/25 bg-card shadow-xs transition-[border-color,box-shadow] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-gold/40 hover:shadow-[var(--oe-shadow-lift)]"
     >
       <span
         aria-hidden="true"

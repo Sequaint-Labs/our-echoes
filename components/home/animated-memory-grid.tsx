@@ -91,7 +91,7 @@ function MemoryTileInner({
               decoding="async"
               fetchPriority={priorityIndex === 0 ? "high" : "auto"}
               onError={() => onMarkBroken(item.id)}
-              className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+              className="object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:scale-[1.02]"
               style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
             />
           )
@@ -275,7 +275,7 @@ export function AnimatedMemoryGrid({
             key={`slot-${index}`}
             href={item.href}
             className={cn(
-              "group relative flex aspect-square flex-col overflow-hidden rounded-xl border border-gold/20 bg-card p-1.5 shadow-xs transition-all duration-300 hover:border-gold/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40",
+              "group relative flex aspect-square flex-col overflow-hidden rounded-xl border border-gold/20 bg-card p-1.5 shadow-xs transition-[border-color,box-shadow] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-gold/40 hover:shadow-[var(--oe-shadow-lift)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40",
             )}
           >
             <div className="relative h-full w-full overflow-hidden rounded-lg">

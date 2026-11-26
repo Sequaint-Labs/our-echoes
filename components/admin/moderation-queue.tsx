@@ -12,6 +12,7 @@ import { Check, X, Eye, Clock, EyeOff, Trash2, AlertTriangle } from "lucide-reac
 import { format } from "date-fns"
 import { toast } from "sonner"
 import { getAuthorDisplayName, isDeletedAuthor } from "@/lib/users/display-name"
+import { signAdminFamilyMediaItems } from "@/app/admin/media/actions"
 
 export type ModerationDefaultTab = "media" | "messages" | "comments"
 export type ModerationQueueLayout = "all-sections" | "single-section"
@@ -27,7 +28,7 @@ type MediaItem = {
   status: "pending" | "approved" | "rejected"
   rejection_reason: string | null
   created_at: string
-  profiles: { full_name: string | null; email: string | null } | null
+  profiles: { full_name: string | null } | null
 }
 
 type MessageItem = {
@@ -39,7 +40,7 @@ type MessageItem = {
   status: "pending" | "approved" | "rejected"
   rejection_reason: string | null
   created_at: string
-  profiles: { full_name: string | null; email: string | null } | null
+  profiles: { full_name: string | null } | null
 }
 
 type CommentItem = {
@@ -48,7 +49,7 @@ type CommentItem = {
   content_type: string
   status: "pending" | "approved" | "rejected"
   created_at: string
-  profiles: { full_name: string | null; email: string | null } | null
+  profiles: { full_name: string | null } | null
 }
 
 export interface ModerationQueueProps {
@@ -137,7 +138,7 @@ export function ModerationQueue({
     const scopedFromMedia = (status: "pending" | "approved" | "rejected") =>
       supabase
         .from("media")
-        .select("*, profiles(full_name, email)")
+        .select("*, profiles(full_name)")
         .eq("site_id", activeSiteId)
         .eq("status", status)
         .order("created_at", { ascending: status === "pending" })
@@ -145,7 +146,7 @@ export function ModerationQueue({
     const scopedFromMessages = (status: "pending" | "approved" | "rejected") =>
       supabase
         .from("messages")
-        .select("*, profiles(full_name, email)")
+        .select("*, profiles(full_name)")
         .eq("site_id", activeSiteId)
         .eq("status", status)
         .order("created_at", { ascending: status === "pending" })
@@ -153,7 +154,7 @@ export function ModerationQueue({
     const scopedFromComments = (status: "pending" | "approved" | "rejected") =>
       supabase
         .from("comments")
-        .select("*, profiles(full_name, email)")
+        .select("*, profiles(full_name)")
         .eq("site_id", activeSiteId)
         .eq("status", status)
         .order("created_at", { ascending: status === "pending" })
@@ -180,13 +181,28 @@ export function ModerationQueue({
       scopedFromComments("rejected"),
     ])
 
-    if (mediaPendingRes.data) setPendingMedia(mediaPendingRes.data as MediaItem[])
-    if (mediaApprovedRes.data) setApprovedMedia(mediaApprovedRes.data as MediaItem[])
+    const signIfNeeded = async (rows: MediaItem[]) => {
+      if (!rows.some((r) => r.visibility === "family_only")) return rows
+      try {
+        return await signAdminFamilyMediaItems(activeSiteId, rows)
+      } catch {
+        return rows
+      }
+    }
+
+    const [signedPendingMedia, signedApprovedMedia, signedRejectedMedia] = await Promise.all([
+      mediaPendingRes.data ? signIfNeeded(mediaPendingRes.data as MediaItem[]) : Promise.resolve(null),
+      mediaApprovedRes.data ? signIfNeeded(mediaApprovedRes.data as MediaItem[]) : Promise.resolve(null),
+      mediaRejectedRes.data ? signIfNeeded(mediaRejectedRes.data as MediaItem[]) : Promise.resolve(null),
+    ])
+
+    if (signedPendingMedia) setPendingMedia(signedPendingMedia)
+    if (signedApprovedMedia) setApprovedMedia(signedApprovedMedia)
     if (messagesPendingRes.data) setPendingMessages(messagesPendingRes.data)
     if (messagesApprovedRes.data) setApprovedMessages(messagesApprovedRes.data)
     if (commentsPendingRes.data) setPendingComments(commentsPendingRes.data as CommentItem[])
     if (commentsApprovedRes.data) setApprovedComments(commentsApprovedRes.data as CommentItem[])
-    if (mediaRejectedRes.data) setRejectedMedia(mediaRejectedRes.data as MediaItem[])
+    if (signedRejectedMedia) setRejectedMedia(signedRejectedMedia)
     if (messagesRejectedRes.data) setRejectedMessages(messagesRejectedRes.data as MessageItem[])
     if (commentsRejectedRes.data) setRejectedComments(commentsRejectedRes.data as CommentItem[])
 

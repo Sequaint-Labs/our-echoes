@@ -1,30 +1,29 @@
 "use server"
 
 import { createAdminClient } from "@/lib/supabase/admin"
+import { createClient } from "@/lib/supabase/server"
+import { ensureContributorMembershipWithDeps } from "./ensure-contributor-core.mjs"
+
+export type EnsureContributorResult =
+  | { ok: true; created: boolean }
+  | { ok: false; error: string }
 
 /**
- * Ensures the given user has at least a `contributor` membership on the site.
- * No-ops if a membership row already exists (avoids downgrading admins).
- * Uses the service-role client so RLS doesn't block the upsert.
+ * Verifies the caller's session and suspension status before ensuring at least a
+ * `contributor` membership on `siteId`. Existing memberships are left untouched
+ * so `memorial_admin` roles and per-site flags are never downgraded.
  */
 export async function ensureContributorMembership(
   userId: string,
   siteId: string,
-): Promise<void> {
-  const admin = createAdminClient()
-
-  const { data: existing } = await admin
-    .from("site_memberships")
-    .select("role")
-    .eq("site_id", siteId)
-    .eq("user_id", userId)
-    .maybeSingle()
-
-  if (existing) return
-
-  await admin.from("site_memberships").insert({
-    site_id: siteId,
-    user_id: userId,
-    role: "contributor",
-  })
+): Promise<EnsureContributorResult> {
+  const supabase = await createClient()
+  const result = await ensureContributorMembershipWithDeps(
+    {
+      authClient: supabase,
+      adminClientFactory: () => createAdminClient(),
+    },
+    { userId, siteId },
+  )
+  return result as EnsureContributorResult
 }
