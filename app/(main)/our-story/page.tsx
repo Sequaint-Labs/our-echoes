@@ -9,7 +9,7 @@ import { getOriginStorySettings } from "@/lib/platform-settings/origin-story"
 export const metadata = {
   title: "Our Story | OurEchoes.org",
   description:
-    "A note from Bryan Nelson on why OurEchoes.org exists: giving families a simple, ad-free website to gather photos and stories.",
+    "A note from Bryan Nelson on why OurEchoes.org exists: free, ad-free, open-source memorial websites for families, sustained by voluntary donations.",
 }
 
 function splitParagraphs(text: string): string[] {
@@ -53,19 +53,30 @@ export default async function OurStoryPage() {
                     Bryan Nelson
                   </p>
                   <p className="mt-0.5 text-xs uppercase tracking-wide text-muted-foreground">
-                    Founder, OurEchoes.org
+                    Founder, OurEchoes.org &middot; Stewarded by Sequaint Labs
                   </p>
                 </div>
 
-                <a
-                  href="https://peter.tudhopenelson.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline decoration-primary/40 underline-offset-4 transition-colors duration-180 hover:text-primary/80"
-                >
-                  Visit peter.tudhopenelson.com
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
+                <div className="flex flex-wrap items-center gap-5 text-sm">
+                  <a
+                    href="https://github.com/Sequaint-Labs/our-echoes"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 font-medium text-primary underline decoration-primary/40 underline-offset-4 transition-colors duration-180 hover:text-primary/80"
+                  >
+                    <span>Source on GitHub</span>
+                    <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+                  </a>
+                  <a
+                    href="https://peter.tudhopenelson.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 font-medium text-primary underline decoration-primary/40 underline-offset-4 transition-colors duration-180 hover:text-primary/80"
+                  >
+                    <span>Visit peter.tudhopenelson.com</span>
+                    <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+                  </a>
+                </div>
               </div>
             </CardContent>
           </Card>

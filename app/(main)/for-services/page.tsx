@@ -174,7 +174,7 @@ export default function ForServicesPage() {
               </p>
             </div>
             <p className="mt-3 text-center text-xs text-muted-foreground">
-              Sample printed program or reception table card
+              Sample printed program card (fictional example)
             </p>
           </div>
         </EditorialReveal>

@@ -2,6 +2,12 @@
   "name": "our-echoes",
   "version": "0.3.0",
   "private": true,
+  "license": "AGPL-3.0-only",
+  "homepage": "https://www.ourechoes.org",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sequaint-Labs/our-echoes.git"
+  },
   "scripts": {
     "dev": "bash scripts/dev/dev.sh",
     "dev:next-only": "next dev --webpack",

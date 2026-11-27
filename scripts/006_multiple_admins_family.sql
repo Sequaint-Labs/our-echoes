@@ -9,9 +9,9 @@ SET search_path = public
 AS $$
 DECLARE
   -- Add admin email addresses here (comma separated in the array)
-  admin_emails TEXT[] := ARRAY['btnelson@gmail.com'];
+  admin_emails TEXT[] := ARRAY['admin@example.com'];
   -- Add family email addresses here (they can see family-only content)
-  family_emails TEXT[] := ARRAY['btnelson@gmail.com'];
+  family_emails TEXT[] := ARRAY['admin@example.com'];
   is_admin_user BOOLEAN;
   is_family_user BOOLEAN;
 BEGIN
