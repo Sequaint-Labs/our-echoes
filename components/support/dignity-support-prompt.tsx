@@ -25,7 +25,7 @@ export function DignitySupportPrompt({
     <Card className="border-gold/20 bg-card/70 shadow-none">
       <CardContent className="space-y-2.5 px-5 py-4 text-center text-sm text-muted-foreground">
         <p className="leading-relaxed">
-          OurEchoes.org stays free for families through voluntary donations &mdash; no banner ads, no annual renewals.
+          OurEchoes.org is open source and stays free for families through voluntary donations &mdash; no banner ads, no annual renewals.
         </p>
         {content.donationVisibility === "full" ? (
           <p className="leading-relaxed">{content.homeExcerpt}</p>

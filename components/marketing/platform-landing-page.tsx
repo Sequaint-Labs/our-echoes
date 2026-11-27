@@ -17,7 +17,6 @@ import {
   Lock,
   Pause,
   Play,
-  QrCode,
   Settings,
   X,
 } from "lucide-react"
@@ -269,11 +268,11 @@ const PLAIN_TERMS = [
       "Phone uploads also have embedded GPS location coordinates (EXIF metadata) stripped automatically before storage.",
   },
   {
-    title: "Full-resolution ZIP backup",
+    title: "Full-resolution ZIP backup & open source",
     summary:
-      "Export a single ZIP folder containing every original photograph, video, and written message to keep on your own computer.",
+      "Export a single ZIP folder containing every original photograph, video, and written message — and inspect or self-host the open-source code anytime.",
     detail:
-      "Exports include the full-size uploaded image and video files alongside structured text copies of every story and timeline entry.",
+      "Exports include the full-size uploaded image and video files alongside structured text copies of every story and timeline entry, and the platform itself is published on GitHub under the GNU AGPL v3.0 license.",
   },
 ]
 
@@ -676,6 +675,19 @@ export function PlatformLandingPage({
                     <span className="sr-only"> (show next card in stack)</span>
                   </button>
                 </div>
+
+                <p className="mt-6 px-1 text-[11px] leading-relaxed text-[#556862]">
+                  Eleanor Vance and these notes are a fictional example &middot;{" "}
+                  <a
+                    href="https://peter.tudhopenelson.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-[#2C4C46] underline decoration-[#2C4C46]/35 underline-offset-3 transition-colors duration-180 hover:text-[#1E3A37] hover:decoration-[#1E3A37]"
+                  >
+                    <span>See a real memorial</span>
+                    <ExternalLink aria-hidden="true" className="h-3 w-3 opacity-80" />
+                  </a>
+                </p>
               </div>
             </div>
 
@@ -701,18 +713,16 @@ export function PlatformLandingPage({
 
               <ul
                 aria-label="Our commitments"
-                className="mt-4 inline-flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-[#C9D8D0] bg-[#F6FAF8]/90 px-3.5 py-2 font-sans text-xs font-semibold tracking-[0.03em] text-[#1E3A37] shadow-2xs sm:text-[13px]"
+                className="mt-4 inline-flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-[#C9D8D0] bg-[#F6FAF8]/90 px-3.5 py-2 font-sans text-xs font-semibold tracking-[0.03em] text-[#1E3A37] shadow-2xs sm:text-[13px]"
               >
                 <li className="inline-flex items-center gap-1.5">
                   <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#2C4C46]" />
                   <span>Dignified</span>
                 </li>
-                <li aria-hidden="true" className="text-[#96ABA1]">&middot;</li>
                 <li className="inline-flex items-center gap-1.5">
                   <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#C4A47C]" />
                   <span>No ads</span>
                 </li>
-                <li aria-hidden="true" className="text-[#96ABA1]">&middot;</li>
                 <li className="inline-flex items-center gap-1.5">
                   <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#2C4C46]" />
                   <span>No sales</span>
@@ -799,16 +809,6 @@ export function PlatformLandingPage({
                     </p>
                   </form>
                 </div>
-              </div>
-
-              <div className="mt-4 sm:mt-5">
-                <Link
-                  href="/for-services"
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4A5D57] transition-colors hover:text-[#2C4C46]"
-                >
-                  <QrCode className="h-3.5 w-3.5 text-[#2C4C46]/75" />
-                  Organizing a funeral or celebration of life? Read the service guide &rarr;
-                </Link>
               </div>
             </div>
           </div>

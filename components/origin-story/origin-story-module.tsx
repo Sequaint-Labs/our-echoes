@@ -66,7 +66,7 @@ export function OriginStoryModule({
           plain
           className={isDark ? "text-[#C4A47C]" : "text-primary/75"}
         />
-        <span>Founder&apos;s note</span>
+        <span>Founder&apos;s note &middot; Open source</span>
       </div>
 
       <h2
@@ -96,7 +96,7 @@ export function OriginStoryModule({
             )}
           >
             <summary className="text-sm font-medium underline decoration-current/50 underline-offset-4 hover:opacity-85">
-              Read the rest of Bryan&apos;s note
+              Read the rest of Bryan&apos;s note &mdash; and why OurEchoes is open source
             </summary>
             <div
               className={cn(
@@ -135,7 +135,7 @@ export function OriginStoryModule({
               isDark ? "text-[#B6CBC4]" : "text-muted-foreground",
             )}
           >
-            Founder, OurEchoes.org
+            Founder, OurEchoes.org &middot; Open source (GNU AGPL v3.0)
           </p>
         </div>
 
@@ -149,9 +149,23 @@ export function OriginStoryModule({
                 : "text-primary decoration-primary/40",
             )}
           >
-            Read the full story
-            <ArrowRight className="h-3.5 w-3.5" />
+            <span>Read the full story</span>
+            <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
           </Link>
+          <a
+            href="https://github.com/Sequaint-Labs/our-echoes"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(
+              "inline-flex items-center gap-1 transition-colors",
+              isDark
+                ? "text-[#C7D8D3] hover:text-white"
+                : "text-muted-foreground hover:text-primary",
+            )}
+          >
+            <span>Source on GitHub</span>
+            <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+          </a>
           <a
             href="https://peter.tudhopenelson.com"
             target="_blank"
@@ -163,8 +177,8 @@ export function OriginStoryModule({
                 : "text-muted-foreground hover:text-primary",
             )}
           >
-            Visit peter.tudhopenelson.com
-            <ExternalLink className="h-3.5 w-3.5" />
+            <span>Visit peter.tudhopenelson.com</span>
+            <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
           </a>
         </div>
       </div>

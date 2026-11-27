@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useMemo, useState, type ComponentType } from "react"
 import {
   BookOpen,
   Camera,
@@ -9,10 +9,14 @@ import {
   Heart,
   MessageSquare,
   PlayCircle,
-  Sparkles,
 } from "lucide-react"
+import { EchoesMark } from "@/components/branding/echoes-mark"
 import { listPresets } from "@/lib/site-theme/palette-core.mjs"
 import { cn } from "@/lib/utils"
+
+function EchoesTabIcon({ className }: { className?: string }) {
+  return <EchoesMark plain size={14} className={className} />
+}
 
 type PreviewTab = "front" | "gallery" | "timeline" | "tributes"
 
@@ -32,8 +36,12 @@ type PresetItem = {
   }
 }
 
-const PREVIEW_TABS: Array<{ id: PreviewTab; label: string; icon: typeof Sparkles }> = [
-  { id: "front", label: "Front page", icon: Sparkles },
+const PREVIEW_TABS: Array<{
+  id: PreviewTab
+  label: string
+  icon: ComponentType<{ className?: string }>
+}> = [
+  { id: "front", label: "Front page", icon: EchoesTabIcon },
   { id: "gallery", label: "Photos", icon: Camera },
   { id: "timeline", label: "Timeline", icon: Clock },
   { id: "tributes", label: "Messages", icon: BookOpen },
@@ -246,7 +254,7 @@ export function InteractiveMemorialPreview() {
           </div>
 
           <span className="hidden text-[11px] opacity-70 sm:inline">
-            {activePreset.label}
+            {activePreset.label} &middot; Fictional example
           </span>
         </div>
 
@@ -561,16 +569,16 @@ export function InteractiveMemorialPreview() {
           }}
         >
           <p className="text-center opacity-85 sm:text-left">
-            Want to browse a live memorial site?
+            Eleanor Vance and the messages above are a fictional example.
           </p>
           <a
             href="https://peter.tudhopenelson.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 font-medium underline underline-offset-4 hover:opacity-80"
+            className="inline-flex items-center gap-1.5 font-medium underline underline-offset-4 transition-opacity duration-180 hover:opacity-80"
             style={{ color: t.primary }}
           >
-            peter.tudhopenelson.com (Peter Nelson&apos;s memorial)
+            See a real memorial: peter.tudhopenelson.com
             <ExternalLink className="h-3.5 w-3.5" />
           </a>
         </div>

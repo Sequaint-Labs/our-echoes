@@ -1,7 +1,7 @@
 # Memorial Admin Handoff
 
 Operational runbook for handing off OurEchoes.org admin accounts to humans
-(Memorial Owners/Admins, Platform Admins). Covers initial provisioning,
+(Memorial Admins, Platform Admins). Covers initial provisioning,
 password resets, and the dashboard fallback when CLI tooling is unavailable.
 
 ## Provisioning a Platform Admin
@@ -19,8 +19,8 @@ Requires `.env.local` (or environment) with:
 
 ```bash
 node scripts/ops/provision-platform-admin.mjs \
-  --email=bryan@sequaint.com \
-  --password=ourheroes12345
+  --email=admin@example.com \
+  --password='<strong-unique-password>'
 ```
 
 Optional flags:
@@ -117,7 +117,7 @@ All four actions emit dedicated activity-log entries (`platform_admin_added`,
 ## Conventions
 
 - Use canonical role terminology: Platform Owner, Platform Admin, Memorial
-  Owner, Memorial Admin, Contributor, Visitor.
+  Admin, Contributor, Visitor.
 - Communicate any newly set password through a secure out-of-band channel
   (e.g. password manager share, encrypted message). Never paste it into
   Linear/Slack/email.
