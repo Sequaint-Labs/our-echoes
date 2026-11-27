@@ -2,7 +2,7 @@
 
 This file is the single architecture source of truth for this repository.
 Agents and contributors should treat it as the current map of how the system is organized.
-Updated by: Codex 5.3 (agent) on 2026-04-28.
+Updated by: Antigravity Gemini (agent) on 2026-11-27.
 
 ## Scope
 
@@ -39,8 +39,8 @@ land with `status = 'pending'`. Computation lives in `lib/contribution-status.ts
 
 The repository currently contains:
 
-- Baseline memorial web app cloned from `reference/peter-nelson-memorial` into the repository root (`app/`, `components/`, `lib/`, `proxy.ts` (Next.js 16 proxy file convention; renamed from `middleware.ts`), and supporting config).
-- `reference/` retained as source comparison material for clone-and-adapt migration work.
+- Next.js App Router web application in the repository root (`app/`, `components/`, `lib/`, `proxy.ts` (Next.js 16 proxy file convention; renamed from `middleware.ts`), `supabase/migrations/`, and supporting config).
+- Root open-source governance files: [`LICENSE`](../../LICENSE) (`GNU AGPL v3.0`), [`README.md`](../../README.md), [`CONTRIBUTING.md`](../../CONTRIBUTING.md), [`SECURITY.md`](../../SECURITY.md), and [`CODE_OF_CONDUCT.md`](../../CODE_OF_CONDUCT.md).
 - `docs/architecture/` for architecture source of truth.
 - `docs/adr/` for decision records and index.
 - `docs/memory/` for notable decision and event memory.
@@ -402,6 +402,13 @@ Related decision: [ADR-0028](../adr/0028-editorial-ui-refresh-onboarding-and-sha
 - **Internal Version Visibility**: `next.config.mjs` injects `NEXT_PUBLIC_APP_VERSION`, `NEXT_PUBLIC_GIT_COMMIT_SHA`, and `NEXT_PUBLIC_DEPLOY_ENV`; `lib/version/build-info.mjs` formats the badge shown exclusively inside `PlatformAdminSidebar` (`/platform-admin/*`) for `Platform Owner` and `Platform Admin` verification.
 
 Related decision: [ADR-0029](../adr/0029-staging-to-main-release-versioning.md)
+
+## Open-Source and Community Governance
+
+- **License**: Published under GNU Affero General Public License v3.0 (`AGPL-3.0-only`, [`LICENSE`](../../LICENSE)), Copyright © 2026 Sequaint Labs B.V., surfaced on-site across `Why OurEchoes exists` (`lib/platform-settings/origin-story-core.mjs`, `OriginStoryModule`), `/our-story`, `/support`, `Plain terms`, `DignitySupportPrompt`, and `components/footer.tsx`.
+- **Vulnerability Disclosure**: Private reporting for RLS, `family_only` media, auth, and upload-validation issues is documented in [`SECURITY.md`](../../SECURITY.md); contribution workflow targeting `staging` lives in [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
+
+Related decision: [ADR-0030](../adr/0030-open-source-licensing-and-repo-governance.md)
 
 ## Update Protocol
 

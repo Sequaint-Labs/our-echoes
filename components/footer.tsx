@@ -82,6 +82,15 @@ export async function Footer() {
               >
                 Sequaint Labs
               </a>
+              {" "}&middot;{" "}
+              <a
+                href="https://github.com/Sequaint-Labs/our-echoes"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-muted-foreground hover:text-primary transition-colors"
+              >
+                Open source on GitHub
+              </a>
             </p>
           </div>
         </div>

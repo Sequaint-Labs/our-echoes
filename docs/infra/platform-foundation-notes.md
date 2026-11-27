@@ -16,11 +16,11 @@ These steps must be completed in the Vercel dashboard after CLI authentication i
   - `ourechoes.com`
   - `www.ourechoes.com`
   - `*.ourechoes.org`
-2. Set `ourechoes.org` as the production primary domain.
+2. Set `www.ourechoes.org` as the production canonical platform host (see ADR-0022).
 3. Configure redirects:
-  - `www.ourechoes.org` -> `ourechoes.org` (308)
-  - `ourechoes.com` -> `ourechoes.org` (308)
-  - `www.ourechoes.com` -> `ourechoes.org` (308)
+  - `ourechoes.org` (apex) -> `www.ourechoes.org` (307/308)
+  - `ourechoes.com` -> `www.ourechoes.org` (308)
+  - `www.ourechoes.com` -> `www.ourechoes.org` (308)
 4. Apply DNS records at the registrar/DNS host:
   - Apex (`ourechoes.org`): ALIAS/ANAME (or A) to Vercel target.
   - `www`: CNAME to `cname.vercel-dns.com`.
@@ -29,8 +29,8 @@ These steps must be completed in the Vercel dashboard after CLI authentication i
 
 ## Supabase Context Guardrail
 
-- Use Supabase organization `irdagdtgtopzfrvepves` only for this repository.
-- Local CLI project ref is expected to match `iyxztfezlmxluntvkotn`.
+- Confirm you are targeting your intended Supabase organization (`<your-supabase-org-slug>`) before linking or running pushes.
+- Local CLI project ref should match `<your-supabase-project-ref>`.
 
 ## Supabase Auth Checklist (Create Memorial Flow)
 

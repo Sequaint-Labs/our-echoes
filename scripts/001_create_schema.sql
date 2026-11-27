@@ -226,7 +226,7 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  admin_email TEXT := 'btnelson@gmail.com';
+  admin_email TEXT := 'admin@example.com';
 BEGIN
   INSERT INTO public.profiles (id, email, full_name, is_admin, is_family)
   VALUES (

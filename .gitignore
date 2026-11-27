@@ -33,3 +33,6 @@ next-env.d.ts
 
 # database backups
 /backups/
+
+# keep pnpm-lock.yaml as the sole package lockfile
+package-lock.json

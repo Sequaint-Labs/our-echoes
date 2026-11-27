@@ -268,11 +268,11 @@ const PLAIN_TERMS = [
       "Phone uploads also have embedded GPS location coordinates (EXIF metadata) stripped automatically before storage.",
   },
   {
-    title: "Full-resolution ZIP backup",
+    title: "Full-resolution ZIP backup & open source",
     summary:
-      "Export a single ZIP folder containing every original photograph, video, and written message to keep on your own computer.",
+      "Export a single ZIP folder containing every original photograph, video, and written message — and inspect or self-host the open-source code anytime.",
     detail:
-      "Exports include the full-size uploaded image and video files alongside structured text copies of every story and timeline entry.",
+      "Exports include the full-size uploaded image and video files alongside structured text copies of every story and timeline entry, and the platform itself is published on GitHub under the GNU AGPL v3.0 license.",
   },
 ]
 
