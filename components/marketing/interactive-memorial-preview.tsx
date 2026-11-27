@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useMemo, useState, type ComponentType } from "react"
 import {
   BookOpen,
   Camera,
@@ -9,10 +9,14 @@ import {
   Heart,
   MessageSquare,
   PlayCircle,
-  Sparkles,
 } from "lucide-react"
+import { EchoesMark } from "@/components/branding/echoes-mark"
 import { listPresets } from "@/lib/site-theme/palette-core.mjs"
 import { cn } from "@/lib/utils"
+
+function EchoesTabIcon({ className }: { className?: string }) {
+  return <EchoesMark plain size={14} className={className} />
+}
 
 type PreviewTab = "front" | "gallery" | "timeline" | "tributes"
 
@@ -32,8 +36,12 @@ type PresetItem = {
   }
 }
 
-const PREVIEW_TABS: Array<{ id: PreviewTab; label: string; icon: typeof Sparkles }> = [
-  { id: "front", label: "Front page", icon: Sparkles },
+const PREVIEW_TABS: Array<{
+  id: PreviewTab
+  label: string
+  icon: ComponentType<{ className?: string }>
+}> = [
+  { id: "front", label: "Front page", icon: EchoesTabIcon },
   { id: "gallery", label: "Photos", icon: Camera },
   { id: "timeline", label: "Timeline", icon: Clock },
   { id: "tributes", label: "Messages", icon: BookOpen },

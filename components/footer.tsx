@@ -47,23 +47,26 @@ export async function Footer() {
               </p>
             ) : null}
 
-            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
-              <Link href={canonicalHref("/our-story")} className="hover:text-primary transition-colors">
+            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-foreground/80">
+              <Link href={canonicalHref("/our-story")} className="transition-colors hover:text-primary">
                 Our Story
               </Link>
-              <Link href={canonicalHref("/for-services")} className="hover:text-primary transition-colors">
+              <Link href={canonicalHref("/for-services")} className="transition-colors hover:text-primary">
                 For Memorial Services
               </Link>
-              <Link href={canonicalHref("/support")} className="hover:text-primary transition-colors">
+              <Link href={canonicalHref("/support")} className="transition-colors hover:text-primary">
                 Support OurEchoes.org
               </Link>
-              <Link href={canonicalHref("/acceptable-use")} className="hover:text-primary transition-colors">
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
+              <Link href={canonicalHref("/acceptable-use")} className="transition-colors hover:text-primary">
                 Acceptable Use
               </Link>
-              <Link href={canonicalHref("/privacy-policy")} className="hover:text-primary transition-colors">
+              <Link href={canonicalHref("/privacy-policy")} className="transition-colors hover:text-primary">
                 Privacy Policy
               </Link>
-              <Link href={canonicalHref("/terms-of-service")} className="hover:text-primary transition-colors">
+              <Link href={canonicalHref("/terms-of-service")} className="transition-colors hover:text-primary">
                 Terms of Service
               </Link>
               <CookiePreferencesLink />
