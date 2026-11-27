@@ -246,7 +246,7 @@ export function InteractiveMemorialPreview() {
           </div>
 
           <span className="hidden text-[11px] opacity-70 sm:inline">
-            {activePreset.label}
+            {activePreset.label} &middot; Fictional example
           </span>
         </div>
 
@@ -561,16 +561,16 @@ export function InteractiveMemorialPreview() {
           }}
         >
           <p className="text-center opacity-85 sm:text-left">
-            Want to browse a live memorial site?
+            Eleanor Vance and the messages above are a fictional example.
           </p>
           <a
             href="https://peter.tudhopenelson.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 font-medium underline underline-offset-4 hover:opacity-80"
+            className="inline-flex items-center gap-1.5 font-medium underline underline-offset-4 transition-opacity duration-180 hover:opacity-80"
             style={{ color: t.primary }}
           >
-            peter.tudhopenelson.com (Peter Nelson&apos;s memorial)
+            See a real memorial: peter.tudhopenelson.com
             <ExternalLink className="h-3.5 w-3.5" />
           </a>
         </div>
