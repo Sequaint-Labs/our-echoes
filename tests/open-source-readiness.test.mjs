@@ -23,8 +23,10 @@ test("repository includes GNU AGPL v3.0 LICENSE and matching package metadata", 
 
 test("open-source community and security files exist without v0 boilerplate", () => {
   const readme = readRoot("README.md")
+  assert.match(readme, /<a id="readme-top"><\/a>/)
   assert.match(readme, /OurEchoes\.org/)
   assert.match(readme, /AGPL-3\.0/)
+  assert.doesNotMatch(readme, /Memorial Owner/)
   assert.doesNotMatch(readme, /v0\.app\/chat\/projects\//)
   assert.doesNotMatch(readme, /^# peter-nelson-memorial/m)
 
@@ -32,6 +34,8 @@ test("open-source community and security files exist without v0 boilerplate", ()
     "CONTRIBUTING.md",
     "SECURITY.md",
     "CODE_OF_CONDUCT.md",
+    "docs/assets/logo.svg",
+    "docs/assets/ourechoes-hero.png",
     ".github/ISSUE_TEMPLATE/config.yml",
     ".github/ISSUE_TEMPLATE/bug_report.yml",
     ".github/ISSUE_TEMPLATE/feature_request.yml",
