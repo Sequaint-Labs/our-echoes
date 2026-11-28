@@ -70,6 +70,14 @@
   --oe-duration-slow: 420ms;
   --oe-shadow-rest: 0 1px 2px rgba(28, 40, 36, 0.04);
   --oe-shadow-lift: 0 10px 24px -14px rgba(28, 40, 36, 0.11), 0 2px 6px -2px rgba(28, 40, 36, 0.04);
+
+  /* Accessible typography baseline: 18px (112.5%) base, 12px minimum label floor */
+  --oe-font-scale-mobile: 1.125;
+  --oe-font-scale-desktop: 1.125;
+  --oe-font-scale: var(--oe-font-scale-mobile);
+  --oe-font-min: 0.75rem;
+  --oe-heading-dampen: 1;
+  --oe-heading-scale: calc(1 + (var(--oe-font-scale) - 1) * var(--oe-heading-dampen));
   
   /* Sidebar */
   --sidebar: oklch(0.96 0.015 85);
@@ -80,6 +88,12 @@
   --sidebar-accent-foreground: oklch(0.40 0.06 55);
   --sidebar-border: oklch(0.88 0.03 80);
   --sidebar-ring: oklch(0.65 0.10 75);
+}
+
+@media (min-width: 640px) {
+  :root {
+    --oe-font-scale: var(--oe-font-scale-desktop);
+  }
 }
 
 /* Platform & Admin Surfaces - crisp porcelain canvas + evergreen slate accent */
@@ -148,6 +162,12 @@ body[data-surface="platform"] {
   --sidebar-accent-foreground: oklch(0.40 0.06 55);
   --sidebar-border: oklch(0.88 0.03 80);
   --sidebar-ring: oklch(0.65 0.10 75);
+}
+
+@media (min-width: 640px) {
+  :root {
+    --oe-font-scale: var(--oe-font-scale-desktop);
+  }
 }
 
 /* Platform & Admin Surfaces - crisp porcelain canvas + evergreen slate accent */
@@ -231,12 +251,55 @@ body[data-surface="platform"] {
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
+@theme {
+  --text-10: max(var(--oe-font-min, 0rem), calc(0.625rem * var(--oe-font-scale, 1)));
+  --text-10--line-height: 1.4;
+  --text-11: max(var(--oe-font-min, 0rem), calc(0.6875rem * var(--oe-font-scale, 1)));
+  --text-11--line-height: 1.4;
+  --text-xs: max(var(--oe-font-min, 0rem), calc(0.75rem * var(--oe-font-scale, 1)));
+  --text-xs--line-height: calc(1 / 0.75);
+  --text-13: max(var(--oe-font-min, 0rem), calc(0.8125rem * var(--oe-font-scale, 1)));
+  --text-13--line-height: 1.4;
+  --text-13-5: max(var(--oe-font-min, 0rem), calc(0.84375rem * var(--oe-font-scale, 1)));
+  --text-13-5--line-height: 1.4;
+  --text-sm: max(var(--oe-font-min, 0rem), calc(0.875rem * var(--oe-font-scale, 1)));
+  --text-sm--line-height: calc(1.25 / 0.875);
+  --text-14-5: max(var(--oe-font-min, 0rem), calc(0.90625rem * var(--oe-font-scale, 1)));
+  --text-14-5--line-height: 1.45;
+  --text-15: max(var(--oe-font-min, 0rem), calc(0.9375rem * var(--oe-font-scale, 1)));
+  --text-15--line-height: 1.5;
+  --text-base: calc(1rem * var(--oe-font-scale, 1));
+  --text-base--line-height: 1.5;
+  --text-17: calc(1.0625rem * var(--oe-font-scale, 1));
+  --text-17--line-height: 1.5;
+  --text-lg: calc(1.125rem * var(--oe-font-scale, 1));
+  --text-lg--line-height: calc(1.75 / 1.125);
+  --text-xl: calc(1.25rem * var(--oe-font-scale, 1));
+  --text-xl--line-height: calc(1.75 / 1.25);
+  --text-2xl: calc(1.5rem * var(--oe-font-scale, 1));
+  --text-2xl--line-height: calc(2 / 1.5);
+  --text-3xl: calc(1.875rem * var(--oe-heading-scale, 1));
+  --text-3xl--line-height: calc(2.25 / 1.875);
+  --text-4xl: calc(2.25rem * var(--oe-heading-scale, 1));
+  --text-4xl--line-height: calc(2.5 / 2.25);
+  --text-5xl: calc(3rem * var(--oe-heading-scale, 1));
+  --text-5xl--line-height: 1;
+  --text-6xl: calc(3.75rem * var(--oe-heading-scale, 1));
+  --text-6xl--line-height: 1;
+  --text-7xl: calc(4.5rem * var(--oe-heading-scale, 1));
+  --text-7xl--line-height: 1;
+  --text-hero-mobile: calc(2.15rem * var(--oe-heading-scale, 1));
+  --text-hero-mobile--line-height: 1.08;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   body {
     @apply bg-background text-foreground;
+    font-size: var(--text-base);
+    line-height: 1.5;
   }
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-heading), 'Cormorant Garamond', 'Georgia', serif;

@@ -2,7 +2,7 @@
 
 This file is the single architecture source of truth for this repository.
 Agents and contributors should treat it as the current map of how the system is organized.
-Updated by: Antigravity Gemini (agent) on 2026-11-27.
+Updated by: Antigravity Gemini (agent) on 2026-11-28.
 
 ## Scope
 
@@ -392,6 +392,7 @@ Related decision: [ADR-0024](../adr/0024-visitor-behavior-only-and-profile-name-
   - `/admin` and `/admin/site-setup` render `<GettingReadyChecklist />` (`computeSiteCompleteness`); `MemorialBasicsEditor` uses progressive `<details>` sections; **Preview as Visitor** uses the `oe_preview_visitor` cookie (`app/admin/actions/preview-visitor.ts`) to inspect public view without admin chrome.
   - Publishing opens `<ShareServiceKitModal />` with pre-written WhatsApp/Email copy, self-contained QR SVG/PNG exports (`lib/qr/qr-svg.mjs`), and a reusable HMAC-signed Family Invite link (`/join-family?token=...`, `lib/invites/family-invite-core.mjs`) granting `is_family = true` with version-based rotation.
 - **Visual System & Contribution UX (`ECHO-43`)**: `Cormorant_Garamond` + `Plus_Jakarta_Sans` fonts, palette-aware `currentColor` botanical motifs with `show_botanical_motifs` toggle, crisp `data-surface="platform"` / stone admin chrome, cross-dissolve `AnimatedMemoryGrid` (`prefers-reduced-motion` safe), natural-aspect `GalleryGrid`, inline desktop nav + *My Memorials* switcher, and compose-first `/contribute` with 50MB video alignment, `.heic` conversion (`app/api/media/convert-heic/route.ts`), and client-side EXIF/GPS stripping (`lib/media/client-image-prep.ts`).
+- **Accessible Typography Scale**: `app/globals.css` defines `@theme` font tokens scaled cleanly at `112.5%` (`18px` base on both desktop and mobile) with a `0.75rem` (`12px`) minimum label floor and `100%` heading scaling, converted off fixed `px` classes site-wide so layout spacing stays proportional while `app/layout.tsx` opts into OS text scaling via `<meta name="text-scale" content="scale" />`.
 
 Related decision: [ADR-0028](../adr/0028-editorial-ui-refresh-onboarding-and-share-kit.md)
 

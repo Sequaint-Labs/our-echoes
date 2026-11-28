@@ -147,7 +147,7 @@ export default function ForServicesPage() {
               <h3 className="mt-0.5 font-serif text-2xl font-medium text-foreground sm:text-3xl">
                 Eleanor Margaret Vance
               </h3>
-              <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              <p className="mt-1 text-11 font-medium uppercase tracking-[0.14em] text-muted-foreground">
                 1944 &mdash; 2026
               </p>
 

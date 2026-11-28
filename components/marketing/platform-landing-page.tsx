@@ -171,7 +171,7 @@ function ChapterNextLink({
     <div className={cn("mt-7 flex justify-center sm:mt-9 md:mt-10", className)}>
       <a
         href={href}
-        className="oe-chapter-skip-link group inline-flex items-center gap-2 rounded-full border border-[#D4E0DA]/80 bg-card/75 text-xs font-medium text-[#435852] shadow-2xs backdrop-blur-[2px] transition-[background-color,border-color,color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#2C4C46]/45 hover:bg-card hover:text-[#1E3A37] hover:shadow-[var(--oe-shadow-lift)] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#1E3A37] sm:text-[13px]"
+        className="oe-chapter-skip-link group inline-flex items-center gap-2 rounded-full border border-[#D4E0DA]/80 bg-card/75 text-xs font-medium text-[#435852] shadow-2xs backdrop-blur-[2px] transition-[background-color,border-color,color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#2C4C46]/45 hover:bg-card hover:text-[#1E3A37] hover:shadow-[var(--oe-shadow-lift)] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#1E3A37] sm:text-13"
       >
         <span>{label}</span>
         {direction === "up" ? (
@@ -398,13 +398,13 @@ export function PlatformLandingPage({
                       <span>{m.name}</span>
                       <ExternalLink className="h-3 w-3 opacity-70" />
                     </a>
-                    <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] text-muted-foreground">
+                    <span className="rounded-full bg-secondary px-2 py-0.5 text-10 text-muted-foreground">
                       {m.role === "memorial_admin" ? "Memorial Admin" : "Contributor"}
                     </span>
                     {m.role === "memorial_admin" && (
                       <a
                         href={buildTenantHref(m.slug, "/admin/site-setup")}
-                        className="inline-flex items-center gap-1 border-l border-border pl-2 text-[11px] font-medium text-muted-foreground hover:text-primary"
+                        className="inline-flex items-center gap-1 border-l border-border pl-2 text-11 font-medium text-muted-foreground hover:text-primary"
                         title={`Manage ${m.name}`}
                       >
                         <Settings className="h-3 w-3" />
@@ -421,7 +421,7 @@ export function PlatformLandingPage({
 
       {/* 1. HERO: SINGLE-FOCUS LINEN MONOGRAPH COVER + PEEK TO SECTION 2 */}
       <section className="flex min-h-[calc(100svh-10.5rem)] flex-col justify-center bg-background px-4 pt-4 pb-5 sm:px-8 sm:pt-5 sm:pb-6 md:min-h-[calc(100svh-15rem)] lg:px-12 lg:pt-5 lg:pb-6">
-        <div className="mx-auto w-full max-w-3xl overflow-hidden rounded-[1.75rem] border border-[#CEDBD3] bg-[#EBF2EE] shadow-xs sm:rounded-[2.25rem] lg:max-w-6xl">
+        <div className="mx-auto w-full max-w-6xl overflow-hidden rounded-[1.75rem] border border-[#D5E1DA] border-t-2 border-t-white bg-[#EBF2EE] shadow-[0_-22px_50px_-18px_rgba(24,44,40,0.16),0_24px_56px_-24px_rgba(24,44,40,0.1)] sm:rounded-[2.25rem]">
           <div className="grid items-center gap-8 p-5 sm:gap-10 sm:p-10 md:p-12 lg:grid-cols-12 lg:gap-12 lg:p-10 xl:p-11">
             {/* Living Album Triptych (Left 6 cols on desktop; 3 straight-top interactive stacks with angled backing sheets) */}
             <div className="order-2 lg:order-1 lg:col-span-6">
@@ -477,15 +477,15 @@ export function PlatformLandingPage({
                                         style={{ borderRadius: "50% / 44%" }}
                                       />
                                     </div>
-                                    <p className="mt-2 font-serif text-[14px] font-medium leading-snug text-[#2C4C46] sm:mt-3 sm:text-[18px]">
+                                    <p className="mt-2 font-serif text-sm font-medium leading-snug text-[#2C4C46] sm:mt-3 sm:text-lg">
                                       {card.name}
                                     </p>
                                   </div>
-                                  <div className="mt-2 flex items-center justify-between gap-1 border-t border-[#E6EDE8] pt-1.5 text-[10px] text-[#61736D] sm:text-[11px]">
+                                  <div className="mt-2 flex items-center justify-between gap-1 border-t border-[#E6EDE8] pt-1.5 text-10 text-[#61736D] sm:text-11">
                                     <span className="uppercase tracking-[0.1em]">
                                       {card.dates}
                                     </span>
-                                    <span className="shrink-0 font-mono text-[10px] text-[#788A84]">
+                                    <span className="shrink-0 font-mono text-10 text-[#788A84]">
                                       {idx + 1}/{HERO_PORTRAIT_STACK.length}
                                     </span>
                                   </div>
@@ -495,17 +495,17 @@ export function PlatformLandingPage({
                               {card.kind === "dedication" && (
                                 <>
                                   <div>
-                                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8E7351]">
+                                    <p className="text-10 font-semibold uppercase tracking-[0.14em] text-[#8E7351]">
                                       {card.kicker}
                                     </p>
                                     <div className="my-2 h-px w-8 bg-[#C4A47C]/70" />
-                                    <p className="font-serif italic text-[13px] leading-relaxed text-[#2C3E39] sm:text-[15px]">
+                                    <p className="font-serif italic text-13 leading-relaxed text-[#2C3E39] sm:text-15">
                                       &ldquo;{card.quote}&rdquo;
                                     </p>
                                   </div>
-                                  <div className="mt-2 flex items-center justify-between gap-1 border-t border-[#E6EDE8] pt-1.5 text-[10px] text-[#61736D] sm:text-[11px]">
+                                  <div className="mt-2 flex items-center justify-between gap-1 border-t border-[#E6EDE8] pt-1.5 text-10 text-[#61736D] sm:text-11">
                                     <span>{card.footer}</span>
-                                    <span className="shrink-0 font-mono text-[10px] text-[#788A84]">
+                                    <span className="shrink-0 font-mono text-10 text-[#788A84]">
                                       {idx + 1}/{HERO_PORTRAIT_STACK.length}
                                     </span>
                                   </div>
@@ -515,7 +515,7 @@ export function PlatformLandingPage({
                               {card.kind === "timeline" && (
                                 <>
                                   <div>
-                                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8E7351]">
+                                    <p className="text-10 font-semibold uppercase tracking-[0.14em] text-[#8E7351]">
                                       {card.kicker}
                                     </p>
                                     <div className="mt-2.5 space-y-2">
@@ -524,19 +524,19 @@ export function PlatformLandingPage({
                                           key={row.year}
                                           className="flex items-baseline justify-between gap-1.5 border-b border-[#EDF2EE] pb-1.5 last:border-b-0 last:pb-0"
                                         >
-                                          <span className="font-mono text-[10px] font-medium text-[#2C4C46] sm:text-[11px]">
+                                          <span className="font-mono text-10 font-medium text-[#2C4C46] sm:text-11">
                                             {row.year}
                                           </span>
-                                          <span className="truncate font-serif text-[12px] text-[#2A3532] sm:text-[13.5px]">
+                                          <span className="truncate font-serif text-xs text-[#2A3532] sm:text-13-5">
                                             {row.event}
                                           </span>
                                         </div>
                                       ))}
                                     </div>
                                   </div>
-                                  <div className="mt-2 flex items-center justify-between gap-1 border-t border-[#E6EDE8] pt-1.5 text-[10px] text-[#61736D] sm:text-[11px]">
+                                  <div className="mt-2 flex items-center justify-between gap-1 border-t border-[#E6EDE8] pt-1.5 text-10 text-[#61736D] sm:text-11">
                                     <span>{card.footer}</span>
-                                    <span className="shrink-0 font-mono text-[10px] text-[#788A84]">
+                                    <span className="shrink-0 font-mono text-10 text-[#788A84]">
                                       {idx + 1}/{HERO_PORTRAIT_STACK.length}
                                     </span>
                                   </div>
@@ -593,13 +593,13 @@ export function PlatformLandingPage({
                                     className="oe-collage-photo block aspect-[4/3] w-full object-cover"
                                   />
                                 </div>
-                                <p className="mt-1.5 px-0.5 font-serif italic text-[11px] leading-snug text-[#2C3A36] sm:mt-2 sm:px-1 sm:text-xs">
+                                <p className="mt-1.5 px-0.5 font-serif italic text-11 leading-snug text-[#2C3A36] sm:mt-2 sm:px-1 sm:text-xs">
                                   {print.caption}
                                 </p>
                               </div>
-                              <div className="mt-1 flex items-center justify-between gap-1 border-t border-[#EEF2EF] px-0.5 pt-1.5 text-[10px] text-[#667772] sm:px-1 sm:text-[11px]">
+                              <div className="mt-1 flex items-center justify-between gap-1 border-t border-[#EEF2EF] px-0.5 pt-1.5 text-10 text-[#667772] sm:px-1 sm:text-11">
                                 <span className="truncate">{print.credit}</span>
-                                <span className="shrink-0 font-mono text-[10px] text-[#788A84]">
+                                <span className="shrink-0 font-mono text-10 text-[#788A84]">
                                   {idx + 1}/{HERO_PRINT_STACK.length}
                                 </span>
                               </div>
@@ -648,22 +648,22 @@ export function PlatformLandingPage({
                             )}
                           >
                             <div>
-                              <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[#8E7351]">
+                              <p className="text-10 font-semibold uppercase tracking-[0.15em] text-[#8E7351]">
                                 {entry.kicker}
                               </p>
-                              <p className="mt-1.5 font-serif text-[13px] leading-relaxed text-[#2A3532] sm:text-[14.5px]">
+                              <p className="mt-1.5 font-serif text-13 leading-relaxed text-[#2A3532] sm:text-14-5">
                                 &ldquo;{entry.quote}&rdquo;
                               </p>
                             </div>
-                            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E6DEC9] pt-2 text-[11px] text-[#66756F] sm:text-xs">
+                            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E6DEC9] pt-2 text-11 text-[#66756F] sm:text-xs">
                               <span className="font-medium text-[#2C4C46]">
                                 {entry.author}
                               </span>
                               <div className="flex items-center gap-2.5">
-                                <span className="font-mono text-[10px]">
+                                <span className="font-mono text-10">
                                   eleanor-vance.OurEchoes.org
                                 </span>
-                                <span className="font-mono text-[10px] text-[#8A7D66]">
+                                <span className="font-mono text-10 text-[#8A7D66]">
                                   {idx + 1}/{HERO_MEMORY_STACK.length}
                                 </span>
                               </div>
@@ -676,7 +676,7 @@ export function PlatformLandingPage({
                   </button>
                 </div>
 
-                <p className="mt-6 px-1 text-[11px] leading-relaxed text-[#556862]">
+                <p className="mt-6 px-1 text-11 leading-relaxed text-[#556862]">
                   Eleanor Vance and these notes are a fictional example &middot;{" "}
                   <a
                     href="https://peter.tudhopenelson.com"
@@ -692,19 +692,19 @@ export function PlatformLandingPage({
             </div>
 
             {/* Monograph Book-Cover Typography + Progressive Draft Drawer (Right 6 cols) */}
-            <div className="order-1 lg:order-2 lg:col-span-6">
+            <div className="order-1 mx-auto w-full max-w-2xl lg:order-2 lg:col-span-6 lg:mx-0 lg:max-w-none">
               <div className="flex items-center gap-3">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#2C4C46]">
+                <span className="text-11 font-semibold uppercase tracking-[0.18em] text-[#2C4C46]">
                   OurEchoes.org &middot; Family Archives
                 </span>
                 <span className="h-px flex-1 max-w-[72px] bg-[#C4A47C]" />
               </div>
 
-              <h1 className="mt-3 max-w-[16ch] font-serif text-[2.15rem] font-medium leading-[1.08] tracking-tight text-[#1A2825] sm:mt-4 sm:text-5xl text-balance">
+              <h1 className="mt-3 max-w-[16ch] font-serif text-hero-mobile font-medium leading-[1.08] tracking-tight text-[#1A2825] sm:mt-4 sm:text-5xl text-balance">
                 Cherish the echoes of the people we miss.
               </h1>
 
-              <p className="mt-3.5 max-w-xl text-[15px] leading-relaxed text-[#465853] sm:mt-4 sm:text-[17px]">
+              <p className="mt-3.5 max-w-xl text-15 leading-relaxed text-[#465853] sm:mt-4 sm:text-17">
                 A college friend remembers their first flat. A cousin in Toronto
                 has three snapshots from the seventies. Give everyone who loved
                 them one calm place to share their memories. Before or after the
@@ -713,7 +713,7 @@ export function PlatformLandingPage({
 
               <ul
                 aria-label="Our commitments"
-                className="mt-4 inline-flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-[#C9D8D0] bg-[#F6FAF8]/90 px-3.5 py-2 font-sans text-xs font-semibold tracking-[0.03em] text-[#1E3A37] shadow-2xs sm:text-[13px]"
+                className="mt-4 inline-flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-[#C9D8D0] bg-[#F6FAF8]/90 px-3.5 py-2 font-sans text-xs font-semibold tracking-[0.03em] text-[#1E3A37] shadow-2xs sm:text-13"
               >
                 <li className="inline-flex items-center gap-1.5">
                   <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#2C4C46]" />
@@ -744,7 +744,7 @@ export function PlatformLandingPage({
                 </Button>
                 <a
                   href="#example"
-                  className="inline-flex h-10 items-center rounded-full border border-[#BFD0C7] bg-[#FAFBF9] px-5 text-sm font-medium text-[#2C4C46] transition-[background-color,border-color,color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#2C4C46] hover:bg-white hover:shadow-[var(--oe-shadow-lift)]"
+                  className="inline-flex min-h-10 items-center rounded-full border border-[#BFD0C7] bg-[#FAFBF9] px-5 py-2 text-sm font-medium text-[#2C4C46] transition-[background-color,border-color,color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#2C4C46] hover:bg-white hover:shadow-[var(--oe-shadow-lift)]"
                 >
                   See a sample page
                 </a>
@@ -814,7 +814,7 @@ export function PlatformLandingPage({
           </div>
 
           {/* Monograph Ledger Strip */}
-          <div className="grid grid-cols-2 gap-2.5 border-t border-[#CEDBD3] bg-[#E2ECE7]/80 px-6 py-3.5 text-[11px] text-[#354B46] lg:grid-cols-4 sm:gap-3 sm:px-10 sm:py-3.5 sm:text-xs lg:px-10 xl:px-11">
+          <div className="grid grid-cols-2 gap-2.5 border-t border-[#D5E1DA] bg-[#E2ECE7]/80 px-6 py-3.5 text-11 text-[#354B46] lg:grid-cols-4 sm:gap-3 sm:px-10 sm:py-3.5 sm:text-xs lg:px-10 xl:px-11">
             <div>
               <span className="font-mono font-medium text-[#2C4C46]">
                 name.OurEchoes.org
@@ -840,7 +840,7 @@ export function PlatformLandingPage({
         id="example"
         className="scroll-mt-20 px-4 pt-3 pb-8 sm:px-8 sm:pt-4 sm:pb-12 md:pb-14 lg:px-12"
       >
-        <SectionFold className="mx-auto max-w-6xl rounded-[1.75rem] border border-[#CFDCD5] border-t-2 border-t-white/85 bg-[#EAF1ED] px-5 py-11 shadow-[0_-22px_50px_-18px_rgba(24,44,40,0.18),0_24px_56px_-24px_rgba(24,44,40,0.11)] sm:rounded-[2.25rem] sm:px-10 sm:py-16 md:px-12 md:py-20 lg:px-14 lg:py-22">
+        <SectionFold className="mx-auto max-w-6xl rounded-[1.75rem] border border-[#D5E1DA] border-t-2 border-t-white bg-[#EAF1ED] px-5 py-11 shadow-[0_-22px_50px_-18px_rgba(24,44,40,0.16),0_24px_56px_-24px_rgba(24,44,40,0.1)] sm:rounded-[2.25rem] sm:px-10 sm:py-16 md:px-12 md:py-20 lg:px-14 lg:py-22">
           <div className="mx-auto w-full max-w-5xl">
             <EditorialReveal className="mx-auto mb-9 max-w-2xl text-center sm:mb-11">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
@@ -911,7 +911,7 @@ export function PlatformLandingPage({
                     )}
                   >
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary/80">
+                      <p className="text-11 font-semibold uppercase tracking-[0.14em] text-primary/80">
                         {card.step} &middot; {card.timing}
                       </p>
                       <h3 className="mt-2 font-serif text-xl font-medium leading-snug text-foreground">
@@ -993,7 +993,7 @@ export function PlatformLandingPage({
                           <p className="font-serif text-2xl font-medium text-foreground">
                             Eleanor Margaret Vance
                           </p>
-                          <p className="mt-0.5 text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                          <p className="mt-0.5 text-10 uppercase tracking-[0.14em] text-muted-foreground">
                             1944 &mdash; 2026
                           </p>
                           <div className="mx-auto my-4 inline-block rounded-xl border border-border bg-white p-2.5 shadow-2xs">
@@ -1060,7 +1060,7 @@ export function PlatformLandingPage({
                               <p className="font-serif italic text-sm text-[#EDF3F0]">
                                 {currentSlide.caption}
                               </p>
-                              <p className="text-[11px] text-[#B5C8C2]">
+                              <p className="text-11 text-[#B5C8C2]">
                                 {currentSlide.meta}
                               </p>
                             </div>
@@ -1082,7 +1082,7 @@ export function PlatformLandingPage({
                               <button
                                 type="button"
                                 onClick={() => setSlideshowPaused((p) => !p)}
-                                className="inline-flex items-center gap-1 rounded-md border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-medium hover:bg-white/20"
+                                className="inline-flex items-center gap-1 rounded-md border border-white/20 bg-white/10 px-2.5 py-1 text-11 font-medium hover:bg-white/20"
                               >
                                 {slideshowPaused ? (
                                   <>
@@ -1192,7 +1192,7 @@ export function PlatformLandingPage({
                                 )}
                               />
                               {privacyPreviewMode === "public" ? (
-                                <div className="absolute inset-x-4 top-8 rounded-lg bg-[#1E3A37]/90 px-2.5 py-1 text-center text-[11px] font-medium text-white shadow-xs">
+                                <div className="absolute inset-x-4 top-8 rounded-lg bg-[#1E3A37]/90 px-2.5 py-1 text-center text-11 font-medium text-white shadow-xs">
                                   Family-only snapshot
                                 </div>
                               ) : null}
@@ -1329,7 +1329,7 @@ export function PlatformLandingPage({
                     <AccordionTrigger className="py-5 font-serif text-lg font-medium text-foreground hover:text-primary hover:no-underline">
                       {faq.q}
                     </AccordionTrigger>
-                    <AccordionContent className="pb-5 text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+                    <AccordionContent className="pb-5 text-sm leading-relaxed text-muted-foreground sm:text-15">
                       {faq.a}
                     </AccordionContent>
                   </AccordionItem>

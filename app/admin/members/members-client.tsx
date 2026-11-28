@@ -498,7 +498,7 @@ export function MembersClient({
                         <TableCell className="font-medium">
                           {m.fullName ?? "—"}
                           {m.isCurrentUser ? (
-                            <Badge variant="secondary" className="ml-2 text-[10px] uppercase">
+                            <Badge variant="secondary" className="ml-2 text-10 uppercase">
                               You
                             </Badge>
                           ) : null}

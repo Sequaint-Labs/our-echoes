@@ -81,6 +81,7 @@ export default async function RootLayout({
       className={`${cormorant.variable} ${plusJakarta.variable} ${geistMono.variable}`}
     >
       <head>
+        <meta name="text-scale" content="scale" />
         {paletteStyle ? (
           <style
             data-site-palette={sitePalette?.preset ?? ""}

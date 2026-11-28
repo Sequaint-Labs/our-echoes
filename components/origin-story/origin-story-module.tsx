@@ -80,7 +80,7 @@ export function OriginStoryModule({
 
       <div
         className={cn(
-          "mt-4 max-w-2xl space-y-4 text-base leading-relaxed sm:text-[17px]",
+          "mt-4 max-w-2xl space-y-4 text-base leading-relaxed sm:text-17",
           isDark ? "text-[#E4ECE9]" : "text-foreground/85",
         )}
       >
@@ -100,7 +100,7 @@ export function OriginStoryModule({
             </summary>
             <div
               className={cn(
-                "editorial-disclosure-body mt-4 space-y-4 border-l-2 pl-4 text-base leading-relaxed sm:text-[17px]",
+                "editorial-disclosure-body mt-4 space-y-4 border-l-2 pl-4 text-base leading-relaxed sm:text-17",
                 isDark
                   ? "border-[#C4A47C]/55 text-[#DCE7E3]"
                   : "border-primary/30 text-foreground/85",

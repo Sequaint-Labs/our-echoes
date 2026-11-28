@@ -409,7 +409,7 @@ export function CommentSection({ contentType, contentId, variant = "light" }: Co
                               variant="ghost"
                               size="sm"
                               className={cn(
-                                "h-5 px-1 text-[10px]",
+                                "min-h-5 px-1 text-10",
                                 isDark ? "text-white/50 hover:text-white/80 hover:bg-white/10" : "text-muted-foreground hover:text-foreground"
                               )}
                             >

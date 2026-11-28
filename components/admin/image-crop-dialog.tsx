@@ -340,7 +340,7 @@ export function ImageCropDialog({
                   />
                 ) : null}
               </div>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-11 text-muted-foreground">
                 Front page (oval)
               </span>
             </div>
@@ -358,7 +358,7 @@ export function ImageCropDialog({
                   />
                 ) : null}
               </div>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-11 text-muted-foreground">
                 About page (square)
               </span>
             </div>

@@ -230,7 +230,7 @@ export function HeaderClient({
   return (
     <header className="sticky top-0 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85 relative">
       <div className="container mx-auto px-4">
-        <div className="flex h-16 w-full items-center justify-between gap-4">
+        <div className="flex min-h-16 w-full items-center justify-between gap-4 py-2">
           {/* Brand Mark */}
           <Link
             href={withSiteQuery("/")}
@@ -265,7 +265,7 @@ export function HeaderClient({
                   key={item.name}
                   href={hasSiteContext ? withSiteQuery(item.href) : item.href}
                   className={cn(
-                    "relative whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                    "relative whitespace-nowrap rounded-md px-2 py-1.5 text-sm font-medium transition-colors xl:px-3",
                     isActive
                       ? "text-primary after:absolute after:inset-x-3 after:bottom-0.5 after:h-[1.5px] after:rounded-full after:bg-gold"
                       : "text-muted-foreground hover:text-primary",
@@ -367,7 +367,7 @@ export function HeaderClient({
                                   className="flex items-center justify-between gap-2"
                                 >
                                   <span className="truncate">{m.name}</span>
-                                  <span className="shrink-0 text-[10px] text-muted-foreground">
+                                  <span className="shrink-0 text-10 text-muted-foreground">
                                     {roleDisplayLabel(m.role)}
                                   </span>
                                 </a>
@@ -458,7 +458,7 @@ export function HeaderClient({
                             : userData.fullName?.split(/\s+/)[0] || "Account"}
                         </span>
                         {accessibleMemorials.length > 0 && (
-                          <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary/12 px-1 text-[10px] font-semibold text-primary">
+                          <span className="inline-flex min-h-4 min-w-4 items-center justify-center rounded-full bg-primary/12 px-1 text-10 font-semibold text-primary">
                             {accessibleMemorials.length}
                           </span>
                         )}
@@ -479,7 +479,7 @@ export function HeaderClient({
                       {accessibleMemorials.length > 0 && (
                         <>
                           <DropdownMenuSeparator />
-                          <DropdownMenuLabel className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                          <DropdownMenuLabel className="text-11 uppercase tracking-wider text-muted-foreground">
                             Your Memorial Spaces
                           </DropdownMenuLabel>
                           {accessibleMemorials.map((m) => (
@@ -493,7 +493,7 @@ export function HeaderClient({
                                     <p className="truncate text-sm font-medium text-foreground">
                                       {m.name}
                                     </p>
-                                    <p className="text-[11px] text-muted-foreground">
+                                    <p className="text-11 text-muted-foreground">
                                       {roleDisplayLabel(m.role)}
                                     </p>
                                   </div>
@@ -503,7 +503,7 @@ export function HeaderClient({
                               {m.role === "memorial_admin" && (
                                 <a
                                   href={buildTenantHref(m.slug, "/admin/site-setup")}
-                                  className="block px-2 pb-1 text-[11px] font-medium text-primary hover:underline"
+                                  className="block px-2 pb-1 text-11 font-medium text-primary hover:underline"
                                 >
                                   Open Memorial Setup &rarr;
                                 </a>
@@ -615,7 +615,7 @@ export function HeaderClient({
                             className={`${navItemBase} ${navItemInactive} flex items-center justify-between gap-2`}
                           >
                             <span className="truncate text-sm">{m.name}</span>
-                            <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] text-muted-foreground">
+                            <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-10 text-muted-foreground">
                               {roleDisplayLabel(m.role)}
                             </span>
                           </a>

@@ -65,7 +65,7 @@ export default async function SupportPage({ searchParams }: SupportPageProps) {
               Why OurEchoes is open source
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4 text-sm leading-relaxed text-foreground/85 sm:text-[15px]">
+          <CardContent className="space-y-4 text-sm leading-relaxed text-foreground/85 sm:text-15">
             <p>
               OurEchoes.org is hosted for free and sustained by voluntary contributions &mdash; no ads, no upsells, and no annual renewal bills. Because we aren&apos;t locking families into a commercial subscription, there is no reason to keep the software behind closed doors.
             </p>
