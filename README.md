@@ -65,7 +65,7 @@
 
 [![OurEchoes.org Screen Shot][product-screenshot]](https://www.ourechoes.org)
 
-OurEchoes.org began after creating a memorial site for Bryan Nelson's brother, Peter. When a family puts together a memorial page, they should not have to worry about banner ads beside someone's name, expiring free trials, flower upsells, or losing their photographs if a service changes direction.
+OurEchoes.org began after creating a memorial site for Bryan Nelson's father, Peter. When a family puts together a memorial page, they should not have to worry about banner ads beside someone's name, expiring free trials, flower upsells, or losing their photographs if a service changes direction.
 
 The hosted platform at [www.ourechoes.org](https://www.ourechoes.org) runs on voluntary donations rather than subscriptions, and the codebase is published under the **GNU Affero General Public License v3.0 (`AGPL-3.0-only`)** so anyone can inspect how data is handled, contribute improvements, or self-host an instance. Every memorial also includes a one-click **full-resolution ZIP archive export** (`original photos, videos, messages, and timeline entries`) so families always hold an offline copy.
 
