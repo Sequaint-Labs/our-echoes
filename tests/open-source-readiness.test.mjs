@@ -28,14 +28,24 @@ test("open-source community and security files exist without v0 boilerplate", ()
   assert.doesNotMatch(readme, /v0\.app\/chat\/projects\//)
   assert.doesNotMatch(readme, /^# peter-nelson-memorial/m)
 
-  for (const file of ["CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md"]) {
+  for (const file of [
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "CODE_OF_CONDUCT.md",
+    ".github/ISSUE_TEMPLATE/config.yml",
+    ".github/ISSUE_TEMPLATE/bug_report.yml",
+    ".github/ISSUE_TEMPLATE/feature_request.yml",
+    ".github/pull_request_template.md",
+  ]) {
     assert.equal(existsSync(resolve(ROOT, file)), true, `${file} must exist`)
   }
 })
 
-test("non-OSS and duplicate lockfiles are removed", () => {
+test("non-OSS, unused legacy hero, and duplicate lockfiles are removed", () => {
   assert.equal(existsSync(resolve(ROOT, "docs/consulting-terms-and-conditions.md")), false)
   assert.equal(existsSync(resolve(ROOT, "package-lock.json")), false)
+  assert.equal(existsSync(resolve(ROOT, "public/peter-nelson-hero.png")), false)
+  assert.equal(existsSync(resolve(ROOT, "scripts/test-placeholder.mjs")), false)
 })
 
 test(".env.example uses neutral analytics placeholders and documents Turnstile", () => {
