@@ -239,7 +239,7 @@ export function InteractiveMemorialPreview() {
           </div>
 
           <div
-            className="flex items-center gap-1.5 rounded-full border px-3.5 py-1 font-mono text-[11px]"
+            className="flex items-center gap-1.5 rounded-full border px-3.5 py-1 font-mono text-11"
             style={{
               backgroundColor: t.background,
               borderColor: t.border,
@@ -253,7 +253,7 @@ export function InteractiveMemorialPreview() {
             <span className="opacity-75">.OurEchoes.org</span>
           </div>
 
-          <span className="hidden text-[11px] opacity-70 sm:inline">
+          <span className="hidden text-11 opacity-70 sm:inline">
             {activePreset.label} &middot; Fictional example
           </span>
         </div>
@@ -336,7 +336,7 @@ export function InteractiveMemorialPreview() {
                 </div>
 
                 <div
-                  className="absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border px-4 py-1 text-[11px] font-medium uppercase tracking-[0.14em] shadow-xs"
+                  className="absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border px-4 py-1 text-11 font-medium uppercase tracking-[0.14em] shadow-xs"
                   style={{
                     backgroundColor: t.card,
                     borderColor: `${t.gold}70`,
@@ -424,7 +424,7 @@ export function InteractiveMemorialPreview() {
                         className="h-full w-full object-cover"
                       />
                       <span
-                        className="absolute right-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-medium shadow-2xs"
+                        className="absolute right-2 top-2 rounded-full px-2 py-0.5 text-10 font-medium shadow-2xs"
                         style={{ backgroundColor: `${t.card}e8`, color: t.primary }}
                       >
                         <Heart className="mr-1 inline h-2.5 w-2.5" />
@@ -435,7 +435,7 @@ export function InteractiveMemorialPreview() {
                       <p className="font-serif text-sm font-medium leading-snug" style={{ color: t.primary }}>
                         {photo.caption}
                       </p>
-                      <p className="mt-0.5 text-[11px] opacity-75">
+                      <p className="mt-0.5 text-11 opacity-75">
                         {photo.meta} &middot; {photo.author}
                       </p>
                     </div>
@@ -474,7 +474,7 @@ export function InteractiveMemorialPreview() {
                       style={{ backgroundColor: t.primary, boxShadow: `0 0 0 3px ${t.background}` }}
                     />
                     <span
-                      className="text-[11px] font-semibold uppercase tracking-[0.14em]"
+                      className="text-11 font-semibold uppercase tracking-[0.14em]"
                       style={{ color: t.primary }}
                     >
                       {event.year}
@@ -524,7 +524,7 @@ export function InteractiveMemorialPreview() {
                     </h4>
                     <div className="mt-2 flex items-center gap-2 text-xs opacity-80">
                       <span
-                        className="flex h-7 w-7 items-center justify-center rounded-full border font-serif text-[11px] font-semibold"
+                        className="flex min-h-7 min-w-7 items-center justify-center rounded-full border px-1 font-serif text-11 font-semibold"
                         style={{
                           borderColor: `${t.gold}70`,
                           backgroundColor: t.muted,

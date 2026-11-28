@@ -92,7 +92,7 @@ function NavLinks({
         </div>
         <p className="text-xs text-muted-foreground">OurEchoes.org</p>
         <div className="mt-3 rounded-md bg-secondary/40 px-2.5 py-2">
-          <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="text-10 font-medium uppercase tracking-wide text-muted-foreground">
             Signed in as
           </p>
           {user.name ? (
@@ -101,7 +101,7 @@ function NavLinks({
           {user.email ? (
             <p className="truncate text-xs text-muted-foreground">{user.email}</p>
           ) : null}
-          <p className="mt-1 text-[10px] uppercase tracking-wide text-primary/80">
+          <p className="mt-1 text-10 uppercase tracking-wide text-primary/80">
             {user.role === "platform_owner" ? "Platform Owner" : "Platform Admin"}
           </p>
         </div>
@@ -151,12 +151,12 @@ function NavLinks({
 
         <div
           data-testid="platform-build-badge"
-          className="mt-2 flex items-center justify-between gap-2 rounded-md bg-secondary/40 px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground"
+          className="mt-2 flex items-center justify-between gap-2 rounded-md bg-secondary/40 px-2.5 py-1.5 font-mono text-11 text-muted-foreground"
         >
           <span className="truncate">{buildBadge.summary}</span>
           <span
             className={cn(
-              "shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide",
+              "shrink-0 rounded-full px-1.5 py-0.5 text-10 font-medium uppercase tracking-wide",
               buildBadge.envLabel === "production"
                 ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                 : buildBadge.envLabel === "preview"

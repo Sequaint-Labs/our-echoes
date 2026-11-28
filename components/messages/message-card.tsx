@@ -107,7 +107,7 @@ export function MessageCard({ message, heartData, commentCount }: MessageCardPro
               iconClassName="h-3.5 w-3.5"
             />
             {message.visibility === "family_only" && (
-              <span className="flex items-center gap-1 rounded-full bg-primary/85 px-2.5 py-0.5 text-[11px] font-medium text-primary-foreground shrink-0">
+              <span className="flex items-center gap-1 rounded-full bg-primary/85 px-2.5 py-0.5 text-11 font-medium text-primary-foreground shrink-0">
                 <Heart className="h-2.5 w-2.5" />
                 Family
               </span>
@@ -147,7 +147,7 @@ export function MessageCard({ message, heartData, commentCount }: MessageCardPro
       <CardContent className="pt-5 pb-3 overflow-hidden">
         <div
           className={cn(
-            "relative overflow-hidden text-[15px] sm:text-base leading-relaxed text-foreground/85",
+            "relative overflow-hidden text-15 sm:text-base leading-relaxed text-foreground/85",
             isLongContent &&
               !expanded &&
               "max-h-48 [mask-image:linear-gradient(to_bottom,black_58%,transparent_100%)]",
