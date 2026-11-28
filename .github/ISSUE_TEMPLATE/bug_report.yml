@@ -1,0 +1,45 @@
+name: Bug report
+description: Report something that looks broken or behaves unexpectedly
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve OurEchoes. If this issue involves a **security, RLS, or privacy vulnerability**, please close this form and submit a [private security advisory](https://github.com/Sequaint-Labs/our-echoes/security/advisories/new) instead.
+  - type: input
+    id: summary
+    attributes:
+      label: Short summary
+      description: Briefly describe what happened.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Platform (www.ourechoes.org)
+        - Memorial Site (<slug>.ourechoes.org)
+        - Memorial Admin
+        - Self-Hosted / Local Dev
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How can maintainers reproduce the issue?
+      placeholder: |
+        1. Open '...'
+        2. Click '...'
+        3. See error
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected vs. actual behavior
+      description: What did you expect to happen, and what happened instead?
+    validations:
+      required: true
