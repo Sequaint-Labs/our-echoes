@@ -119,7 +119,7 @@ function NavLinks({
         </div>
         <p className="ml-7 text-xs text-muted-foreground">OurEchoes.org</p>
         <div className="mt-3 rounded-md bg-secondary/40 px-2.5 py-2">
-          <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="text-10 font-medium uppercase tracking-wide text-muted-foreground">
             Signed in as
           </p>
           {user.name ? (
@@ -128,7 +128,7 @@ function NavLinks({
           {user.email ? (
             <p className="truncate text-xs text-muted-foreground">{user.email}</p>
           ) : null}
-          <p className="mt-1 text-[10px] uppercase tracking-wide text-primary/80">
+          <p className="mt-1 text-10 uppercase tracking-wide text-primary/80">
             {user.memorialRole === "memorial_admin"
               ? "Memorial Admin"
               : user.memorialRole === "contributor"
@@ -148,11 +148,11 @@ function NavLinks({
               {activeMemorialName}
             </p>
           ) : null}
-          <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+          <p className="mt-0.5 truncate font-mono text-11 text-muted-foreground">
             {effectiveSlug}.OurEchoes.org
           </p>
           {!tenantHostSlug ? (
-            <p className="mt-0.5 text-[11px] text-muted-foreground">via ?site= (local dev)</p>
+            <p className="mt-0.5 text-11 text-muted-foreground">via ?site= (local dev)</p>
           ) : null}
         </div>
       ) : null}

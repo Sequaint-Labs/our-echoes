@@ -335,7 +335,7 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
                       </div>
                     )}
                   </div>
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-11 text-muted-foreground">
                     Front page
                   </span>
                 </div>
@@ -357,7 +357,7 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
                       </div>
                     )}
                   </div>
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-11 text-muted-foreground">
                     About page
                   </span>
                 </div>

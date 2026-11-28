@@ -39,7 +39,7 @@ export default async function OurStoryPage() {
         <EditorialReveal>
           <Card className="border-border bg-card shadow-xs">
             <CardContent className="space-y-6 p-7 sm:p-10 md:p-12">
-              <div className="space-y-5 text-base leading-relaxed text-foreground/85 sm:text-[17px]">
+              <div className="space-y-5 text-base leading-relaxed text-foreground/85 sm:text-17">
                 {paragraphs.map((para, idx) => (
                   <p key={idx}>
                     {para}

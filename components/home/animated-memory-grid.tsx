@@ -78,7 +78,7 @@ function MemoryTileInner({
                 aria-label="No photo uploaded yet"
               >
                 <ImageOff className="h-7 w-7 opacity-60" aria-hidden />
-                <span className="text-[10px] font-medium uppercase tracking-wider">No photo</span>
+                <span className="text-10 font-medium uppercase tracking-wider">No photo</span>
               </div>
             )
           }
@@ -99,7 +99,7 @@ function MemoryTileInner({
         {item.kind === "media" && item.media_type === "video" && (
           <div className="flex h-full flex-col items-center justify-center gap-1.5 bg-secondary/70 p-3 text-muted-foreground">
             <Play className="h-8 w-8 text-primary opacity-85" aria-hidden />
-            <span className="text-[10px] font-medium uppercase tracking-wider">Video memory</span>
+            <span className="text-10 font-medium uppercase tracking-wider">Video memory</span>
           </div>
         )}
         {item.kind === "message" && (
@@ -123,8 +123,8 @@ function MemoryTileInner({
         <p
           className={
             item.authorName === DELETED_USER_DISPLAY_NAME
-              ? "truncate text-[11px] italic text-muted-foreground sm:text-xs"
-              : "truncate text-[11px] font-medium text-primary/90 sm:text-xs"
+              ? "truncate text-11 italic text-muted-foreground sm:text-xs"
+              : "truncate text-11 font-medium text-primary/90 sm:text-xs"
           }
         >
           {item.authorName}

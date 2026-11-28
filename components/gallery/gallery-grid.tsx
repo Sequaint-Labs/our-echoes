@@ -365,7 +365,7 @@ export function GalleryGrid({
                       )}
                     >
                       <Play className="h-8 w-8 text-primary opacity-90" aria-hidden />
-                      <span className="text-[10px] font-medium uppercase tracking-wider">Video memory</span>
+                      <span className="text-10 font-medium uppercase tracking-wider">Video memory</span>
                     </div>
                   )
                 ) : isPhotoBroken ? (
@@ -378,7 +378,7 @@ export function GalleryGrid({
                     aria-label="No photo uploaded yet"
                   >
                     <ImageOff className="h-8 w-8 opacity-65" aria-hidden />
-                    <span className="text-[10px] font-medium uppercase tracking-wider">No photo</span>
+                    <span className="text-10 font-medium uppercase tracking-wider">No photo</span>
                   </div>
                 ) : layoutMode === "archival" ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -405,7 +405,7 @@ export function GalleryGrid({
                 )}
 
                 {item.visibility === "family_only" && (
-                  <div className="absolute right-2 top-2 z-10 flex items-center gap-1 rounded-full bg-primary/85 px-2 py-0.5 text-[11px] font-medium text-primary-foreground shadow-xs backdrop-blur-xs">
+                  <div className="absolute right-2 top-2 z-10 flex items-center gap-1 rounded-full bg-primary/85 px-2 py-0.5 text-11 font-medium text-primary-foreground shadow-xs backdrop-blur-xs">
                     <Heart className="h-2.5 w-2.5" />
                     <span>Family</span>
                   </div>
@@ -414,13 +414,13 @@ export function GalleryGrid({
                 {(heartCount > 0 || commentCount > 0) && (
                   <div className="pointer-events-none absolute bottom-2 right-2 z-10 flex items-center gap-1 transition-opacity duration-200 group-hover:opacity-0 group-focus-visible:opacity-0">
                     {heartCount > 0 && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-xs">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 text-10 font-medium text-white backdrop-blur-xs">
                         <Heart className="h-2.5 w-2.5 fill-current" />
                         {heartCount}
                       </span>
                     )}
                     {commentCount > 0 && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-xs">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 text-10 font-medium text-white backdrop-blur-xs">
                         <MessageSquare className="h-2.5 w-2.5" />
                         {commentCount}
                       </span>
@@ -435,7 +435,7 @@ export function GalleryGrid({
                       {item.description}
                     </p>
                   ) : null}
-                  <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-white/85">
+                  <div className="mt-1 flex items-center justify-between gap-2 text-11 text-white/85">
                     <div className="min-w-0 truncate">
                       <span className={isDeletedAuthor(item.profiles) ? "italic" : "font-medium"}>
                         {authorName}
@@ -476,7 +476,7 @@ export function GalleryGrid({
                   {authorName}
                 </p>
                 {item.photo_date ? (
-                  <span className="shrink-0 text-[11px] text-muted-foreground">
+                  <span className="shrink-0 text-11 text-muted-foreground">
                     {item.photo_date}
                   </span>
                 ) : null}
