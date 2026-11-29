@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { CookiePreferencesLink } from "@/components/analytics/cookie-preferences-link"
+import { ReportConcernDialog } from "@/components/moderation/report-concern-dialog"
 import { DignitySupportPrompt } from "@/components/support/dignity-support-prompt"
 import { GoldFlourish } from "@/components/gold-flourish"
 import { EchoesMark } from "@/components/branding/echoes-mark"
@@ -69,6 +70,12 @@ export async function Footer() {
               <Link href={canonicalHref("/terms-of-service")} className="transition-colors hover:text-primary">
                 Terms of Service
               </Link>
+              <ReportConcernDialog
+                siteId={siteContext.site?.id ?? null}
+                siteSlug={siteContext.site?.slug ?? null}
+                triggerLabel="Report a concern"
+                triggerClassName="cursor-pointer transition-colors hover:text-primary"
+              />
               <CookiePreferencesLink />
             </div>
 

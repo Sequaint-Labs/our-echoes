@@ -384,6 +384,24 @@ Related decision: [ADR-0024](../adr/0024-visitor-behavior-only-and-profile-name-
   Memorial Owner role (ADR-0019). The All-memorials kebab now exposes "Manage members" alongside the
   Phase 12 lifecycle items.
 
+## Memorial SEO, Privacy Modes & Trust & Safety (ECHO-42 & ECHO-45)
+
+- **Dynamic OG Cards, Metadata, Sitemap & Robots (`ECHO-42`)**:
+  - `lib/seo/memorial-metadata-core.mjs` + `lib/seo/memorial-metadata.ts` power `generateMetadata()` on `/`, `/about`, `/gallery`, `/messages`, and `/timeline`.
+  - Published `public` and `unlisted` memorials render *"Celebrating the Life of [Name]"*, life dates, and a dynamic OpenGraph card (`app/api/og/route.tsx`). Draft, suspended, deleted, inactive, `passcode`, and `members_only` memorials fall back to privacy-safe generic `OurEchoes.org` metadata with `noindex, nofollow`.
+  - New memorials default to non-indexed (`noindex`). Force-dynamic `app/sitemap.ts` includes marketing pages plus only available `public` memorials whose `Memorial Admin` opted in via `site_settings.search_indexing_enabled = 'true'`. `app/robots.ts` disallows `/admin/`, `/platform-admin/`, `/api/`, `/auth/`, and `/my-contributions`.
+- **Memorial Privacy & Archive Modes (`ECHO-45`)**:
+  - `public.sites` adds `access_mode` (`public`, `unlisted`, `passcode`, `members_only`), `access_passcode_hash`, `contributions_closed` (archive mode blocking new public contributions from non-members while allowing `Memorial Admin`, `is_family` members, `Platform Owner`, and `Platform Admin`), `backup_steward_email`, and `dispute_hold_*` (`20261124194000_echo45_46_privacy_reports_digests_quotas.sql`).
+  - `lib/privacy/site-access-core.mjs` & `lib/privacy/site-access.ts` gate tenant layouts with an HttpOnly HMAC cookie for `passcode` sites (`PasscodeGateCard`) and deny non-members on `members_only` sites (backed by `site_is_publicly_available` excluding `members_only` and `can_view_site_public_content` allowing active non-suspended `contributor`s on published `members_only` sites). Admins manage settings from `PrivacyAccessCard` on `/admin/site-setup` / `/admin/site-settings`.
+- **First-Party Intake, Moderation Shield, Primary Steward & Dispute Hold (`ECHO-45`)**:
+  - `public.platform_reports` stores consent-independent abuse reports (`ReportConcernDialog` in `components/footer.tsx`), product feedback (`FeedbackDialog`), and `[Moderation Shield]` quarantines (`lib/moderation/content-shield.mjs`), reviewed by `Platform Owner` / `Platform Admin` at `/platform-admin/reports`.
+  - `living_person_or_fake` reports and newly published sites (`<= 7 days`) reaching `>= 3` distinct reporters (de-duplicated by authenticated user ID or anonymous reporter fingerprint) auto-escalate as urgent and apply a Dispute Hold.
+  - Primary Steward (`sites.created_by`) cannot be removed, demoted, or suspended by invited `Memorial Admin` co-admins (`app/admin/members/site-member-lifecycle.mjs`).
+  - Platform Admins can place or release **Dispute Hold (Freeze Edits)** (`placeSiteDisputeHoldWithDeps` / `releaseSiteDisputeHoldWithDeps` in `app/platform-admin/sites/site-lifecycle.mjs`), keeping approved memories online while blocking `Memorial Admin` membership mutations, unpublishing, self-deletion, and privacy changes.
+  - Legal pages (`/privacy-policy`, `/terms-of-service`, `/acceptable-use`) document Sequaint Labs as data controller/operator and provide `privacy@ourechoes.org`, `trust@ourechoes.org`, and `legal@ourechoes.org`.
+
+Related decision: [ADR-0027](../adr/0027-memorial-seo-privacy-modes-and-trust-safety.md)
+
 ## Editorial UI, Pre-Auth Onboarding & Share Kit (ECHO-40, ECHO-41 & ECHO-43)
 
 - **Marketing & Conversion (`ECHO-40`)**: `components/marketing/platform-landing-page.tsx`, `components/marketing/interactive-memorial-preview.tsx`, `/for-services`, `/our-story` cleanup, and `?from=<slug>` `<MemorialReturnBanner />` on `www.ourechoes.org`.
