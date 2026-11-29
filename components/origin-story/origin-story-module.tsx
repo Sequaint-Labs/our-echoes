@@ -66,7 +66,7 @@ export function OriginStoryModule({
           plain
           className={isDark ? "text-[#C4A47C]" : "text-primary/75"}
         />
-        <span>Founder&apos;s note &middot; Open source</span>
+        <span>Founder&apos;s note</span>
       </div>
 
       <h2
@@ -135,7 +135,7 @@ export function OriginStoryModule({
               isDark ? "text-[#B6CBC4]" : "text-muted-foreground",
             )}
           >
-            Founder, OurEchoes.org &middot; Open source (GNU AGPL v3.0)
+            Founder, OurEchoes.org
           </p>
         </div>
 
