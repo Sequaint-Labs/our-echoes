@@ -39,14 +39,14 @@ export default function AcceptableUsePage() {
             <section className="space-y-2">
               <h2 className="text-lg font-semibold text-foreground">Moderation Shield, Dispute Hold &amp; enforcement</h2>
               <p>
-                Abuse is not tolerated on this platform. Our automated <strong>Moderation Shield</strong> screens
+                Abuse is not tolerated on this platform. Our automated <strong>Moderation Shield</strong>{" "}screens
                 high-risk guest submissions (such as scam URLs, severe harassment, or malicious payloads) and
                 quarantines them directly to Sequaint Labs Trust &amp; Safety so grieving families do not have to review
                 them.
               </p>
               <p>
                 Platform moderators may remove harmful content immediately, place sites under a{" "}
-                <strong>Dispute Hold</strong> during next-of-kin verification, or suspend accounts without prior notice
+                <strong>Dispute Hold</strong>{" "}during next-of-kin verification, or suspend accounts without prior notice
                 when safety or policy risk is identified. All moderation actions are recorded with reason codes and
                 timestamps.
               </p>
@@ -60,7 +60,7 @@ export default function AcceptableUsePage() {
               </p>
               <ul className="list-disc space-y-1 pl-5">
                 <li>
-                  <strong>In-app reporting:</strong> Use the discreet <em>Report a concern</em> link in the footer of
+                  <strong>In-app reporting:</strong>{" "}Use the discreet <em>Report a concern</em>{" "}link in the footer of
                   any memorial or platform page. Reports persist directly in our first-party Trust &amp; Safety queue
                   regardless of cookie consent choices.
                 </li>

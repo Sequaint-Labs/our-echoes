@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { logActivity } from "@/lib/activity-log"
-import { MEMORIAL_MEDIA_BUCKET } from "@/lib/supabase/storage"
+import { extractStorageBucketAndPath, MEMORIAL_MEDIA_BUCKET } from "@/lib/supabase/storage"
 import {
   buildExportManifest,
   cancelSiteDeletionWithDeps,
@@ -89,15 +89,20 @@ export async function exportSiteData(input: { siteId: string }): Promise<ExportR
       .from("media")
       .select("id, file_url, thumbnail_url")
       .eq("site_id", prep.site.id)
-    const paths = new Set<string>()
+    const seen = new Set<string>()
+    const targets: Array<{ bucket: string; path: string }> = []
     for (const row of mediaRows ?? []) {
-      const f = parseStoragePath(row.file_url, MEMORIAL_MEDIA_BUCKET)
-      const t = parseStoragePath(row.thumbnail_url, MEMORIAL_MEDIA_BUCKET)
-      if (f) paths.add(f)
-      if (t) paths.add(t)
+      for (const rawUrl of [row.file_url, row.thumbnail_url]) {
+        const extracted = extractStorageBucketAndPath(rawUrl, MEMORIAL_MEDIA_BUCKET)
+        if (!extracted) continue
+        const key = `${extracted.bucket}:${extracted.path}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        targets.push(extracted)
+      }
     }
-    for (const path of paths) {
-      const { data, error } = await admin.storage.from(MEMORIAL_MEDIA_BUCKET).download(path)
+    for (const { bucket, path } of targets) {
+      const { data, error } = await admin.storage.from(bucket).download(path)
       if (error || !data) continue
       const buf = Buffer.from(await data.arrayBuffer())
       totalBytes += buf.byteLength

@@ -42,8 +42,8 @@ export default function PrivacyPolicyPage() {
               <p>
                 Every newly created memorial defaults to non-indexed (<code>noindex</code>) so search engines do not
                 automatically catalog private family spaces. Memorial Admins may choose between <strong>Public</strong>,{" "}
-                <strong>Unlisted (link-only)</strong>, <strong>Passcode-Protected</strong> (shared PIN checked with an
-                HttpOnly session cookie), and <strong>Invited Members Only</strong> visibility modes, and may close new
+                <strong>Unlisted (link-only)</strong>, <strong>Passcode-Protected</strong>{" "}(shared PIN checked with an
+                HttpOnly session cookie), and <strong>Invited Members Only</strong>{" "}visibility modes, and may close new
                 public contributions at any time.
               </p>
             </section>
@@ -100,12 +100,12 @@ export default function PrivacyPolicyPage() {
               </p>
               <p>
                 After you grant analytics consent, Google Analytics may set its standard cookies (<code>_ga</code>,{" "}
-                <code>_ga_*</code>), PostHog may set its <code>ph_*</code> cookies and localStorage entries, and — when
+                <code>_ga_*</code>), PostHog may set its <code>ph_*</code>{" "}cookies and localStorage entries, and — when
                 you are signed in — we may associate events with your Supabase user id so we can debug issues and
                 analyze feature usage. The legal basis for this identified analytics is your consent.
               </p>
               <p>
-                We do <strong>not</strong> show advertising on OurEchoes.org. The Marketing category exists only as a
+                We do <strong>not</strong>{" "}show advertising on OurEchoes.org. The Marketing category exists only as a
                 future-proof toggle and is off by default.
               </p>
             </section>
@@ -154,7 +154,7 @@ export default function PrivacyPolicyPage() {
                   <a href="mailto:trust@ourechoes.org" className="underline">
                     trust@ourechoes.org
                   </a>{" "}
-                  or the <em>Report a concern</em> link in any page footer
+                  or the <em>Report a concern</em>{" "}link in any page footer
                 </li>
               </ul>
             </section>

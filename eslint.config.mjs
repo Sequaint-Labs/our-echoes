@@ -7,7 +7,6 @@ export default [
     ignores: [
       ".next/**",
       "node_modules/**",
-      "reference/**",
       ".pnpm-store/**",
       "public/sw.js",
     ],

@@ -8,6 +8,8 @@
 // - Only Platform Owners can manage other Platform Owners.
 //   Platform Admins can manage other Platform Admins, but never Owners.
 
+import { findExistingUserIdByEmail } from "../../../lib/users/find-user-by-email.mjs"
+
 const VALID_ROLES = new Set(["platform_owner", "platform_admin"])
 
 const ERROR_MESSAGES = {
@@ -164,16 +166,13 @@ export async function addPlatformAdminWithDeps(deps, input) {
       return { ok: false, error: lifecycleErrorMessage("self_target") }
     }
 
-    // Look up the user by email via the admin API.
-    const existing = await admin.auth.admin.listUsers({ page: 1, perPage: 200 })
-    if (existing.error) {
-      return { ok: false, error: lifecycleErrorMessage("supabase_error", existing.error.message) }
+    // Look up the user by email via profiles index + paginated auth listUsers.
+    const found = await findExistingUserIdByEmail(admin, email)
+    if (!found.ok) {
+      return { ok: false, error: lifecycleErrorMessage("supabase_error", found.error) }
     }
-    const match = (existing.data?.users ?? []).find(
-      (u) => (u.email ?? "").toLowerCase() === email,
-    )
-    if (match) {
-      targetUserId = match.id
+    if (found.userId) {
+      targetUserId = found.userId
     } else {
       const tempPassword =
         typeof generateTempPassword === "function"

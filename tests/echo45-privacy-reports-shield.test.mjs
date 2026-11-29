@@ -11,6 +11,7 @@ import {
   verifySitePasscodeCookie,
 } from "../lib/privacy/site-access-core.mjs"
 import {
+  buildPublicReportSubmissionInput,
   evaluateNewlyPublishedSiteAutoEscalation,
   submitPlatformReportWithDeps,
   updatePlatformReportStatusWithDeps,
@@ -808,4 +809,104 @@ test("Primary Steward protection and Dispute Hold enforcement across member life
   assert.equal(inviteBlocked.ok, false)
   assert.match(inviteBlocked.error, /dispute hold/i)
   assert.equal(createUserCalls, 0)
+})
+
+test("anonymous fingerprint deduplicates distinct fake emails and public intake strips spoofed urgency/metadata", async () => {
+  const sanitized = buildPublicReportSubmissionInput(
+    {
+      kind: "abuse_report",
+      category: "shield_quarantine",
+      message: "Attempted spoof",
+      reporterEmail: "spoof@example.com",
+      isUrgent: true,
+      metadata: { source: "moderation_shield" },
+    },
+    { reporterFingerprint: "fp-same-browser" },
+  )
+  assert.equal(sanitized.category, "other")
+  assert.equal("isUrgent" in sanitized, false)
+  assert.equal("metadata" in sanitized, false)
+  assert.equal(sanitized.reporterFingerprint, "fp-same-browser")
+
+  const reports = []
+  const site = {
+    id: "site-fp-test",
+    slug: "fp-test",
+    published_at: "2026-11-23T00:00:00Z",
+    dispute_hold_at: null,
+  }
+  const adminFactory = () => ({
+    from(table) {
+      if (table === "sites") {
+        return {
+          select() {
+            return {
+              eq() {
+                return { maybeSingle: async () => ({ data: site, error: null }) }
+              },
+            }
+          },
+          update(patch) {
+            return {
+              eq: async () => {
+                Object.assign(site, patch)
+                return { error: null }
+              },
+            }
+          },
+        }
+      }
+      if (table === "platform_reports") {
+        return {
+          select() {
+            return {
+              eq() {
+                return { eq: async () => ({ data: [...reports], error: null }) }
+              },
+            }
+          },
+          insert(row) {
+            const saved = { id: `rep-${reports.length + 1}`, ...row }
+            reports.push(saved)
+            return {
+              select() {
+                return {
+                  single: async () => ({
+                    data: { id: saved.id, is_urgent: saved.is_urgent },
+                    error: null,
+                  }),
+                }
+              },
+            }
+          },
+        }
+      }
+      throw new Error(`unexpected table ${table}`)
+    },
+  })
+
+  for (const email of ["one@example.com", "two@example.com", "three@example.com"]) {
+    const res = await submitPlatformReportWithDeps(
+      {
+        authClient: makeAuthClient({ userId: null }),
+        adminClientFactory: adminFactory,
+        now: new Date("2026-11-24T12:00:00Z"),
+      },
+      buildPublicReportSubmissionInput(
+        {
+          kind: "abuse_report",
+          category: "harassment_or_abuse",
+          siteId: "site-fp-test",
+          reporterEmail: email,
+          message: "Repeated report from one anonymous browser.",
+          isUrgent: true,
+        },
+        { reporterFingerprint: "fp-same-browser" },
+      ),
+    )
+    assert.equal(res.ok, true)
+    assert.equal(res.isUrgent, false)
+    assert.equal(res.autoHoldApplied, false)
+  }
+  assert.equal(site.dispute_hold_at, null)
 })

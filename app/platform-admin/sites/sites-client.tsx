@@ -546,17 +546,17 @@ export function PlatformSitesClient({
                             ) : null}
                           </div>
                           {row.disputeHoldAt && row.disputeHoldReason ? (
-                            <span className="text-muted-foreground text-[11px]">
+                            <span className="text-muted-foreground text-11">
                               {row.disputeHoldReason}
                             </span>
                           ) : null}
                           {status === "suspended" && row.suspensionReason ? (
-                            <span className="text-muted-foreground text-[11px]">
+                            <span className="text-muted-foreground text-11">
                               {row.suspensionReason}
                             </span>
                           ) : null}
                           {status === "pending-deletion" && row.scheduledPurgeAt ? (
-                            <span className="text-muted-foreground text-[11px]">
+                            <span className="text-muted-foreground text-11">
                               purge {new Date(row.scheduledPurgeAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
                             </span>
                           ) : null}

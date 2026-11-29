@@ -19,7 +19,7 @@ export type PublishStateResult =
       newState: "published" | "unpublished"
       changed: boolean
     }
-  | { ok: false; error: string }
+  | { ok: false; error: string; code?: string }
 
 export async function setMemorialPublishState(
   input: PublishStateInput,

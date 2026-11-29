@@ -3,9 +3,11 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { CANONICAL_PLATFORM_ORIGIN } from "@/lib/env/site-origin"
 import { filterSitemapEligibleSites } from "@/lib/seo/memorial-metadata-core.mjs"
 
+export const dynamic = "force-dynamic"
+
 const PLATFORM_MARKETING_PATHS = [
   { path: "", priority: 1.0, changeFrequency: "weekly" as const },
-  { path: "/about", priority: 0.8, changeFrequency: "monthly" as const },
+  { path: "/for-services", priority: 0.8, changeFrequency: "monthly" as const },
   { path: "/our-story", priority: 0.8, changeFrequency: "monthly" as const },
   { path: "/create", priority: 0.9, changeFrequency: "monthly" as const },
   { path: "/support", priority: 0.6, changeFrequency: "monthly" as const },

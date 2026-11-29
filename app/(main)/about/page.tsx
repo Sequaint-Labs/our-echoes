@@ -94,7 +94,7 @@ export default async function AboutPage({ searchParams }: AboutPageProps) {
   const aboutIntro = basics.aboutIntro
   const aboutBody = basics.aboutBody
   const aboutServiceDetails = basics.aboutServiceDetails
-  const subtitle = basics.aboutSummary?.trim() || "A life of love, laughter, and lasting impact"
+  const subtitle = basics.aboutSummary?.trim() || "Stories, dates, and family details"
   const bodyParagraphs = aboutBody ? splitParagraphs(aboutBody) : []
 
   return (

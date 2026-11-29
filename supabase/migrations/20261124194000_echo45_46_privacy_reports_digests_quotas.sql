@@ -76,6 +76,118 @@ $$;
 REVOKE ALL ON FUNCTION public.site_is_publicly_available(UUID) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.site_is_publicly_available(UUID) TO anon, authenticated;
 
+-- Allow active, non-suspended invited site members (including `contributor`s)
+-- to read approved public content on published `members_only` sites without
+-- weakening `family_only` restrictions (`can_view_family_content`) or exposing
+-- content to unauthenticated anon callers.
+CREATE OR REPLACE FUNCTION public.can_view_site_public_content(target_site_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT
+    public.site_is_publicly_available(target_site_id)
+    OR (
+      auth.uid() IS NOT NULL
+      AND NOT public.is_profile_suspended(auth.uid())
+      AND NOT public.is_site_member_suspended(auth.uid(), target_site_id)
+      AND EXISTS (
+        SELECT 1
+        FROM public.sites s
+        WHERE s.id = target_site_id
+          AND COALESCE(s.is_active, true) = true
+          AND s.suspended_at IS NULL
+          AND s.deleted_at IS NULL
+          AND s.published_at IS NOT NULL
+      )
+      AND public.has_site_role(
+        auth.uid(),
+        target_site_id,
+        ARRAY['memorial_owner', 'memorial_admin', 'contributor']::public.memorial_role[]
+      )
+    );
+$$;
+
+REVOKE ALL ON FUNCTION public.can_view_site_public_content(UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.can_view_site_public_content(UUID) TO anon, authenticated, service_role;
+
+DROP POLICY IF EXISTS p3_media_select ON public.media;
+CREATE POLICY p3_media_select
+ON public.media
+FOR SELECT
+USING (
+  (
+    status = 'approved'
+    AND visibility = 'public'
+    AND public.can_view_site_public_content(site_id)
+  )
+  OR auth.uid() = user_id
+  OR public.has_platform_role(
+    auth.uid(),
+    ARRAY['platform_owner', 'platform_admin']::public.platform_role[]
+  )
+  OR (
+    status = 'approved'
+    AND visibility = 'family_only'
+    AND public.can_view_family_content(auth.uid(), site_id)
+  )
+  OR public.has_site_role(
+    auth.uid(),
+    site_id,
+    ARRAY['memorial_owner', 'memorial_admin']::public.memorial_role[]
+  )
+);
+
+DROP POLICY IF EXISTS p3_messages_select ON public.messages;
+CREATE POLICY p3_messages_select
+ON public.messages
+FOR SELECT
+USING (
+  (
+    status = 'approved'
+    AND visibility = 'public'
+    AND public.can_view_site_public_content(site_id)
+  )
+  OR auth.uid() = user_id
+  OR public.has_platform_role(
+    auth.uid(),
+    ARRAY['platform_owner', 'platform_admin']::public.platform_role[]
+  )
+  OR (
+    status = 'approved'
+    AND visibility = 'family_only'
+    AND public.can_view_family_content(auth.uid(), site_id)
+  )
+  OR public.has_site_role(
+    auth.uid(),
+    site_id,
+    ARRAY['memorial_owner', 'memorial_admin']::public.memorial_role[]
+  )
+);
+
+DROP POLICY IF EXISTS p3_comments_select ON public.comments;
+CREATE POLICY p3_comments_select
+ON public.comments
+FOR SELECT
+USING (
+  (
+    status = 'approved'
+    AND public.can_view_site_public_content(site_id)
+  )
+  OR auth.uid() = user_id
+  OR public.has_platform_role(
+    auth.uid(),
+    ARRAY['platform_owner', 'platform_admin']::public.platform_role[]
+  )
+  OR public.has_site_role(
+    auth.uid(),
+    site_id,
+    ARRAY['memorial_owner', 'memorial_admin']::public.memorial_role[]
+  )
+);
+
 -- Ensure site members can still read hearts on members_only sites.
 DROP POLICY IF EXISTS p3_hearts_select ON public.hearts;
 CREATE POLICY p3_hearts_select

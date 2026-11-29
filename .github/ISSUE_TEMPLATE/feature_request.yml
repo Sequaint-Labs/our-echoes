@@ -1,0 +1,28 @@
+name: Improvement or feature idea
+description: Suggest an improvement for families using or hosting OurEchoes
+title: "[Idea]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        OurEchoes aims to stay calm, ad-free, easy for older relatives to read, and simple for grieving families to manage.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or family need
+      description: What challenge or need does this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed improvement
+      description: How might this work without adding clutter or barriers for visitors?
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional context
+      description: Screenshots, examples, or self-hosting notes (optional).

@@ -12,6 +12,7 @@ import { EchoesMark } from "@/components/branding/echoes-mark"
 import { Spinner } from "@/components/ui/spinner"
 import { Mail, CheckCircle, ArrowLeft, KeyRound, Eye, EyeOff } from "lucide-react"
 import { checkEmailRegistered, signUpNewVisitorInstant } from "@/app/auth/actions"
+import { TurnstileWidget } from "@/components/security/turnstile-widget"
 import { createClient } from "@/lib/supabase/client"
 import { getAuthSiteOrigin, getEmailAuthCallbackUrl, normalizePostAuthPath } from "@/lib/site-url"
 
@@ -58,6 +59,8 @@ function LoginForm() {
   const [lastName, setLastName] = useState("")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
+  const [turnstileResetNonce, setTurnstileResetNonce] = useState(0)
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; firstName?: string; password?: string }>({})
   const [isPending, startTransition] = useTransition()
 
@@ -154,9 +157,11 @@ function LoginForm() {
         fullName: trimmedName,
         firstName: trimmedFirst,
         lastName: trimmedLast || undefined,
+        turnstileToken,
       })
 
       if (!signupResult.ok) {
+        setTurnstileResetNonce((n) => n + 1)
         // If the email turns out to already be registered (e.g. the user got
         // half-way through a previous signup before navigation failed), don't
         // dead-end them on the name screen — fall through to a magic link so
@@ -553,6 +558,11 @@ function LoginForm() {
                   This helps the family know who shared memories
                 </p>
               </Field>
+              <TurnstileWidget
+                onTokenChange={setTurnstileToken}
+                resetNonce={turnstileResetNonce}
+                className="flex justify-center"
+              />
               <Button
                 type="submit"
                 className="w-full bg-primary hover:bg-primary/90"

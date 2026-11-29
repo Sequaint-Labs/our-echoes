@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - staging
+      - main
+  push:
+    branches:
+      - staging
+      - main
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.24.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run unit tests
+        run: pnpm test
+
+      - name: Verify Release PR version is untagged
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        run: |
+          VERSION=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("package.json", "utf8")).version)')
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Error: package.json version \"$VERSION\" is not strict X.Y.Z SemVer."
+            exit 1
+          fi
+          git fetch origin --tags --force
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "Error: tag v$VERSION already exists. Bump package.json (pnpm release:prepare <patch|minor|major>) before merging to main."
+            exit 1
+          fi
+          echo "Verified Release PR targets new version v$VERSION."

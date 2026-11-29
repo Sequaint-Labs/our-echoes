@@ -34,6 +34,8 @@ export type ReportConcernCategory =
 
 export interface ReportConcernDialogProps {
   trigger?: React.ReactNode
+  triggerLabel?: string
+  triggerClassName?: string
   siteId?: string | null
   siteSlug?: string | null
   contentType?: string | null
@@ -43,6 +45,8 @@ export interface ReportConcernDialogProps {
 
 export function ReportConcernDialog({
   trigger,
+  triggerLabel,
+  triggerClassName,
   siteId,
   siteSlug,
   contentType,
@@ -110,7 +114,13 @@ export function ReportConcernDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        {trigger || (
+        {trigger ? (
+          trigger
+        ) : triggerLabel ? (
+          <button type="button" className={triggerClassName}>
+            {triggerLabel}
+          </button>
+        ) : (
           <Button variant="outline" size="sm">
             <Flag className="mr-2 h-4 w-4" />
             Report a Concern

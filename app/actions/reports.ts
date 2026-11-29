@@ -6,7 +6,11 @@ import { headers } from "next/headers"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { logActivity } from "@/lib/activity-log"
-import { submitPlatformReportWithDeps } from "@/lib/moderation/report-intake-core.mjs"
+import { checkRateLimit } from "@/lib/security/rate-limit.mjs"
+import {
+  buildPublicReportSubmissionInput,
+  submitPlatformReportWithDeps,
+} from "@/lib/moderation/report-intake-core.mjs"
 import { screenAndQuarantineSubmissionWithDeps } from "@/lib/moderation/content-shield.mjs"
 
 export type SubmitReportActionResult =
@@ -50,16 +54,24 @@ export async function submitFeedbackOrReportAction(input: {
 }): Promise<SubmitReportActionResult> {
   const supabase = await createClient()
   const reporterFingerprint = await buildAnonymousReporterFingerprint()
+  const rateLimitResult = checkRateLimit(
+    `report:${reporterFingerprint ?? "unknown"}`,
+    { limit: 10, windowMs: 15 * 60 * 1000 },
+  )
+  if (!rateLimitResult.ok) {
+    return {
+      ok: false,
+      error: `Too many submissions. Please wait ${rateLimitResult.retryAfterSeconds}s and try again.`,
+    }
+  }
+
   const result = (await submitPlatformReportWithDeps(
     {
       authClient: supabase,
       adminClientFactory: () => createAdminClient(),
       logActivity: (params: Parameters<typeof logActivity>[0]) => logActivity(params),
     },
-    {
-      ...input,
-      reporterFingerprint,
-    },
+    buildPublicReportSubmissionInput(input, { reporterFingerprint }),
   )) as SubmitReportActionResult
 
   if (result.ok) {

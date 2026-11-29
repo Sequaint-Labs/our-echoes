@@ -53,6 +53,15 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
   const [previewBroken, setPreviewBroken] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [isPending, startTransition] = useTransition()
+  const hasLifeStoryContent = Boolean(
+    initial.aboutSummary?.trim()
+    || initial.heroQuote?.trim()
+    || initial.aboutIntro?.trim()
+    || initial.aboutBody?.trim(),
+  )
+  const hasServiceDetails = Boolean(initial.aboutServiceDetails?.trim())
+  const [lifeStoryOpen, setLifeStoryOpen] = useState(hasLifeStoryContent)
+  const [serviceDetailsOpen, setServiceDetailsOpen] = useState(hasServiceDetails)
 
   const heroFilePreview = useMemo(
     () => (heroFile ? URL.createObjectURL(heroFile) : null),
@@ -326,7 +335,7 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
                       </div>
                     )}
                   </div>
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-11 text-muted-foreground">
                     Front page
                   </span>
                 </div>
@@ -348,7 +357,7 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
                       </div>
                     )}
                   </div>
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-11 text-muted-foreground">
                     About page
                   </span>
                 </div>
@@ -506,77 +515,88 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
             </div>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="aboutSummary">About summary</Label>
-            <Textarea
-              id="aboutSummary"
-              value={aboutSummary}
-              onChange={(e) => setAboutSummary(e.target.value)}
-              rows={3}
-              disabled={isPending}
-            />
-          </div>
+          <details
+            open={lifeStoryOpen}
+            onToggle={(e) => setLifeStoryOpen(e.currentTarget.open)}
+            className="rounded-lg border border-border/70 p-4"
+          >
+            <summary className="cursor-pointer select-none text-base font-medium text-primary">
+              2. Life Story &amp; Quote (optional)
+            </summary>
+            <div className="mt-4 space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="aboutSummary">About summary</Label>
+                <Textarea
+                  id="aboutSummary"
+                  value={aboutSummary}
+                  onChange={(e) => setAboutSummary(e.target.value)}
+                  rows={3}
+                  disabled={isPending}
+                />
+              </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="heroQuote">Hero quote</Label>
-            <Textarea
-              id="heroQuote"
-              value={heroQuote}
-              onChange={(e) => setHeroQuote(e.target.value)}
-              rows={4}
-              maxLength={2000}
-              placeholder="Optional quote shown beneath the portrait on the homepage."
-              disabled={isPending}
-            />
-          </div>
+              <div className="space-y-2">
+                <Label htmlFor="heroQuote">Hero quote</Label>
+                <Textarea
+                  id="heroQuote"
+                  value={heroQuote}
+                  onChange={(e) => setHeroQuote(e.target.value)}
+                  rows={3}
+                  maxLength={2000}
+                  placeholder="Optional quote shown beneath the portrait on the homepage."
+                  disabled={isPending}
+                />
+              </div>
 
-          <div className="space-y-4 border-t pt-6">
-            <div>
-              <h3 className="text-base font-semibold text-primary">About page</h3>
-              <p className="text-sm text-muted-foreground">
-                Content shown on the public About page. All fields are optional.
-              </p>
+              <div className="space-y-2">
+                <Label htmlFor="aboutIntro">About intro</Label>
+                <Textarea
+                  id="aboutIntro"
+                  value={aboutIntro}
+                  onChange={(e) => setAboutIntro(e.target.value)}
+                  rows={3}
+                  maxLength={10000}
+                  placeholder="Short paragraph shown next to the portrait on the About page."
+                  disabled={isPending}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="aboutBody">Life story</Label>
+                <Textarea
+                  id="aboutBody"
+                  value={aboutBody}
+                  onChange={(e) => setAboutBody(e.target.value)}
+                  rows={8}
+                  maxLength={10000}
+                  placeholder="Long-form story. Use blank lines to separate paragraphs."
+                  disabled={isPending}
+                />
+              </div>
             </div>
+          </details>
 
-            <div className="space-y-2">
-              <Label htmlFor="aboutIntro">About intro</Label>
-              <Textarea
-                id="aboutIntro"
-                value={aboutIntro}
-                onChange={(e) => setAboutIntro(e.target.value)}
-                rows={3}
-                maxLength={10000}
-                placeholder="Short paragraph shown next to the portrait."
-                disabled={isPending}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="aboutBody">About body</Label>
-              <Textarea
-                id="aboutBody"
-                value={aboutBody}
-                onChange={(e) => setAboutBody(e.target.value)}
-                rows={10}
-                maxLength={10000}
-                placeholder="Long-form story. Use blank lines to separate paragraphs."
-                disabled={isPending}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="aboutServiceDetails">Service details</Label>
+          <details
+            open={serviceDetailsOpen}
+            onToggle={(e) => setServiceDetailsOpen(e.currentTarget.open)}
+            className="rounded-lg border border-border/70 p-4"
+          >
+            <summary className="cursor-pointer select-none text-base font-medium text-primary">
+              3. Celebration of Life &amp; Service Details (optional)
+            </summary>
+            <div className="mt-4 space-y-2">
+              <Label htmlFor="aboutServiceDetails">Service &amp; reception details</Label>
               <Textarea
                 id="aboutServiceDetails"
                 value={aboutServiceDetails}
                 onChange={(e) => setAboutServiceDetails(e.target.value)}
-                rows={6}
+                rows={5}
                 maxLength={10000}
-                placeholder="Optional celebration-of-life or service information."
+                placeholder="Date, venue, dress note, or reception details for attending family and friends."
                 disabled={isPending}
               />
             </div>
-          </div>
+          </details>
 
           <Button type="submit" disabled={isPending || slugIsBlockingSave}>
             {isPending ? "Saving memorial basics..." : "Save memorial basics"}

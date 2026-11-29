@@ -5,9 +5,7 @@ import { useRouter } from "next/navigation"
 import {
   Ban,
   CheckCircle2,
-  Copy,
   Heart,
-  KeyRound,
   Mail,
   MailPlus,
   MoreHorizontal,
@@ -78,7 +76,6 @@ import {
   changeSiteMemberRole,
   reinstateSiteMember,
   removeSiteMember,
-  resetSiteMemberPassword,
   sendSiteMemberMagicLink,
   setSiteMemberFamily,
   setSiteMemberUnmoderated,
@@ -146,14 +143,10 @@ export function MembersClient({
   const [inviteFirstName, setInviteFirstName] = useState("")
   const [inviteLastName, setInviteLastName] = useState("")
   const [inviteRole, setInviteRole] = useState<SiteMemberRole>("contributor")
-  const [inviteDelivery, setInviteDelivery] = useState<"magic_link" | "temp_password">("magic_link")
-  const [tempPassword, setTempPassword] = useState<string | null>(null)
-  const [tempPasswordEmail, setTempPasswordEmail] = useState<string | null>(null)
   const [removeTarget, setRemoveTarget] = useState<MemberRow | null>(null)
   const [editNameTarget, setEditNameTarget] = useState<MemberRow | null>(null)
   const [editFirstName, setEditFirstName] = useState("")
   const [editLastName, setEditLastName] = useState("")
-  const [resetTarget, setResetTarget] = useState<MemberRow | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<MemberRow | null>(null)
   const [deleteConfirmEmail, setDeleteConfirmEmail] = useState("")
 
@@ -191,31 +184,22 @@ export function MembersClient({
         return
       }
       const targetUserId = result.targetUserId
-      const wasCreated = Boolean(result.createdTempPassword)
+      const wasCreated = Boolean(result.createdNewAccount || result.createdTempPassword)
 
-      if (inviteDelivery === "magic_link") {
-        const linkRes = await sendSiteMemberMagicLink(siteId, targetUserId)
-        if (!linkRes.ok) {
-          toast.error(`Member added but magic link failed: ${linkRes.error}`)
-        } else {
-          toast.success(
-            wasCreated
-              ? `Member added. Magic link sent to ${linkRes.email}.`
-              : `Member added. Sign-in link sent to ${linkRes.email}.`,
-          )
-        }
+      const linkRes = await sendSiteMemberMagicLink(siteId, targetUserId)
+      if (!linkRes.ok) {
+        toast.error(`Member added but magic link failed: ${linkRes.error}`)
       } else {
-        toast.success("Member added.")
-        if (result.createdTempPassword) {
-          setTempPassword(result.createdTempPassword)
-          setTempPasswordEmail(email)
-        }
+        toast.success(
+          wasCreated
+            ? `Member added. Magic link sent to ${linkRes.email}.`
+            : `Member added. Sign-in link sent to ${linkRes.email}.`,
+        )
       }
 
       setInviteEmail("")
       setInviteFirstName("")
       setInviteLastName("")
-      setInviteDelivery("magic_link")
       setInviteOpen(false)
       router.refresh()
     })
@@ -277,22 +261,6 @@ export function MembersClient({
       toast.success("Name updated.")
       setEditNameTarget(null)
       router.refresh()
-    })
-  }
-
-  const confirmResetPassword = () => {
-    if (!resetTarget) return
-    const target = resetTarget
-    startTransition(async () => {
-      const result = await resetSiteMemberPassword(siteId, target.userId)
-      if (!result.ok) {
-        toast.error(result.error)
-        return
-      }
-      setResetTarget(null)
-      setTempPassword(result.tempPassword)
-      setTempPasswordEmail(target.email ?? target.fullName ?? target.userId)
-      toast.success("Password reset.")
     })
   }
 
@@ -530,7 +498,7 @@ export function MembersClient({
                         <TableCell className="font-medium">
                           {m.fullName ?? "—"}
                           {m.isCurrentUser ? (
-                            <Badge variant="secondary" className="ml-2 text-[10px] uppercase">
+                            <Badge variant="secondary" className="ml-2 text-10 uppercase">
                               You
                             </Badge>
                           ) : null}
@@ -672,15 +640,6 @@ export function MembersClient({
                                   <Mail className="mr-2 h-4 w-4" />
                                   Send magic link
                                 </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onSelect={(e) => {
-                                    e.preventDefault()
-                                    setResetTarget(m)
-                                  }}
-                                >
-                                  <KeyRound className="mr-2 h-4 w-4" />
-                                  Reset password
-                                </DropdownMenuItem>
                                 {!m.isCurrentUser ? (
                                   <>
                                     <DropdownMenuSeparator />
@@ -765,8 +724,8 @@ export function MembersClient({
               </span>
             </DialogTitle>
             <DialogDescription>
-              Enter an email and role. If the person doesn&apos;t have an account yet, we&apos;ll create
-              one and surface a temporary password for you to share securely.
+              Enter an email and role. We&apos;ll email them a magic-link invitation to sign in
+              (creating their account automatically if they don&apos;t have one yet).
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -818,26 +777,6 @@ export function MembersClient({
                   <SelectItem value="contributor">Contributor</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="member-delivery">How they sign in</Label>
-              <Select
-                value={inviteDelivery}
-                onValueChange={(v) => setInviteDelivery(v as "magic_link" | "temp_password")}
-                disabled={isPending}
-              >
-                <SelectTrigger id="member-delivery">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="magic_link">Email a magic-link invite</SelectItem>
-                  <SelectItem value="temp_password">Show me a temporary password</SelectItem>
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                Magic-link invites work for both new and existing members. Pick &quot;temporary
-                password&quot; only if you&apos;ll be sharing credentials over a different channel.
-              </p>
             </div>
           </div>
           <DialogFooter>
@@ -906,76 +845,6 @@ export function MembersClient({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <Dialog
-        open={tempPassword !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setTempPassword(null)
-            setTempPasswordEmail(null)
-          }
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Temporary password</DialogTitle>
-            <DialogDescription>
-              We generated a temporary password for{" "}
-              <span className="font-mono">{tempPasswordEmail}</span>. Share it with them
-              securely. They should change it on their next sign-in. We will not show it again.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="rounded-md border border-border bg-secondary/40 p-3 font-mono text-sm">
-            {tempPassword}
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                if (tempPassword) {
-                  navigator.clipboard.writeText(tempPassword)
-                  toast.success("Copied to clipboard.")
-                }
-              }}
-            >
-              <Copy className="mr-2 h-4 w-4" />
-              Copy
-            </Button>
-            <Button
-              onClick={() => {
-                setTempPassword(null)
-                setTempPasswordEmail(null)
-              }}
-            >
-              Done
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <AlertDialog
-        open={resetTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) setResetTarget(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Reset this member&apos;s password?</AlertDialogTitle>
-            <AlertDialogDescription>
-              We&apos;ll generate a new temporary password for{" "}
-              {resetTarget?.fullName ?? resetTarget?.email ?? "this user"} and show it to you once.
-              Their existing password will stop working immediately.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmResetPassword} disabled={isPending}>
-              Reset password
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
 
       <Dialog
         open={deleteTarget !== null}

@@ -13,6 +13,7 @@ import { format } from "date-fns"
 import { toast } from "sonner"
 import { getAuthorDisplayName, isDeletedAuthor } from "@/lib/users/display-name"
 import { isShieldQuarantinedItem } from "@/lib/moderation/content-shield.mjs"
+import { signAdminFamilyMediaItems } from "@/app/admin/media/actions"
 
 export type ModerationDefaultTab = "media" | "messages" | "comments"
 export type ModerationQueueLayout = "all-sections" | "single-section"
@@ -28,7 +29,7 @@ type MediaItem = {
   status: "pending" | "approved" | "rejected"
   rejection_reason: string | null
   created_at: string
-  profiles: { full_name: string | null; email: string | null } | null
+  profiles: { full_name: string | null } | null
 }
 
 type MessageItem = {
@@ -40,7 +41,7 @@ type MessageItem = {
   status: "pending" | "approved" | "rejected"
   rejection_reason: string | null
   created_at: string
-  profiles: { full_name: string | null; email: string | null } | null
+  profiles: { full_name: string | null } | null
 }
 
 type CommentItem = {
@@ -50,7 +51,7 @@ type CommentItem = {
   status: "pending" | "approved" | "rejected"
   rejection_reason?: string | null
   created_at: string
-  profiles: { full_name: string | null; email: string | null } | null
+  profiles: { full_name: string | null } | null
 }
 
 export interface ModerationQueueProps {
@@ -141,7 +142,7 @@ export function ModerationQueue({
     const scopedFromMedia = (status: "pending" | "approved" | "rejected") =>
       supabase
         .from("media")
-        .select("*, profiles(full_name, email)")
+        .select("*, profiles(full_name)")
         .eq("site_id", activeSiteId)
         .eq("status", status)
         .order("created_at", { ascending: status === "pending" })
@@ -149,7 +150,7 @@ export function ModerationQueue({
     const scopedFromMessages = (status: "pending" | "approved" | "rejected") =>
       supabase
         .from("messages")
-        .select("*, profiles(full_name, email)")
+        .select("*, profiles(full_name)")
         .eq("site_id", activeSiteId)
         .eq("status", status)
         .order("created_at", { ascending: status === "pending" })
@@ -157,7 +158,7 @@ export function ModerationQueue({
     const scopedFromComments = (status: "pending" | "approved" | "rejected") =>
       supabase
         .from("comments")
-        .select("*, profiles(full_name, email)")
+        .select("*, profiles(full_name)")
         .eq("site_id", activeSiteId)
         .eq("status", status)
         .order("created_at", { ascending: status === "pending" })
@@ -190,13 +191,28 @@ export function ModerationQueue({
       return { visible, hidden: list.length - visible.length }
     }
 
+    const signIfNeeded = async (rows: MediaItem[]) => {
+      if (!rows.some((r) => r.visibility === "family_only")) return rows
+      try {
+        return await signAdminFamilyMediaItems(activeSiteId, rows)
+      } catch {
+        return rows
+      }
+    }
+
+    const [signedPendingMedia, signedApprovedMedia, signedRejectedMedia] = await Promise.all([
+      mediaPendingRes.data ? signIfNeeded(mediaPendingRes.data as MediaItem[]) : Promise.resolve(null),
+      mediaApprovedRes.data ? signIfNeeded(mediaApprovedRes.data as MediaItem[]) : Promise.resolve(null),
+      mediaRejectedRes.data ? signIfNeeded(mediaRejectedRes.data as MediaItem[]) : Promise.resolve(null),
+    ])
+
     let hiddenByShield = 0
-    if (mediaPendingRes.data) {
-      const f = filterShielded(mediaPendingRes.data as MediaItem[])
+    if (signedPendingMedia) {
+      const f = filterShielded(signedPendingMedia)
       setPendingMedia(f.visible)
       hiddenByShield += f.hidden
     }
-    if (mediaApprovedRes.data) setApprovedMedia(mediaApprovedRes.data as MediaItem[])
+    if (signedApprovedMedia) setApprovedMedia(signedApprovedMedia)
     if (messagesPendingRes.data) {
       const f = filterShielded(messagesPendingRes.data as MessageItem[])
       setPendingMessages(f.visible)
@@ -209,8 +225,8 @@ export function ModerationQueue({
       hiddenByShield += f.hidden
     }
     if (commentsApprovedRes.data) setApprovedComments(commentsApprovedRes.data as CommentItem[])
-    if (mediaRejectedRes.data) {
-      const f = filterShielded(mediaRejectedRes.data as MediaItem[])
+    if (signedRejectedMedia) {
+      const f = filterShielded(signedRejectedMedia)
       setRejectedMedia(f.visible)
       hiddenByShield += f.hidden
     }

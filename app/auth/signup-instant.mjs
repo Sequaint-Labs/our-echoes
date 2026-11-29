@@ -3,16 +3,22 @@
 // action wrapper can both import it without pulling in next/headers.
 //
 // SECURITY:
+//   - Protected by optional Cloudflare Turnstile verification + rate limiting.
 //   - This helper returns a freshly generated random password to the same-origin
 //     client that just supplied the email. The client must use it immediately to
 //     `signInWithPassword`; it is never displayed or persisted client-side.
 //   - The plaintext password MUST NEVER be logged or written to activity_logs.
-//   - The "real" password setup happens later via the magic-link / reset-password
-//     flow.
+//   - Instant-signup accounts are marked `app_metadata.email_verified_by_link = false`
+//     until the user completes an email-link verification, gating memorial publish.
 
 import { randomBytes } from "node:crypto"
 
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const SIGNUP_IP_WINDOW_MS = 15 * 60 * 1000
+const SIGNUP_IP_LIMIT = 5
+const SIGNUP_EMAIL_WINDOW_MS = 15 * 60 * 1000
+const SIGNUP_EMAIL_LIMIT = 3
 
 export const SIGNUP_INSTANT_ERRORS = {
   invalid_email: "Please enter a valid email address.",
@@ -20,6 +26,8 @@ export const SIGNUP_INSTANT_ERRORS = {
   already_registered: "An account with that email already exists. Please sign in.",
   service_unavailable: "Server is missing Supabase service role credentials.",
   lookup_failed: "Could not verify email availability. Please try again.",
+  rate_limited: "Too many sign-up attempts. Please wait a few minutes and try again.",
+  turnstile_failed: "Please complete the human verification check.",
 }
 
 /**
@@ -31,37 +39,19 @@ export function generateInstantPassword() {
 }
 
 /**
- * @typedef {{
- *   ok: true,
- *   email: string,
- *   password: string,
- * } | { ok: false, error: string }} SignUpInstantResult
- */
-
-/**
  * Execute the instant-signup policy with injected dependencies.
- *
- * Flow:
- *   1. Validate trimmed email + non-empty fullName.
- *   2. Re-verify via the public-readable `profiles` table that the email is not
- *      already registered (authoritative; we never trust the client's earlier
- *      check from `checkEmailRegistered`).
- *   3. Generate a cryptographically strong random password.
- *   4. Use the service-role admin client to create the user with
- *      `email_confirm: true` (the admin API can do this regardless of the
- *      project's "Confirm email" toggle) and `user_metadata.full_name`.
- *   5. Append a `user_signup` activity log entry server-side.
- *   6. Return the one-shot password to the client to use for an immediate
- *      `signInWithPassword`.
- *
- * @returns {Promise<SignUpInstantResult>}
  */
-export async function signUpNewVisitorInstantWithDeps(deps, { email, fullName, firstName, lastName } = {}) {
+export async function signUpNewVisitorInstantWithDeps(
+  deps,
+  { email, fullName, firstName, lastName, turnstileToken, clientIp } = {},
+) {
   const {
     authClient,
     adminClientFactory,
     generatePassword = generateInstantPassword,
     logActivity,
+    verifyTurnstile,
+    checkRateLimit,
   } = deps
 
   const trimmedEmail = typeof email === "string" ? email.trim().toLowerCase() : ""
@@ -74,7 +64,50 @@ export async function signUpNewVisitorInstantWithDeps(deps, { email, fullName, f
     return { ok: false, error: SIGNUP_INSTANT_ERRORS.empty_name }
   }
 
-  const { data: existing, error: lookupError } = await authClient
+  if (typeof checkRateLimit === "function" && typeof clientIp === "string" && clientIp.trim()) {
+    const ipLimit = await checkRateLimit(`signup_instant:ip:${clientIp.trim()}`, {
+      limit: SIGNUP_IP_LIMIT,
+      windowMs: SIGNUP_IP_WINDOW_MS,
+    })
+    if (ipLimit && ipLimit.ok === false) {
+      return { ok: false, error: SIGNUP_INSTANT_ERRORS.rate_limited }
+    }
+  }
+
+  if (typeof verifyTurnstile === "function") {
+    const turnstileRes = await verifyTurnstile({
+      token: turnstileToken ?? null,
+      remoteIp: clientIp ?? null,
+    })
+    if (!turnstileRes?.ok) {
+      return {
+        ok: false,
+        error: turnstileRes?.error || SIGNUP_INSTANT_ERRORS.turnstile_failed,
+      }
+    }
+  }
+
+  if (typeof checkRateLimit === "function") {
+    const emailLimit = await checkRateLimit(`signup_instant:email:${trimmedEmail}`, {
+      limit: SIGNUP_EMAIL_LIMIT,
+      windowMs: SIGNUP_EMAIL_WINDOW_MS,
+    })
+    if (emailLimit && emailLimit.ok === false) {
+      return { ok: false, error: SIGNUP_INSTANT_ERRORS.rate_limited }
+    }
+  }
+
+  let admin
+  try {
+    admin = adminClientFactory()
+  } catch {
+    return { ok: false, error: SIGNUP_INSTANT_ERRORS.service_unavailable }
+  }
+
+  // `profiles.email` is revoked from anon/authenticated roles to prevent enumeration,
+  // so uniqueness lookup runs through the service-role client.
+  const lookupClient = typeof admin.from === "function" ? admin : authClient
+  const { data: existing, error: lookupError } = await lookupClient
     .from("profiles")
     .select("id")
     .eq("email", trimmedEmail)
@@ -87,20 +120,21 @@ export async function signUpNewVisitorInstantWithDeps(deps, { email, fullName, f
     return { ok: false, error: SIGNUP_INSTANT_ERRORS.already_registered }
   }
 
-  let admin
-  try {
-    admin = adminClientFactory()
-  } catch {
-    return { ok: false, error: SIGNUP_INSTANT_ERRORS.service_unavailable }
-  }
-
   const password = generatePassword()
 
   const { data, error } = await admin.auth.admin.createUser({
     email: trimmedEmail,
     password,
     email_confirm: true,
-    user_metadata: { full_name: trimmedName, first_name: firstName ?? null, last_name: lastName ?? null },
+    user_metadata: {
+      full_name: trimmedName,
+      first_name: firstName ?? null,
+      last_name: lastName ?? null,
+    },
+    app_metadata: {
+      signup_method: "instant",
+      email_verified_by_link: false,
+    },
   })
 
   if (error) {

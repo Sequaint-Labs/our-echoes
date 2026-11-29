@@ -36,13 +36,13 @@ export default function TermsOfServicePage() {
             <section className="space-y-2">
               <h2 className="text-lg font-semibold text-foreground">Memorial stewardship &amp; Dispute Hold</h2>
               <p>
-                The account that creates a memorial serves as its <strong>Primary Steward</strong> and is protected from
+                The account that creates a memorial serves as its <strong>Primary Steward</strong>{" "}and is protected from
                 removal or demotion by invited co-admins. Primary Stewards may designate a <strong>Backup Steward</strong>{" "}
                 email for continuity and succession.
               </p>
               <p>
                 If a good-faith stewardship disagreement or next-of-kin claim arises, Sequaint Labs Trust &amp; Safety
-                may place a memorial under a <strong>Dispute Hold (Freeze Edits)</strong> while ownership or family
+                may place a memorial under a <strong>Dispute Hold (Freeze Edits)</strong>{" "}while ownership or family
                 authorization is verified. During a Dispute Hold, previously approved memories remain preserved online
                 while destructive edits, member removals, unpublishing, deletion, and privacy setting changes are frozen.
               </p>

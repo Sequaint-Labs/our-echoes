@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security or Privacy Vulnerability
+    url: https://github.com/Sequaint-Labs/our-echoes/security/advisories/new
+    about: Please report RLS, privacy, auth, or security issues privately — never in a public issue.
+  - name: General Questions & Stewardship
+    url: https://www.ourechoes.org/our-story
+    about: Learn about OurEchoes.org or email hello@sequaint.com.
