@@ -19,6 +19,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { toast } from "sonner"
 import { Camera, FileText, Upload, X, Eye, Lock } from "lucide-react"
 import { ensureContributorMembership } from "@/app/actions/ensure-contributor"
+import { screenSubmittedContributionAction } from "@/app/actions/reports"
 import { validateMediaFile } from "@/lib/media/client-image-prep-core.mjs"
 import { prepareImageForUpload } from "@/lib/media/client-image-prep"
 
@@ -281,6 +282,7 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
       const dbVisibility = visibilityForDb(mediaVisibility)
       const uploadBucket =
         dbVisibility === "family_only" ? FAMILY_MEDIA_BUCKET : MEMORIAL_MEDIA_BUCKET
+      let anyMediaQuarantined = false
 
       for (let i = 0; i < files.length; i++) {
         const rawFile = files[i]
@@ -289,6 +291,11 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
         const fileExt = file.name.split(".").pop() || (isVideo ? "mp4" : "jpg")
         const fileName = `${userId}/${Date.now()}-${i}.${fileExt}`
         const uploadedPaths: string[] = []
+        let insertedMedia: { id: string } | null = null
+        let captionText = ""
+        let title = ""
+        let mediaType: "photo" | "video" = "photo"
+        let thumbnailUrl: string | null = null
 
         try {
           // Upload to Supabase Storage
@@ -308,7 +315,6 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
             .getPublicUrl(fileName)
 
           // Generate and upload thumbnail for videos
-          let thumbnailUrl: string | null = null
           if (file.type.startsWith("video/")) {
             const thumbnailBlob = await generateVideoThumbnail(file)
             if (thumbnailBlob) {
@@ -329,16 +335,16 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
             }
           }
 
-          const captionText = (mediaCaptions[i] || "").trim()
+          captionText = (mediaCaptions[i] || "").trim()
           const locationText = (mediaLocations[i] || "").trim()
           const dateText = (mediaDates[i] || "").trim()
           const stem = file.name.replace(/\.[^.]+$/, "").trim()
-          const title =
+          title =
             stem || (file.type.startsWith("video/") ? "Video" : "Photo")
 
           // Create media record (see scripts/001_create_schema.sql)
-          const mediaType = file.type.startsWith("video/") ? "video" : "photo"
-          const { data: insertedMedia, error: insertError } = await supabase
+          mediaType = file.type.startsWith("video/") ? "video" : "photo"
+          const { data: mediaRow, error: insertError } = await supabase
             .from("media")
             .insert({
               site_id: siteId,
@@ -360,31 +366,54 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
           if (insertError) {
             throw insertError
           }
-
-          await logContributionActivity({
-            action: "media_upload",
-            targetType: "media",
-            targetId: insertedMedia?.id || null,
-            details: {
-              mediaType,
-              title,
-              status,
-              visibility: dbVisibility,
-              hasThumbnail: Boolean(thumbnailUrl),
-              relatedContentType: "media",
-              relatedContentId: insertedMedia?.id || null,
-            },
-          })
+          insertedMedia = mediaRow
         } catch (fileErr) {
           if (uploadedPaths.length > 0) {
             await supabase.storage.from(uploadBucket).remove(uploadedPaths).catch(() => {})
           }
           throw fileErr
         }
+
+        let itemQuarantined = false
+        if (insertedMedia?.id) {
+          try {
+            const screenRes = await screenSubmittedContributionAction({
+              siteId,
+              contentType: "media",
+              contentId: insertedMedia.id,
+              title,
+              text: captionText || null,
+              pageUrl: typeof window !== "undefined" ? window.location.href : null,
+            })
+            itemQuarantined = Boolean(screenRes?.quarantined)
+            if (itemQuarantined) {
+              anyMediaQuarantined = true
+            }
+          } catch {
+            // Screening failure must never block or leak internal signals.
+          }
+        }
+
+        const effectiveStatus = itemQuarantined ? "pending" : status
+        await logContributionActivity({
+          action: "media_upload",
+          targetType: "media",
+          targetId: insertedMedia?.id || null,
+          details: {
+            mediaType,
+            title,
+            status: effectiveStatus,
+            visibility: dbVisibility,
+            hasThumbnail: Boolean(thumbnailUrl),
+            relatedContentType: "media",
+            relatedContentId: insertedMedia?.id || null,
+          },
+        })
       }
 
+      const finalDisplayStatus = anyMediaQuarantined ? "pending" : status
       toast.success(
-        status === "approved"
+        finalDisplayStatus === "approved"
           ? "Media uploaded and published."
           : "Media uploaded successfully! It will be visible after approval.",
       )
@@ -459,13 +488,31 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
 
       if (error) throw error
 
+      let messageQuarantined = false
+      if (insertedMessage?.id) {
+        try {
+          const screenRes = await screenSubmittedContributionAction({
+            siteId,
+            contentType: "message",
+            contentId: insertedMessage.id,
+            title: messageTitle.trim(),
+            text: messageContent.trim(),
+            pageUrl: typeof window !== "undefined" ? window.location.href : null,
+          })
+          messageQuarantined = Boolean(screenRes?.quarantined)
+        } catch {
+          // Screening failure must never block or leak internal signals.
+        }
+      }
+
+      const effectiveStatus = messageQuarantined ? "pending" : status
       await logContributionActivity({
         action: "message_submit",
         targetType: "message",
         targetId: insertedMessage?.id || null,
         details: {
           title: messageTitle.trim(),
-          status,
+          status: effectiveStatus,
           visibility: visibilityForDb(messageVisibility),
           relatedContentType: "message",
           relatedContentId: insertedMessage?.id || null,
@@ -473,7 +520,7 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
       })
 
       toast.success(
-        status === "approved"
+        effectiveStatus === "approved"
           ? "Message published."
           : "Message submitted successfully! It will be visible after approval.",
       )

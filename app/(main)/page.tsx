@@ -1,3 +1,4 @@
+import type { Metadata } from "next"
 import Image from "next/image"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
@@ -13,6 +14,7 @@ import { getOriginStorySettings } from "@/lib/platform-settings/origin-story"
 import { memorialDisplayName } from "@/lib/site-display/memorial-display-name"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
 import { formatMemorialDateRange, getMemorialBasics } from "@/lib/site-settings/memorial-basics"
+import { resolveMemorialPageMetadata } from "@/lib/seo/memorial-metadata"
 import { getAuthorDisplayName } from "@/lib/users/display-name"
 
 const RECENT_MEMORIES_MAX = 8
@@ -229,7 +231,13 @@ async function getSignedInUserMemorials(): Promise<AccessibleMemorialItem[]> {
 }
 
 type HomePageProps = {
-  searchParams?: Promise<Record<string, string | string[] | undefined>> | Record<string, string | string[] | undefined>
+  searchParams?:
+    | Promise<Record<string, string | string[] | undefined>>
+    | Record<string, string | string[] | undefined>
+}
+
+export async function generateMetadata({ searchParams }: HomePageProps): Promise<Metadata> {
+  return resolveMemorialPageMetadata("/", searchParams)
 }
 
 export default async function HomePage({ searchParams }: HomePageProps) {

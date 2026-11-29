@@ -1,3 +1,4 @@
+import type { Metadata } from "next"
 import { cookies } from "next/headers"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
@@ -13,6 +14,7 @@ import {
   PREVIEW_VISITOR_COOKIE_NAME,
 } from "@/lib/tenancy/preview-cookie"
 import { getMemorialBasics } from "@/lib/site-settings/memorial-basics"
+import { resolveMemorialPageMetadata } from "@/lib/seo/memorial-metadata"
 
 type ProfileRelation = { full_name: string | null } | Array<{ full_name: string | null }> | null
 
@@ -22,11 +24,6 @@ const normalizeProfile = (
   const profile = Array.isArray(profiles) ? profiles[0] ?? null : profiles
   if (!profile) return null
   return { full_name: profile.full_name }
-}
-
-export const metadata = {
-  title: "Messages & Tributes",
-  description: "Read heartfelt messages and tributes shared in memory",
 }
 
 async function getMessages(siteId: string | null, canViewFamily: boolean = false) {
@@ -90,7 +87,13 @@ async function getCommentCounts(messageIds: string[], siteId: string | null) {
 }
 
 type MessagesPageProps = {
-  searchParams?: Record<string, string | string[] | undefined>
+  searchParams?:
+    | Promise<Record<string, string | string[] | undefined>>
+    | Record<string, string | string[] | undefined>
+}
+
+export async function generateMetadata({ searchParams }: MessagesPageProps): Promise<Metadata> {
+  return resolveMemorialPageMetadata("/messages", searchParams)
 }
 
 export default async function MessagesPage({ searchParams }: MessagesPageProps) {

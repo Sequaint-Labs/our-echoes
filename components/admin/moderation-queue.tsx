@@ -12,6 +12,7 @@ import { Check, X, Eye, Clock, EyeOff, Trash2, AlertTriangle } from "lucide-reac
 import { format } from "date-fns"
 import { toast } from "sonner"
 import { getAuthorDisplayName, isDeletedAuthor } from "@/lib/users/display-name"
+import { isShieldQuarantinedItem } from "@/lib/moderation/content-shield.mjs"
 import { signAdminFamilyMediaItems } from "@/app/admin/media/actions"
 
 export type ModerationDefaultTab = "media" | "messages" | "comments"
@@ -48,6 +49,7 @@ type CommentItem = {
   comment_text: string
   content_type: string
   status: "pending" | "approved" | "rejected"
+  rejection_reason?: string | null
   created_at: string
   profiles: { full_name: string | null } | null
 }
@@ -84,6 +86,7 @@ export function ModerationQueue({
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [itemToDelete, setItemToDelete] = useState<MediaItem | MessageItem | CommentItem | null>(null)
   const [deleteType, setDeleteType] = useState<"media" | "message" | "comment">("media")
+  const [shieldHiddenCount, setShieldHiddenCount] = useState(0)
   const supabase = createClient()
 
   const sendNotification = async (
@@ -131,6 +134,7 @@ export function ModerationQueue({
       setPendingComments([])
       setApprovedComments([])
       setRejectedComments([])
+      setShieldHiddenCount(0)
       setLoading(false)
       return
     }
@@ -181,6 +185,12 @@ export function ModerationQueue({
       scopedFromComments("rejected"),
     ])
 
+    const filterShielded = <T,>(rows: T[] | null | undefined): { visible: T[]; hidden: number } => {
+      const list = rows ?? []
+      const visible = list.filter((row) => !isShieldQuarantinedItem(row))
+      return { visible, hidden: list.length - visible.length }
+    }
+
     const signIfNeeded = async (rows: MediaItem[]) => {
       if (!rows.some((r) => r.visibility === "family_only")) return rows
       try {
@@ -196,15 +206,41 @@ export function ModerationQueue({
       mediaRejectedRes.data ? signIfNeeded(mediaRejectedRes.data as MediaItem[]) : Promise.resolve(null),
     ])
 
-    if (signedPendingMedia) setPendingMedia(signedPendingMedia)
+    let hiddenByShield = 0
+    if (signedPendingMedia) {
+      const f = filterShielded(signedPendingMedia)
+      setPendingMedia(f.visible)
+      hiddenByShield += f.hidden
+    }
     if (signedApprovedMedia) setApprovedMedia(signedApprovedMedia)
-    if (messagesPendingRes.data) setPendingMessages(messagesPendingRes.data)
+    if (messagesPendingRes.data) {
+      const f = filterShielded(messagesPendingRes.data as MessageItem[])
+      setPendingMessages(f.visible)
+      hiddenByShield += f.hidden
+    }
     if (messagesApprovedRes.data) setApprovedMessages(messagesApprovedRes.data)
-    if (commentsPendingRes.data) setPendingComments(commentsPendingRes.data as CommentItem[])
+    if (commentsPendingRes.data) {
+      const f = filterShielded(commentsPendingRes.data as CommentItem[])
+      setPendingComments(f.visible)
+      hiddenByShield += f.hidden
+    }
     if (commentsApprovedRes.data) setApprovedComments(commentsApprovedRes.data as CommentItem[])
-    if (signedRejectedMedia) setRejectedMedia(signedRejectedMedia)
-    if (messagesRejectedRes.data) setRejectedMessages(messagesRejectedRes.data as MessageItem[])
-    if (commentsRejectedRes.data) setRejectedComments(commentsRejectedRes.data as CommentItem[])
+    if (signedRejectedMedia) {
+      const f = filterShielded(signedRejectedMedia)
+      setRejectedMedia(f.visible)
+      hiddenByShield += f.hidden
+    }
+    if (messagesRejectedRes.data) {
+      const f = filterShielded(messagesRejectedRes.data as MessageItem[])
+      setRejectedMessages(f.visible)
+      hiddenByShield += f.hidden
+    }
+    if (commentsRejectedRes.data) {
+      const f = filterShielded(commentsRejectedRes.data as CommentItem[])
+      setRejectedComments(f.visible)
+      hiddenByShield += f.hidden
+    }
+    setShieldHiddenCount(hiddenByShield)
 
     setLoading(false)
   }, [supabase])
@@ -215,10 +251,7 @@ export function ModerationQueue({
 
   const handleApprove = async (id: string, type: "media" | "message" | "comment") => {
     const table = type === "media" ? "media" : type === "message" ? "messages" : "comments"
-    const payload =
-      type === "comment"
-        ? { status: "approved" as const }
-        : { status: "approved" as const, rejection_reason: null }
+    const payload = { status: "approved" as const, rejection_reason: null }
     const { error } = await supabase.from(table).update(payload).eq("id", id)
     if (error) {
       toast.error(error.message)
@@ -232,10 +265,7 @@ export function ModerationQueue({
 
   const handleUnpublish = async (id: string, type: "media" | "message" | "comment") => {
     const table = type === "media" ? "media" : type === "message" ? "messages" : "comments"
-    const payload =
-      type === "comment"
-        ? { status: "pending" as const }
-        : { status: "pending" as const, rejection_reason: null }
+    const payload = { status: "pending" as const, rejection_reason: null }
     const { error } = await supabase.from(table).update(payload).eq("id", id)
     if (error) {
       toast.error(error.message)
@@ -247,7 +277,7 @@ export function ModerationQueue({
 
   const handleMoveToPending = async (id: string, type: "media" | "message" | "comment") => {
     const table = type === "media" ? "media" : type === "message" ? "messages" : "comments"
-    const payload = type === "comment" ? { status: "pending" as const } : { status: "pending" as const, rejection_reason: null }
+    const payload = { status: "pending" as const, rejection_reason: null }
     const { error } = await supabase.from(table).update(payload).eq("id", id)
     if (error) {
       toast.error(error.message)
@@ -267,24 +297,16 @@ export function ModerationQueue({
     if (!selectedItem) return
 
     const table = actionType === "media" ? "media" : actionType === "message" ? "messages" : "comments"
-    if (actionType === "comment") {
-      const { error } = await supabase.from(table).update({ status: "rejected" }).eq("id", selectedItem.id)
-      if (error) {
-        toast.error(error.message)
-        return
-      }
-    } else {
-      const { error } = await supabase
-        .from(table)
-        .update({
-          status: "rejected",
-          rejection_reason: rejectReason || null,
-        })
-        .eq("id", selectedItem.id)
-      if (error) {
-        toast.error(error.message)
-        return
-      }
+    const { error } = await supabase
+      .from(table)
+      .update({
+        status: "rejected",
+        rejection_reason: rejectReason || null,
+      })
+      .eq("id", selectedItem.id)
+    if (error) {
+      toast.error(error.message)
+      return
     }
 
     // Send notification email
@@ -956,6 +978,19 @@ export function ModerationQueue({
         <h1 className="font-serif text-3xl text-foreground">{title}</h1>
         <p className="text-muted-foreground mt-1">{description}</p>
       </div>
+
+      {shieldHiddenCount > 0 && (
+        <Card className="border-muted bg-muted/40">
+          <CardContent className="flex items-start gap-3 py-3 text-sm text-muted-foreground">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+            <span>
+              Moderation Shield automatically withheld {shieldHiddenCount} high-risk submission
+              {shieldHiddenCount === 1 ? "" : "s"} from this queue so your family does not have to view them.
+              Our Trust &amp; Safety team reviews shielded items separately.
+            </span>
+          </CardContent>
+        </Card>
+      )}
 
       {totalPending > 0 && (
         <Card className="border-accent/30 bg-accent/5">

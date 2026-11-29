@@ -30,6 +30,13 @@ export async function proxy(request: NextRequest) {
     requestHeaders.delete(HOST_ROUTING_HEADERS.tenantSlug)
   }
 
+  const querySiteSlug = request.nextUrl.searchParams.get('site')?.trim().toLowerCase()
+  if (querySiteSlug) {
+    requestHeaders.set('x-oe-query-site', querySiteSlug)
+  } else {
+    requestHeaders.delete('x-oe-query-site')
+  }
+
   return await updateSession(request, requestHeaders)
 }
 

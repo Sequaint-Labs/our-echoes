@@ -86,6 +86,8 @@ export type ActivityAction =
   | "platform_origin_story_updated"
   | "site_suspended"
   | "site_reinstated"
+  | "site_dispute_hold_set"
+  | "site_dispute_hold_cleared"
   | "site_soft_deleted"
   | "site_reinstated_from_delete"
   | "site_hard_purged"

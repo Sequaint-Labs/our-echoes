@@ -10,6 +10,7 @@ import { AppPostHogProvider } from '@/components/analytics/posthog-provider'
 import { PostHogIdentify } from '@/components/analytics/posthog-identify'
 import { RouteProgressBar } from '@/components/loading/route-progress-bar'
 import { Toaster } from '@/components/ui/sonner'
+import { CANONICAL_PLATFORM_ORIGIN } from '@/lib/env/site-origin'
 import { getResolvedLayoutVersionForSite } from '@/lib/layouts/layout-version-catalog'
 import { getMemorialBasics } from '@/lib/site-settings/memorial-basics'
 import { resolveCurrentSite } from '@/lib/tenancy/site-resolver'
@@ -38,6 +39,7 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
+  metadataBase: new URL(CANONICAL_PLATFORM_ORIGIN),
   title: 'OurEchoes.org',
   description: 'Create and manage respectful memorial sites where families can share memories, photos, and tributes.',
   keywords: ['OurEchoes.org', 'memorial platform', 'tribute', 'memory sharing'],

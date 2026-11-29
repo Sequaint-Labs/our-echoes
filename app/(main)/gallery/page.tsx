@@ -1,3 +1,4 @@
+import type { Metadata } from "next"
 import { Suspense } from "react"
 import { cookies } from "next/headers"
 import Link from "next/link"
@@ -10,14 +11,18 @@ import { getMultipleHeartData } from "@/app/actions/hearts"
 import { signFamilyOnlyMediaItems } from "@/lib/authz/family-media-urls"
 import { canCurrentUserViewFamilyContent } from "@/lib/authz/family-visibility"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
+import { resolveMemorialPageMetadata } from "@/lib/seo/memorial-metadata"
 import {
   isVisitorPreviewForSite,
   PREVIEW_VISITOR_COOKIE_NAME,
 } from "@/lib/tenancy/preview-cookie"
 
-export const metadata = {
-  title: "Photo Gallery",
-  description: "Browse photos and videos shared in memory",
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>
+}): Promise<Metadata> {
+  return resolveMemorialPageMetadata("/gallery", searchParams)
 }
 
 type GalleryMediaItem = {
