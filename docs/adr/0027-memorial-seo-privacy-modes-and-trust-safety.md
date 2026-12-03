@@ -27,7 +27,7 @@ Sharing a published memorial link on WhatsApp, iMessage, or Facebook previously 
    - `screenSubmissionContent` (`lib/moderation/content-shield.mjs`) runs post-submission on media, messages, and comments, auto-quarantining scam links, severe harassment/slurs, and script/SQLi payloads with `[Moderation Shield]` into urgent `platform_reports`, and hiding quarantined items from grieving `Memorial Admin` queues while surfacing them to `Platform Owner` / `Platform Admin` at `/platform-admin/reports`.
    - `sites.created_by` (Primary Steward) cannot be removed, demoted, or suspended by other `Memorial Admin` co-admins (overrideable by `Platform Owner` / `Platform Admin`).
    - **Dispute Hold (Freeze Edits)** (`placeSiteDisputeHoldWithDeps` / `releaseSiteDisputeHoldWithDeps`) keeps previously approved memorial memories online while freezing `Memorial Admin` membership changes, unpublishing, self-deletion, and privacy updates during next-of-kin verification.
-   - Legal pages (`/privacy-policy`, `/terms-of-service`, `/acceptable-use`) name **Sequaint Labs** as data controller/operator and expose `privacy@ourechoes.org`, `trust@ourechoes.org`, and `legal@ourechoes.org` for GDPR and EU DSA notice-and-action compliance.
+   - Legal pages (`/privacy-policy`, `/terms-of-service`, `/acceptable-use`) name **Sequaint Labs** as data controller/operator and expose `hello@ourechoes.org` for GDPR and EU DSA notice-and-action compliance.
 
 4. **ECHO-46 Scope Split**:
    - Migration `20261124194000_echo45_46_privacy_reports_digests_quotas.sql` provisions `sites.storage_quota_bytes` and `public.notification_digest_queue` upfront; runtime digest cron/batching, upload quota enforcement, scheduled purge cron, and `/platform-admin/sites` RPC consolidation are deferred to a dedicated `ECHO-46` follow-up.
@@ -36,7 +36,7 @@ Sharing a published memorial link on WhatsApp, iMessage, or Facebook previously 
 
 - Shared memorials get rich portrait social cards without compromising unpublished, suspended, passcode-locked, or private memorials.
 - Bereaved families do not see traumatic troll payloads directly in `/admin/moderation` and cannot accidentally or maliciously lock out the Primary Steward or erase content under review.
-- Operators must apply migration `20261124194000_echo45_46_privacy_reports_digests_quotas.sql`, optionally configure `SITE_ACCESS_COOKIE_SECRET`, and ensure `privacy@ourechoes.org`, `trust@ourechoes.org`, and `legal@ourechoes.org` deliver to Sequaint Labs Trust & Safety.
+- Operators must apply migration `20261124194000_echo45_46_privacy_reports_digests_quotas.sql`, optionally configure `SITE_ACCESS_COOKIE_SECRET`, and ensure `hello@ourechoes.org` delivers to Sequaint Labs Trust & Safety.
 
 ## Links
 

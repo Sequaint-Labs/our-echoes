@@ -82,21 +82,14 @@ export default function TermsOfServicePage() {
             </section>
 
             <section className="space-y-2">
-              <h2 className="text-lg font-semibold text-foreground">Legal, copyright &amp; trust contacts</h2>
-              <ul className="list-disc space-y-1 pl-5">
-                <li>
-                  <strong>Legal, DMCA &amp; Copyright Notices:</strong>{" "}
-                  <a href="mailto:legal@ourechoes.org" className="underline">
-                    legal@ourechoes.org
-                  </a>
-                </li>
-                <li>
-                  <strong>Stewardship Disputes &amp; Trust &amp; Safety:</strong>{" "}
-                  <a href="mailto:trust@ourechoes.org" className="underline">
-                    trust@ourechoes.org
-                  </a>
-                </li>
-              </ul>
+              <h2 className="text-lg font-semibold text-foreground">Legal, copyright &amp; trust contact</h2>
+              <p>
+                For legal, DMCA/copyright notices, stewardship disputes, or Trust &amp; Safety inquiries, email{" "}
+                <a href="mailto:hello@ourechoes.org" className="underline">
+                  hello@ourechoes.org
+                </a>
+                .
+              </p>
             </section>
 
             <p className="text-xs">Last updated: 24 November 2026</p>

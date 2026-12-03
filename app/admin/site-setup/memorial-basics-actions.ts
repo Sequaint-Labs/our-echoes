@@ -16,11 +16,17 @@ export type SaveMemorialBasicsInput = {
   memorialBirthDate?: string
   memorialDeathDate?: string
   heroImageUrl?: string
+  aboutImageUrl?: string
   aboutSummary?: string
   heroQuote?: string
   aboutIntro?: string
   aboutBody?: string
+  aboutPoemTitle?: string
+  aboutPoemBody?: string
+  aboutPoemAttribution?: string
+  aboutFamilyNote?: string
   aboutServiceDetails?: string
+  footerTributeLine?: string
 }
 
 export type SaveMemorialBasicsResult =
@@ -52,6 +58,7 @@ export async function saveMemorialBasics(
     const siteQuery = effectiveSlug ? `?site=${encodeURIComponent(effectiveSlug)}` : ""
     revalidatePath(`/admin${siteQuery}`)
     revalidatePath(`/admin/site-setup${siteQuery}`)
+    revalidatePath("/", "layout")
     revalidatePath("/")
     revalidatePath("/about")
     if (result.slugChanged && result.oldSlug && result.oldSlug !== effectiveSlug) {

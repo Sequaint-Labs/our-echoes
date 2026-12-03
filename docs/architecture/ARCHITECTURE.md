@@ -77,10 +77,11 @@ The repository currently contains:
 - Platform routes are served on `ourechoes.org` and `www.ourechoes.org`.
 - Legacy `ourechoes.com` and `www.ourechoes.com` are permanently redirected to canonical `.org`.
 - `*.ourechoes.org` is treated as tenant host context when slug passes guard rails.
+- **Custom domains ([ADR-0026](../adr/0026-custom-domains-and-peter-memorial-parity.md))**: `public.site_domains` maps verified external hostnames (for example `peter.tudhopenelson.com`) to memorial sites via Vercel Domains API (`lib/domains/vercel-domains.ts`, `lib/domains/custom-domains-core.mjs`). `proxy.ts` and `lib/tenancy/site-resolver.ts` resolve `active` custom domains via `lib/domains/resolve-custom-domain.ts`, 308 public `GET`/`HEAD` requests from `<slug>.ourechoes.org` to an `active` `is_primary` custom domain (excluding `/admin`, `/api`, `/auth`, `/platform-admin`), and hand off custom-domain auth sessions from `www.ourechoes.org/auth/callback` to `/auth/handoff` via AES-256-GCM + HMAC-SHA256 tokens (`lib/auth/custom-domain-handoff.mjs`). Management UI lives at `/admin/site-settings` (`Memorial Admin`) and `/platform-admin/domains` (`Platform Owner` / `Platform Admin`).
 - Reserved or invalid tenant slugs (for example `www`, `admin`, `api`) are rejected from tenant resolution and redirected to canonical platform host.
 - Middleware sets normalized request headers for routing scope and tenant slug to support future tenant database resolution without changing URL structure in this phase.
 
-Related decision: [ADR-0002](../adr/0002-canonical-host-routing-foundation.md)
+Related decisions: [ADR-0002](../adr/0002-canonical-host-routing-foundation.md), [ADR-0026](../adr/0026-custom-domains-and-peter-memorial-parity.md)
 
 ### Tenancy and Authorization Baseline (Phase 3)
 
@@ -273,7 +274,7 @@ Related decision: [ADR-0023](../adr/0023-site-health-activity-and-reminder-workf
 
 Related decision: [ADR-0024](../adr/0024-visitor-behavior-only-and-profile-name-split.md)
 
-- **Custom domains** — letting memorial admins map their own hostname (e.g. `peter.tudhopenelson.com`) to a memorial site is on the roadmap and tracked in Linear as **ECHO-20**. The current platform serves memorials only on `<slug>.ourechoes.org` until that work lands.
+- **Custom domains** — implemented under **ECHO-20** ([ADR-0026](../adr/0026-custom-domains-and-peter-memorial-parity.md)); memorial admins manage domains in `/admin/site-settings` and platform operators govern all domains at `/platform-admin/domains`. Optional Peter parity fields (`about_image_url`, `about_poem_*`, `about_family_note`, `footer_tribute_line`) are supported in `memorial_basics`.
 
 ### Admin URL split and host routing
 
@@ -398,7 +399,7 @@ Related decision: [ADR-0024](../adr/0024-visitor-behavior-only-and-profile-name-
   - `living_person_or_fake` reports and newly published sites (`<= 7 days`) reaching `>= 3` distinct reporters (de-duplicated by authenticated user ID or anonymous reporter fingerprint) auto-escalate as urgent and apply a Dispute Hold.
   - Primary Steward (`sites.created_by`) cannot be removed, demoted, or suspended by invited `Memorial Admin` co-admins (`app/admin/members/site-member-lifecycle.mjs`).
   - Platform Admins can place or release **Dispute Hold (Freeze Edits)** (`placeSiteDisputeHoldWithDeps` / `releaseSiteDisputeHoldWithDeps` in `app/platform-admin/sites/site-lifecycle.mjs`), keeping approved memories online while blocking `Memorial Admin` membership mutations, unpublishing, self-deletion, and privacy changes.
-  - Legal pages (`/privacy-policy`, `/terms-of-service`, `/acceptable-use`) document Sequaint Labs as data controller/operator and provide `privacy@ourechoes.org`, `trust@ourechoes.org`, and `legal@ourechoes.org`.
+  - Legal pages (`/privacy-policy`, `/terms-of-service`, `/acceptable-use`) document Sequaint Labs as data controller/operator and provide `hello@ourechoes.org`.
 
 Related decision: [ADR-0027](../adr/0027-memorial-seo-privacy-modes-and-trust-safety.md)
 

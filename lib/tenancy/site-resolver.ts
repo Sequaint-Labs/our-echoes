@@ -1,7 +1,9 @@
 import "server-only"
 
+import { resolveCustomDomainToSlug } from "@/lib/domains/resolve-custom-domain"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { headers } from "next/headers"
+import { resolveHostRoutingContext } from "./host-routing"
 import { getTenantRequestContextFromHeaders } from "./request-context"
 
 export const FALLBACK_SITE_SLUG = "legacy"
@@ -117,6 +119,22 @@ export async function getRequestedSiteSlug(
 
   if (tenantSlug) {
     return { slug: tenantSlug, source: "tenant-host" }
+  }
+
+  const candidateHost = requestContext.resolvedHost ?? headerStore.get("host")
+  if (candidateHost) {
+    const routing = resolveHostRoutingContext(
+      new URL("https://www.ourechoes.org"),
+      candidateHost,
+    )
+    if (routing.reason === "custom-domain-candidate" && routing.hostname) {
+      const customSlug = normalizeSiteSlug(
+        await resolveCustomDomainToSlug(routing.hostname),
+      )
+      if (customSlug) {
+        return { slug: customSlug, source: "tenant-host" }
+      }
+    }
   }
 
   const requestedFromQuery = normalizeSiteSlug(
