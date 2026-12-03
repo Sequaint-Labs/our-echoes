@@ -4,6 +4,7 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { GoldFlourish } from "@/components/gold-flourish"
+import { HydrangeaCorner } from "@/components/hydrangea-decoration"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
 import { formatMemorialDateRange, getMemorialBasics } from "@/lib/site-settings/memorial-basics"
 import { resolveMemorialPageMetadata } from "@/lib/seo/memorial-metadata"
@@ -90,12 +91,25 @@ export default async function AboutPage({ searchParams }: AboutPageProps) {
   const rawHeroUrl = (basics.heroImageUrl ?? "").trim()
   const heroImageUrl =
     rawHeroUrl && !LEGACY_HERO_PLACEHOLDERS.has(rawHeroUrl) ? rawHeroUrl : null
+  const rawAboutUrl = (basics.aboutImageUrl ?? "").trim()
+  const portraitUrl =
+    (rawAboutUrl && !LEGACY_HERO_PLACEHOLDERS.has(rawAboutUrl) ? rawAboutUrl : null)
+    ?? heroImageUrl
+
   const dateRange = formatMemorialDateRange(basics)
   const aboutIntro = basics.aboutIntro
   const aboutBody = basics.aboutBody
+  const aboutPoemTitle = basics.aboutPoemTitle
+  const aboutPoemBody = basics.aboutPoemBody
+  const aboutPoemAttribution = basics.aboutPoemAttribution
+    ? basics.aboutPoemAttribution.replace(/^[—–-]\s*/, "").trim()
+    : null
+  const aboutFamilyNote = basics.aboutFamilyNote
   const aboutServiceDetails = basics.aboutServiceDetails
   const subtitle = basics.aboutSummary?.trim() || "Stories, dates, and family details"
   const bodyParagraphs = aboutBody ? splitParagraphs(aboutBody) : []
+  const poemStanzas = aboutPoemBody ? splitParagraphs(aboutPoemBody) : []
+  const familyParagraphs = aboutFamilyNote ? splitParagraphs(aboutFamilyNote) : []
 
   return (
     <div className="py-8 md:py-12">
@@ -111,9 +125,9 @@ export default async function AboutPage({ searchParams }: AboutPageProps) {
           <div className="flex flex-col md:flex-row gap-8 mb-12 items-center">
             <div className="relative">
               <div className="w-64 h-64 md:w-80 md:h-80 rounded-lg overflow-hidden border-4 border-gold/30 shadow-xl bg-secondary/40">
-                {heroImageUrl ? (
+                {portraitUrl ? (
                   <Image
-                    src={heroImageUrl}
+                    src={portraitUrl}
                     alt={personName}
                     width={320}
                     height={320}
@@ -135,6 +149,9 @@ export default async function AboutPage({ searchParams }: AboutPageProps) {
                   </div>
                 )}
               </div>
+              {portraitUrl ? (
+                <HydrangeaCorner position="bottom-right" className="opacity-50" />
+              ) : null}
             </div>
 
             <div className="flex-1 text-center md:text-left">
@@ -160,6 +177,55 @@ export default async function AboutPage({ searchParams }: AboutPageProps) {
                   {para}
                 </p>
               ))}
+            </div>
+          ) : null}
+
+          {poemStanzas.length > 0 ? (
+            <Card className="border-gold/20 mb-12 relative overflow-hidden">
+              <HydrangeaCorner position="bottom-left" className="opacity-30" />
+              <HydrangeaCorner position="bottom-right" className="opacity-30" />
+              <CardContent className="p-8 md:p-12">
+                {aboutPoemTitle ? (
+                  <h3 className="font-serif text-xl md:text-2xl font-semibold text-primary text-center mb-6">
+                    {aboutPoemTitle}
+                  </h3>
+                ) : null}
+                <div className="font-serif prose prose-lg max-w-2xl mx-auto text-center text-muted-foreground italic space-y-4">
+                  {poemStanzas.map((stanza, idx) => (
+                    <p key={idx} className="whitespace-pre-line">
+                      {stanza}
+                    </p>
+                  ))}
+                  {aboutPoemAttribution ? (
+                    <p className="mt-6 text-sm not-italic text-muted-foreground/70">
+                      — {aboutPoemAttribution}
+                    </p>
+                  ) : null}
+                </div>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {familyParagraphs.length > 0 ? (
+            <div className="mb-12">
+              <h3 className="text-xl md:text-2xl font-semibold text-primary text-center mb-6">
+                Beloved Family
+              </h3>
+              <GoldFlourish className="max-w-xs mx-auto mb-6" />
+              <div className="max-w-2xl mx-auto text-center text-muted-foreground space-y-4">
+                {familyParagraphs.map((para, idx) => (
+                  <p
+                    key={idx}
+                    className={
+                      idx === 0
+                        ? "text-lg whitespace-pre-line"
+                        : "text-muted-foreground/80 whitespace-pre-line"
+                    }
+                  >
+                    {para}
+                  </p>
+                ))}
+              </div>
             </div>
           ) : null}
 

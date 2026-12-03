@@ -21,6 +21,8 @@ const RESERVED_TENANT_SLUGS = new Set([
 ])
 
 const TENANT_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+const IPV4_LITERAL_PATTERN = /^(?:\d{1,3}\.){3}\d{1,3}$/
+const CUSTOM_FQDN_PATTERN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/
 
 export type HostRoutingResolution =
   | {
@@ -28,7 +30,7 @@ export type HostRoutingResolution =
       hostname: string
       tenantSlug: null
       redirectTo: null
-      reason: 'platform-host' | 'non-platform-host'
+      reason: 'platform-host' | 'non-platform-host' | 'custom-domain-candidate'
     }
   | {
       scope: 'tenant'
@@ -51,10 +53,18 @@ export type HostRoutingResolution =
 
 function normalizeHostname(hostHeader: string | null | undefined): string {
   if (!hostHeader) return ''
-  return hostHeader.split(':')[0].trim().toLowerCase().replace(/\.$/, '')
+  const trimmed = hostHeader.trim()
+  if (trimmed.startsWith('[')) {
+    const endBracket = trimmed.indexOf(']')
+    return endBracket > 1 ? trimmed.slice(1, endBracket).toLowerCase() : trimmed.toLowerCase()
+  }
+  if ((trimmed.match(/:/g) ?? []).length > 1) {
+    return trimmed.toLowerCase()
+  }
+  return trimmed.split(':')[0].trim().toLowerCase().replace(/\.$/, '')
 }
 
-function getCanonicalPlatformUrl(url: URL): URL {
+export function getCanonicalPlatformUrl(url: URL): URL {
   const redirectUrl = new URL(url.toString())
   redirectUrl.protocol = 'https:'
   redirectUrl.hostname = CANONICAL_REDIRECT_HOST
@@ -88,6 +98,23 @@ function isTenantSlugValid(slug: string): boolean {
 
 function isReservedTenantSlug(slug: string): boolean {
   return RESERVED_TENANT_SLUGS.has(slug)
+}
+
+function isCustomDomainCandidateHostname(hostname: string): boolean {
+  if (!hostname || hostname.length < 4 || hostname.length > 253) return false
+  if (IPV4_LITERAL_PATTERN.test(hostname) || hostname.includes(':')) return false
+  if (
+    hostname === 'vercel.app'
+    || hostname.endsWith('.vercel.app')
+    || hostname.endsWith('.local')
+    || hostname.endsWith('.invalid')
+    || hostname.endsWith(`.${CANONICAL_PLATFORM_HOST}`)
+    || hostname.endsWith('.ourechoes.com')
+    || hostname.endsWith('.localhost')
+  ) {
+    return false
+  }
+  return CUSTOM_FQDN_PATTERN.test(hostname)
 }
 
 export function resolveHostRoutingContext(
@@ -140,7 +167,9 @@ export function resolveHostRoutingContext(
       hostname,
       tenantSlug: null,
       redirectTo: null,
-      reason: 'non-platform-host',
+      reason: isCustomDomainCandidateHostname(hostname)
+        ? 'custom-domain-candidate'
+        : 'non-platform-host',
     }
   }
 
@@ -185,6 +214,38 @@ export function resolveHostRoutingContext(
     redirectTo: null,
     reason: 'tenant-host',
   }
+}
+
+export function shouldRedirectTenantSubdomainToPrimaryCustomDomain(input: {
+  hostname: string
+  method: string
+  pathname: string
+}): boolean {
+  const host = input.hostname.toLowerCase()
+  if (!host.endsWith(`.${CANONICAL_PLATFORM_HOST}`)) return false
+
+  const upperMethod = input.method.toUpperCase()
+  if (upperMethod !== 'GET' && upperMethod !== 'HEAD') return false
+
+  const path = input.pathname || '/'
+  const excludedPrefixes = ['/admin', '/api', '/auth', '/platform-admin']
+  for (const prefix of excludedPrefixes) {
+    if (path === prefix || path.startsWith(`${prefix}/`)) {
+      return false
+    }
+  }
+  return true
+}
+
+export function buildPrimaryCustomDomainRedirectUrl(
+  requestUrl: URL,
+  primaryHostname: string,
+): URL {
+  const target = new URL(requestUrl.toString())
+  target.protocol = 'https:'
+  target.hostname = primaryHostname.trim().toLowerCase().replace(/\.$/, '')
+  target.port = ''
+  return target
 }
 
 export const HOST_ROUTING_HEADERS = {

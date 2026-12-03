@@ -6,11 +6,16 @@ import { GoldFlourish } from "@/components/gold-flourish"
 import { EchoesMark } from "@/components/branding/echoes-mark"
 import { CANONICAL_PLATFORM_ORIGIN, getSiteOrigin } from "@/lib/env/site-origin"
 import { getOriginStorySettings } from "@/lib/platform-settings/origin-story"
+import { getMemorialBasics } from "@/lib/site-settings/memorial-basics"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
 
 export async function Footer() {
   const siteContext = await resolveCurrentSite()
-  const originStory = await getOriginStorySettings()
+  const [originStory, basics] = await Promise.all([
+    getOriginStorySettings(),
+    siteContext.site ? getMemorialBasics(siteContext.site.id) : Promise.resolve(null),
+  ])
+  const footerTributeLine = basics?.footerTributeLine ?? null
 
   const isTenantSubdomain = siteContext.source === "tenant-host"
   const canonicalOrigin = isTenantSubdomain ? getSiteOrigin() : null
@@ -26,6 +31,11 @@ export async function Footer() {
       <GoldFlourish />
       <div className="bg-secondary/45 py-10">
         <div className="container mx-auto px-4">
+          {siteContext.site && footerTributeLine ? (
+            <p className="mx-auto mb-5 max-w-2xl text-center font-serif text-sm md:text-base text-primary/90">
+              {footerTributeLine}
+            </p>
+          ) : null}
           <div className="mx-auto mb-6 max-w-3xl">
             <DignitySupportPrompt
               content={originStory}

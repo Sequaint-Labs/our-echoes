@@ -144,17 +144,17 @@ export default function PrivacyPolicyPage() {
               </p>
               <ul className="list-disc space-y-1 pl-5">
                 <li>
-                  <strong>Privacy &amp; Data Protection (GDPR):</strong>{" "}
-                  <a href="mailto:privacy@ourechoes.org" className="underline">
-                    privacy@ourechoes.org
+                  <strong>Privacy, GDPR &amp; Trust &amp; Safety contact:</strong>{" "}
+                  <a href="mailto:hello@ourechoes.org" className="underline">
+                    hello@ourechoes.org
                   </a>
                 </li>
                 <li>
-                  <strong>Urgent Safety, Living-Person Takedowns &amp; Disputes:</strong>{" "}
-                  <a href="mailto:trust@ourechoes.org" className="underline">
-                    trust@ourechoes.org
-                  </a>{" "}
-                  or the <em>Report a concern</em>{" "}link in any page footer
+                  <strong>Urgent safety or living-person reports:</strong>{" "}Use the <em>Report a concern</em>{" "}link in any page footer (or email{" "}
+                  <a href="mailto:hello@ourechoes.org" className="underline">
+                    hello@ourechoes.org
+                  </a>
+                  ).
                 </li>
               </ul>
             </section>

@@ -55,7 +55,7 @@ async function lookupSiteNotificationHost(
       .select("hostname")
       .eq("site_id", siteId)
       .eq("is_primary", true)
-      .eq("status", "live")
+      .eq("status", "active")
       .maybeSingle()
 
     if (!domainError && typeof domainData?.hostname === "string" && domainData.hostname.trim()) {

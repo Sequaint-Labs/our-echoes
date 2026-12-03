@@ -43,7 +43,13 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
   const [heroQuote, setHeroQuote] = useState(initial.heroQuote ?? "")
   const [aboutIntro, setAboutIntro] = useState(initial.aboutIntro ?? "")
   const [aboutBody, setAboutBody] = useState(initial.aboutBody ?? "")
+  const [aboutPoemTitle, setAboutPoemTitle] = useState(initial.aboutPoemTitle ?? "")
+  const [aboutPoemBody, setAboutPoemBody] = useState(initial.aboutPoemBody ?? "")
+  const [aboutPoemAttribution, setAboutPoemAttribution] = useState(initial.aboutPoemAttribution ?? "")
+  const [aboutFamilyNote, setAboutFamilyNote] = useState(initial.aboutFamilyNote ?? "")
   const [aboutServiceDetails, setAboutServiceDetails] = useState(initial.aboutServiceDetails ?? "")
+  const [footerTributeLine, setFooterTributeLine] = useState(initial.footerTributeLine ?? "")
+
   const [heroImageUrl, setHeroImageUrl] = useState(initial.heroImageUrl ?? "")
   const [heroFile, setHeroFile] = useState<File | null>(null)
   const [originalHeroFile, setOriginalHeroFile] = useState<File | null>(null)
@@ -52,12 +58,27 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
   const [showExternalUrl, setShowExternalUrl] = useState(false)
   const [previewBroken, setPreviewBroken] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  const [aboutImageUrl, setAboutImageUrl] = useState(initial.aboutImageUrl ?? "")
+  const [aboutFile, setAboutFile] = useState<File | null>(null)
+  const [originalAboutFile, setOriginalAboutFile] = useState<File | null>(null)
+  const [pendingAboutCropFile, setPendingAboutCropFile] = useState<File | null>(null)
+  const [aboutCropDialogOpen, setAboutCropDialogOpen] = useState(false)
+  const [showAboutExternalUrl, setShowAboutExternalUrl] = useState(false)
+  const [aboutPreviewBroken, setAboutPreviewBroken] = useState(false)
+  const aboutFileInputRef = useRef<HTMLInputElement | null>(null)
+
   const [isPending, startTransition] = useTransition()
   const hasLifeStoryContent = Boolean(
-    initial.aboutSummary?.trim()
+    initial.aboutImageUrl?.trim()
+    || initial.aboutSummary?.trim()
     || initial.heroQuote?.trim()
     || initial.aboutIntro?.trim()
-    || initial.aboutBody?.trim(),
+    || initial.aboutBody?.trim()
+    || initial.aboutPoemTitle?.trim()
+    || initial.aboutPoemBody?.trim()
+    || initial.aboutFamilyNote?.trim()
+    || initial.footerTributeLine?.trim(),
   )
   const hasServiceDetails = Boolean(initial.aboutServiceDetails?.trim())
   const [lifeStoryOpen, setLifeStoryOpen] = useState(hasLifeStoryContent)
@@ -73,6 +94,18 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
   }, [heroFilePreview])
   const rawPreview = heroFilePreview ?? heroImageUrl
   const previewUrl = !previewBroken && rawPreview ? rawPreview : ""
+
+  const aboutFilePreview = useMemo(
+    () => (aboutFile ? URL.createObjectURL(aboutFile) : null),
+    [aboutFile],
+  )
+  useEffect(() => {
+    if (!aboutFilePreview) return
+    return () => URL.revokeObjectURL(aboutFilePreview)
+  }, [aboutFilePreview])
+  const rawAboutPreview = aboutFilePreview ?? aboutImageUrl
+  const customAboutPreviewUrl = !aboutPreviewBroken && rawAboutPreview ? rawAboutPreview : ""
+  const effectiveAboutPreviewUrl = customAboutPreviewUrl || previewUrl
 
   useEffect(() => {
     if (slugDebounceRef.current) clearTimeout(slugDebounceRef.current)
@@ -207,6 +240,92 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
     if (fileInputRef.current) fileInputRef.current.value = ""
   }
 
+  const handleAboutFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null
+    if (!file) {
+      setPendingAboutCropFile(null)
+      return
+    }
+    setOriginalAboutFile(file)
+    setPendingAboutCropFile(file)
+    setAboutCropDialogOpen(true)
+    setAboutPreviewBroken(false)
+  }
+
+  const handleAboutCropConfirm = (cropped: File) => {
+    setAboutFile(cropped)
+    setPendingAboutCropFile(null)
+    setAboutCropDialogOpen(false)
+    setAboutPreviewBroken(false)
+  }
+
+  const handleAboutCropCancel = () => {
+    setAboutCropDialogOpen(false)
+    setPendingAboutCropFile(null)
+    if (!aboutFile) {
+      setOriginalAboutFile(null)
+      if (aboutFileInputRef.current) aboutFileInputRef.current.value = ""
+    }
+  }
+
+  const handleAboutRecrop = () => {
+    if (!originalAboutFile) return
+    setPendingAboutCropFile(originalAboutFile)
+    setAboutCropDialogOpen(true)
+  }
+
+  const handleCropExistingAboutUrl = async () => {
+    const url = aboutImageUrl.trim()
+    if (!url) return
+    try {
+      const response = await fetch(url, { mode: "cors" })
+      if (!response.ok) throw new Error(`Fetch ${response.status}`)
+      const blob = await response.blob()
+      const ext = (blob.type.split("/")[1] || "jpg").replace("jpeg", "jpg")
+      const file = new File([blob], `about-portrait.${ext}`, {
+        type: blob.type || "image/jpeg",
+      })
+      setOriginalAboutFile(file)
+      setPendingAboutCropFile(file)
+      setAboutCropDialogOpen(true)
+    } catch (error) {
+      console.error("Failed to load About portrait for cropping", error)
+      toast.error(
+        "Couldn't load that image for cropping (it may be on a host that blocks cross-origin reads). Re-upload the file to crop it.",
+      )
+    }
+  }
+
+  const handleRemoveAboutImage = () => {
+    setAboutFile(null)
+    setOriginalAboutFile(null)
+    setPendingAboutCropFile(null)
+    setAboutCropDialogOpen(false)
+    setAboutImageUrl("")
+    setAboutPreviewBroken(false)
+    if (aboutFileInputRef.current) aboutFileInputRef.current.value = ""
+  }
+
+  const uploadPortraitFile = async (file: File, folder: "hero" | "about") => {
+    const supabase = createClient()
+    const {
+      data: { user: authedUser },
+    } = await supabase.auth.getUser()
+    if (!authedUser) {
+      throw new Error("You must be signed in to upload an image.")
+    }
+    const ext = (file.name.split(".").pop() || "jpg").toLowerCase()
+    const path = `${authedUser.id}/${folder}/${siteId}-${Date.now()}.${ext}`
+    const { error: uploadErr } = await supabase.storage
+      .from(MEMORIAL_MEDIA_BUCKET)
+      .upload(path, file, { upsert: false })
+    if (uploadErr) {
+      throw new Error(`Image upload failed: ${uploadErr.message}`)
+    }
+    const { data: pub } = supabase.storage.from(MEMORIAL_MEDIA_BUCKET).getPublicUrl(path)
+    return pub.publicUrl
+  }
+
   const onSubmit = (event: React.FormEvent) => {
     event.preventDefault()
     if (!memorialName.trim()) {
@@ -215,33 +334,22 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
 
     startTransition(async () => {
       let nextHeroUrl = heroImageUrl
+      let nextAboutUrl = aboutImageUrl
 
       if (heroFile) {
         try {
-          const supabase = createClient()
-          // Storage RLS on memorial-media UPDATE/DELETE requires the first
-          // path segment to equal the uploader's auth.uid(). Without that,
-          // re-saving the hero leaks the previous file as orphan storage.
-          const {
-            data: { user: authedUser },
-          } = await supabase.auth.getUser()
-          if (!authedUser) {
-            toast.error("You must be signed in to upload an image.")
-            return
-          }
-          const ext = (heroFile.name.split(".").pop() || "jpg").toLowerCase()
-          const path = `${authedUser.id}/hero/${siteId}-${Date.now()}.${ext}`
-          const { error: uploadErr } = await supabase.storage
-            .from(MEMORIAL_MEDIA_BUCKET)
-            .upload(path, heroFile, { upsert: false })
-          if (uploadErr) {
-            toast.error(`Image upload failed: ${uploadErr.message}`)
-            return
-          }
-          const { data: pub } = supabase.storage.from(MEMORIAL_MEDIA_BUCKET).getPublicUrl(path)
-          nextHeroUrl = pub.publicUrl
+          nextHeroUrl = await uploadPortraitFile(heroFile, "hero")
         } catch (err) {
           toast.error(err instanceof Error ? err.message : "Image upload failed")
+          return
+        }
+      }
+
+      if (aboutFile) {
+        try {
+          nextAboutUrl = await uploadPortraitFile(aboutFile, "about")
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : "About portrait upload failed")
           return
         }
       }
@@ -256,11 +364,17 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
         memorialBirthDate: memorialBirthDate.trim(),
         memorialDeathDate: memorialDeathDate.trim(),
         heroImageUrl: nextHeroUrl.trim(),
+        aboutImageUrl: nextAboutUrl.trim(),
         aboutSummary: aboutSummary.trim(),
         heroQuote: heroQuote.trim(),
         aboutIntro: aboutIntro.trim(),
         aboutBody: aboutBody.trim(),
+        aboutPoemTitle: aboutPoemTitle.trim(),
+        aboutPoemBody: aboutPoemBody.trim(),
+        aboutPoemAttribution: aboutPoemAttribution.trim(),
+        aboutFamilyNote: aboutFamilyNote.trim(),
         aboutServiceDetails: aboutServiceDetails.trim(),
+        footerTributeLine: footerTributeLine.trim(),
       })
 
       if (!result.ok) {
@@ -272,6 +386,11 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
       setHeroFile(null)
       setOriginalHeroFile(null)
       if (fileInputRef.current) fileInputRef.current.value = ""
+
+      setAboutImageUrl(nextAboutUrl)
+      setAboutFile(null)
+      setOriginalAboutFile(null)
+      if (aboutFileInputRef.current) aboutFileInputRef.current.value = ""
 
       if (result.slugChanged && result.newSlug) {
         toast.success(
@@ -302,7 +421,7 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
       <CardHeader>
         <CardTitle>Memorial Basics</CardTitle>
         <CardDescription>
-          Edit the name, dates, memorial photo, and about summary shown to visitors.
+          Edit the name, dates, memorial photo, and about page sections shown to visitors.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -310,9 +429,6 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
           <div className="space-y-2">
             <Label>Memorial photo</Label>
             <div className="flex flex-col gap-3 md:flex-row md:items-start">
-              {/* Twin previews mirror the two public surfaces: the front-page
-                  oval and the about-page square. The same image is rendered
-                  with object-cover in both, matching the public pages. */}
               <div className="flex shrink-0 gap-3">
                 <div className="flex flex-col items-center gap-1">
                   <div
@@ -341,15 +457,18 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
                 </div>
                 <div className="flex flex-col items-center gap-1">
                   <div className="relative h-32 w-32 overflow-hidden rounded-lg border-2 border-gold/40 bg-secondary/40 shadow">
-                    {previewUrl ? (
+                    {effectiveAboutPreviewUrl ? (
                       <Image
-                        src={previewUrl}
+                        src={effectiveAboutPreviewUrl}
                         alt="About page square preview"
                         fill
                         sizes="128px"
                         unoptimized
                         className="object-cover object-center"
-                        onError={() => setPreviewBroken(true)}
+                        onError={() => {
+                          if (customAboutPreviewUrl) setAboutPreviewBroken(true)
+                          else setPreviewBroken(true)
+                        }}
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
@@ -358,7 +477,7 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
                     )}
                   </div>
                   <span className="text-11 text-muted-foreground">
-                    About page
+                    {customAboutPreviewUrl ? "About (custom)" : "About page"}
                   </span>
                 </div>
               </div>
@@ -488,9 +607,6 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
             label="Pronouns"
             disabled={isPending}
           />
-          {/* The legacy free-text Pronouns input has been replaced by the
-              shared dropdown; saved values that don't match the presets are
-              preserved by the shared field as the "Other..." option. */}
 
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
@@ -521,9 +637,102 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
             className="rounded-lg border border-border/70 p-4"
           >
             <summary className="cursor-pointer select-none text-base font-medium text-primary">
-              2. Life Story &amp; Quote (optional)
+              2. Life Story, Portrait &amp; Readings (optional)
             </summary>
             <div className="mt-4 space-y-4">
+              <div className="space-y-2">
+                <Label>About page square portrait (optional)</Label>
+                <p className="text-xs text-muted-foreground">
+                  Leave blank to reuse the front-page memorial photo, or upload a dedicated square portrait for the About page.
+                </p>
+                <div className="flex flex-col gap-3 md:flex-row md:items-start">
+                  <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-lg border-2 border-gold/40 bg-secondary/40 shadow">
+                    {customAboutPreviewUrl ? (
+                      <Image
+                        src={customAboutPreviewUrl}
+                        alt="Dedicated About page portrait preview"
+                        fill
+                        sizes="112px"
+                        unoptimized
+                        className="object-cover object-center"
+                        onError={() => setAboutPreviewBroken(true)}
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center px-2 text-center text-11 text-muted-foreground">
+                        Using front-page photo
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1 space-y-2">
+                    <Input
+                      ref={aboutFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleAboutFile}
+                      disabled={isPending}
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleRemoveAboutImage}
+                        disabled={isPending || (!customAboutPreviewUrl && !aboutFile && !aboutImageUrl)}
+                      >
+                        Remove About portrait
+                      </Button>
+                      {originalAboutFile ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={handleAboutRecrop}
+                          disabled={isPending}
+                        >
+                          Re-crop
+                        </Button>
+                      ) : aboutImageUrl.trim() ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={handleCropExistingAboutUrl}
+                          disabled={isPending}
+                        >
+                          Crop image
+                        </Button>
+                      ) : null}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setShowAboutExternalUrl((v) => !v)}
+                        disabled={isPending}
+                      >
+                        {showAboutExternalUrl ? "Hide URL field" : "Use external URL"}
+                      </Button>
+                    </div>
+                    {showAboutExternalUrl ? (
+                      <Input
+                        type="url"
+                        placeholder="https://example.com/about-portrait.jpg"
+                        value={aboutImageUrl}
+                        onChange={(e) => {
+                          setAboutImageUrl(e.target.value)
+                          setAboutFile(null)
+                          setOriginalAboutFile(null)
+                          setPendingAboutCropFile(null)
+                          setAboutCropDialogOpen(false)
+                          setAboutPreviewBroken(false)
+                          if (aboutFileInputRef.current) aboutFileInputRef.current.value = ""
+                        }}
+                        disabled={isPending}
+                      />
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+
               <div className="space-y-2">
                 <Label htmlFor="aboutSummary">About summary</Label>
                 <Textarea
@@ -573,6 +782,79 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
                   disabled={isPending}
                 />
               </div>
+
+              <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-4">
+                <div>
+                  <h4 className="text-sm font-semibold text-primary">Reading or poem card</h4>
+                  <p className="text-xs text-muted-foreground">
+                    Optional framed serif reading, prayer, or poem displayed on the About page when the body is filled in.
+                  </p>
+                </div>
+                <div className="grid gap-3 md:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="aboutPoemTitle">Reading / poem title</Label>
+                    <Input
+                      id="aboutPoemTitle"
+                      value={aboutPoemTitle}
+                      onChange={(e) => setAboutPoemTitle(e.target.value)}
+                      maxLength={300}
+                      placeholder="e.g. Build Me a Son"
+                      disabled={isPending}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="aboutPoemAttribution">Author / attribution</Label>
+                    <Input
+                      id="aboutPoemAttribution"
+                      value={aboutPoemAttribution}
+                      onChange={(e) => setAboutPoemAttribution(e.target.value)}
+                      maxLength={300}
+                      placeholder="e.g. General Douglas MacArthur"
+                      disabled={isPending}
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="aboutPoemBody">Reading / poem body</Label>
+                  <Textarea
+                    id="aboutPoemBody"
+                    value={aboutPoemBody}
+                    onChange={(e) => setAboutPoemBody(e.target.value)}
+                    rows={7}
+                    maxLength={10000}
+                    placeholder="Separate stanzas with a blank line."
+                    disabled={isPending}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="aboutFamilyNote">Beloved Family note</Label>
+                <Textarea
+                  id="aboutFamilyNote"
+                  value={aboutFamilyNote}
+                  onChange={(e) => setAboutFamilyNote(e.target.value)}
+                  rows={4}
+                  maxLength={5000}
+                  placeholder="Optional Beloved Family section shown above Celebration of Life."
+                  disabled={isPending}
+                />
+              </div>
+
+              <div className="space-y-2 border-t pt-4">
+                <Label htmlFor="footerTributeLine">Footer family tribute line</Label>
+                <Input
+                  id="footerTributeLine"
+                  value={footerTributeLine}
+                  onChange={(e) => setFooterTributeLine(e.target.value)}
+                  maxLength={500}
+                  placeholder="e.g. A tribute by Elaine, Bryan, Nadine, and John. Made with love."
+                  disabled={isPending}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Optional personal dedication shown at the top of this memorial&apos;s footer.
+                </p>
+              </div>
             </div>
           </details>
 
@@ -609,6 +891,13 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
         defaultAspect={4 / 5}
         onCancel={handleCropCancel}
         onConfirm={handleCropConfirm}
+      />
+      <ImageCropDialog
+        open={aboutCropDialogOpen}
+        file={pendingAboutCropFile}
+        defaultAspect={1}
+        onCancel={handleAboutCropCancel}
+        onConfirm={handleAboutCropConfirm}
       />
     </Card>
   )

@@ -1,16 +1,8 @@
-// Memorial basics lifecycle (name, pronouns, dates, hero image, about, slug).
+// Memorial basics lifecycle (name, pronouns, dates, portraits, about, footer tribute, slug).
 // Pure ESM core so node:test can exercise without next/headers.
 //
-// Authorization: caller must be a Memorial Owner / Memorial Admin of the
-// target site, or an active (not suspended) Platform Owner / Platform Admin.
-// Changing the site slug (subdomain) is more restrictive: only Memorial
-// Owner or Platform Owner / Platform Admin.
-//
-// TODO(slug-alias): old subdomains 404 immediately after a rename. A future
-// pass should add a `site_slug_aliases` table (slug → site_id, with
-// retired_at) and wire it into `lib/tenancy/site-resolver.ts` so a freshly
-// renamed site keeps responding on its previous host until visitors update
-// their bookmarks.
+// Authorization: caller must be a Memorial Admin of the target site, or an
+// active (not suspended) Platform Owner / Platform Admin.
 
 export const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 
@@ -35,19 +27,31 @@ const FIELD_MAP = [
   ["memorialBirthDate", "memorial_birth_date"],
   ["memorialDeathDate", "memorial_death_date"],
   ["heroImageUrl", "hero_image_url"],
+  ["aboutImageUrl", "about_image_url"],
   ["aboutSummary", "about_summary"],
   ["heroQuote", "hero_quote"],
   ["aboutIntro", "about_intro"],
   ["aboutBody", "about_body"],
+  ["aboutPoemTitle", "about_poem_title"],
+  ["aboutPoemBody", "about_poem_body"],
+  ["aboutPoemAttribution", "about_poem_attribution"],
+  ["aboutFamilyNote", "about_family_note"],
   ["aboutServiceDetails", "about_service_details"],
+  ["footerTributeLine", "footer_tribute_line"],
 ]
 
 const DATE_KEYS = new Set(["memorial_birth_date", "memorial_death_date"])
+const IMAGE_URL_KEYS = new Set(["hero_image_url", "about_image_url"])
 const MAX_LENGTHS = {
   hero_quote: 2000,
   about_intro: 10000,
   about_body: 10000,
+  about_poem_title: 300,
+  about_poem_body: 10000,
+  about_poem_attribution: 300,
+  about_family_note: 5000,
   about_service_details: 10000,
+  footer_tribute_line: 500,
 }
 
 const ERROR_MESSAGES = {
@@ -57,7 +61,7 @@ const ERROR_MESSAGES = {
   invalid_site: "A target site id is required.",
   invalid_field: "One or more fields are invalid.",
   invalid_date: "Dates must be in YYYY-MM-DD format.",
-  invalid_url: "Hero image URL must start with http(s):// or be empty.",
+  invalid_url: "Image URL must start with http(s):// or be empty.",
   invalid_length: "One or more fields exceed the maximum length.",
   invalid_slug: "Subdomain must use lowercase letters, numbers, and hyphens (3-63 chars).",
   reserved_slug: "That subdomain is reserved. Please choose another.",
@@ -113,9 +117,6 @@ async function getSiteRoles(authClient, siteId, userId) {
     if (relationMissing(error, "site_memberships")) return []
     throw error
   }
-  // Normalize legacy `memorial_owner` rows to `memorial_admin` during the
-  // consolidation transition. The CHECK constraint blocks new owner rows, but
-  // older databases may still have them until the migration runs.
   return (data ?? []).map((r) => {
     const role = String(r.role)
     return role === "memorial_owner" ? "memorial_admin" : role
@@ -135,7 +136,7 @@ function validateInput(input) {
       return { ok: false, error: memorialBasicsErrorMessage("invalid_date") }
     }
     if (
-      settingKey === "hero_image_url"
+      IMAGE_URL_KEYS.has(settingKey)
       && trimmed
       && !/^https?:\/\//i.test(trimmed)
       && !trimmed.startsWith("/")
@@ -287,24 +288,30 @@ export async function saveMemorialBasicsWithDeps(deps, input) {
         details: {
           changedKeys,
           hero_image_changed: changedKeys.includes("hero_image_url"),
+          about_image_changed: changedKeys.includes("about_image_url"),
         },
       })
     } catch (err) {
       console.error("[admin/site-setup/memorial-basics] log failed:", err)
     }
 
-    // Also log to site_activity_log for health tracking
     const actionType = changedKeys.includes("hero_image_url")
       ? "hero_image_updated"
-      : changedKeys.includes("about_summary")
+      : changedKeys.includes("about_summary") || changedKeys.includes("about_image_url")
         ? "about_updated"
         : "settings_updated"
-    admin.from("site_activity_log").insert({
-      site_id: siteId,
-      actor_id: user.id,
-      action_type: actionType,
-      metadata: { changedKeys },
-    }).then(() => {}, () => {})
+    try {
+      Promise.resolve(
+        admin.from("site_activity_log").insert({
+          site_id: siteId,
+          actor_id: user.id,
+          action_type: actionType,
+          metadata: { changedKeys },
+        }),
+      ).then(() => {}, () => {})
+    } catch {
+      // Ignore if site_activity_log is unavailable in isolated unit mocks.
+    }
   }
 
   if (deps.logActivity && slugChange) {

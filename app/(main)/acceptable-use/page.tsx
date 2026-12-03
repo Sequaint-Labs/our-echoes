@@ -65,21 +65,9 @@ export default function AcceptableUsePage() {
                   regardless of cookie consent choices.
                 </li>
                 <li>
-                  <strong>Urgent safety &amp; living-person takedowns:</strong>{" "}
-                  <a href="mailto:trust@ourechoes.org" className="underline">
-                    trust@ourechoes.org
-                  </a>
-                </li>
-                <li>
-                  <strong>Copyright, DMCA &amp; formal legal notices:</strong>{" "}
-                  <a href="mailto:legal@ourechoes.org" className="underline">
-                    legal@ourechoes.org
-                  </a>
-                </li>
-                <li>
-                  <strong>Privacy &amp; GDPR requests:</strong>{" "}
-                  <a href="mailto:privacy@ourechoes.org" className="underline">
-                    privacy@ourechoes.org
+                  <strong>Urgent safety, legal/copyright &amp; GDPR requests:</strong>{" "}
+                  <a href="mailto:hello@ourechoes.org" className="underline">
+                    hello@ourechoes.org
                   </a>
                 </li>
               </ul>

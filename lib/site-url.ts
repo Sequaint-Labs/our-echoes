@@ -1,7 +1,9 @@
+const CANONICAL_AUTH_ORIGIN = "https://www.ourechoes.org"
+
 /**
  * Magic links and PKCE must return to the same origin as the browser tab that
- * requested sign-in. Never use NEXT_PUBLIC_SITE_URL here. It is often set to
- * production in .env.local while developing on http://localhost:3000.
+ * requested sign-in when on platform hosts, or route via canonical auth handoff
+ * when initiated from an external custom domain.
  */
 export function getAuthSiteOrigin(): string {
   if (typeof window === "undefined") return ""
@@ -10,8 +12,7 @@ export function getAuthSiteOrigin(): string {
 
 /**
  * After /auth/callback, redirect on the same host the user used to open the
- * callback (localhost, production, or preview). Rewriting to NEXT_PUBLIC_SITE_URL
- * can bounce localhost to production and break sessions.
+ * callback (localhost, production, preview, or custom domain).
  */
 export function getSiteOriginFromRequest(requestUrl: URL): string {
   return requestUrl.origin
@@ -37,23 +38,58 @@ export function normalizePostAuthPath(raw: string | null | undefined): string {
   return p
 }
 
+export function isCustomDomainAuthOrigin(origin: string): boolean {
+  if (!origin) return false
+  try {
+    const parsed = new URL(origin)
+    const hostname = parsed.hostname.toLowerCase().replace(/\.$/, "")
+    if (
+      !hostname
+      || hostname === "localhost"
+      || hostname.endsWith(".localhost")
+      || hostname === "127.0.0.1"
+      || hostname === "::1"
+      || hostname === "ourechoes.org"
+      || hostname.endsWith(".ourechoes.org")
+      || hostname === "ourechoes.com"
+      || hostname.endsWith(".ourechoes.com")
+      || hostname === "vercel.app"
+      || hostname.endsWith(".vercel.app")
+    ) {
+      return false
+    }
+    return hostname.includes(".")
+  } catch {
+    return false
+  }
+}
+
 const DEFAULT_POST_LOGIN_PATH = "/"
 
 /**
  * Build redirect_to for Supabase email auth links.
  *
- * Supabase matches redirect URLs literally. For example:
- * https://example.com/auth/callback does not match
- * https://example.com/auth/callback?next=%2F
- *
- * When post-login path is "/", omit the query string.
- * Add each origin you use in Supabase Auth URL settings, including localhost.
+ * For third-party custom domains (which cannot be wildcarded in Supabase Auth
+ * redirect allowlists), routes via `https://www.ourechoes.org/auth/callback`
+ * with `handoff_host=<custom-domain>`, which verifies the OTP/code and
+ * transfers the session over a signed 60s handoff token to `/auth/handoff`.
  */
 export function getEmailAuthCallbackUrl(origin: string, nextPath: string): string {
   const trimmedOrigin = origin.endsWith("/") ? origin.slice(0, -1) : origin
-  const base = trimmedOrigin + "/auth/callback"
   const safe =
     nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : DEFAULT_POST_LOGIN_PATH
+
+  if (isCustomDomainAuthOrigin(trimmedOrigin)) {
+    const customHostname = new URL(trimmedOrigin).hostname.toLowerCase().replace(/\.$/, "")
+    const callbackUrl = new URL(`${CANONICAL_AUTH_ORIGIN}/auth/callback`)
+    callbackUrl.searchParams.set("handoff_host", customHostname)
+    if (safe !== DEFAULT_POST_LOGIN_PATH) {
+      callbackUrl.searchParams.set("next", safe)
+    }
+    return callbackUrl.toString()
+  }
+
+  const base = trimmedOrigin + "/auth/callback"
   if (safe === DEFAULT_POST_LOGIN_PATH) {
     return base
   }

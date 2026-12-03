@@ -185,7 +185,7 @@ Further documentation:
 - [x] Editorial storefront, Celebration of Life Service Kit (QR codes & slideshow), and full-resolution ZIP archive export
 - [x] Voluntary EUR Stripe donation flow and public `AGPL-3.0-only` open-source release
 - [x] Memorial privacy modes (`public`, `unlisted`, `passcode`, `members_only`), Moderation Shield, and Dispute Hold controls
-- [ ] Self-serve custom domain support for individual memorial sites
+- [x] Self-serve custom domain support for individual memorial sites
 - [ ] Optional activity digest notifications for Memorial Admins
 
 See the [open issues](https://github.com/Sequaint-Labs/our-echoes/issues) for proposed features, bug reports, and active discussions.

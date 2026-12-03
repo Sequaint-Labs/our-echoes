@@ -11,7 +11,7 @@ import { GoldFlourish, LeafDivider } from "@/components/gold-flourish"
 import { Spinner } from "@/components/ui/spinner"
 import { KeyRound, CheckCircle, ArrowLeft } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
-import { getAuthSiteOrigin } from "@/lib/site-url"
+import { getAuthSiteOrigin, getEmailAuthCallbackUrl, isCustomDomainAuthOrigin } from "@/lib/site-url"
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams()
@@ -35,9 +35,12 @@ function ResetPasswordForm() {
     startTransition(async () => {
       const supabase = createClient()
       const siteOrigin = getAuthSiteOrigin()
-      
+      const resetRedirectTo = isCustomDomainAuthOrigin(siteOrigin)
+        ? getEmailAuthCallbackUrl(siteOrigin, "/auth/update-password")
+        : `${siteOrigin}/auth/update-password`
+
       const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
-        redirectTo: `${siteOrigin}/auth/update-password`,
+        redirectTo: resetRedirectTo,
       })
 
       if (error) {

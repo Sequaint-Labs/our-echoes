@@ -28,7 +28,7 @@ const SAMPLE_BASICS = {
   memorialDeathDate: "2025-11-02",
   aboutSummary: "Beloved father, teacher, and gardener.",
   heroImageUrl:
-    "https://iyxztfezlmxluntvkotn.supabase.co/storage/v1/object/public/memorial-media/u/john.jpg",
+    "https://example.supabase.co/storage/v1/object/public/memorial-media/u/john.jpg",
 }
 
 test("formatMemorialLifeDates formats birth and death ISO dates cleanly", () => {
@@ -49,8 +49,8 @@ test("resolveSafePortraitUrl prevents SSRF while accepting Supabase storage and 
   assert.equal(resolveSafePortraitUrl("https://user:pass@peter.ourechoes.org/hero.jpg"), null)
   assert.equal(resolveSafePortraitUrl("https://peter.ourechoes.org:8443/hero.jpg"), null)
   assert.equal(
-    resolveSafePortraitUrl("https://iyxztfezlmxluntvkotn.supabase.co/storage/v1/object/public/memorial-media/u/hero.jpg"),
-    "https://iyxztfezlmxluntvkotn.supabase.co/storage/v1/object/public/memorial-media/u/hero.jpg",
+    resolveSafePortraitUrl("https://example.supabase.co/storage/v1/object/public/memorial-media/u/hero.jpg"),
+    "https://example.supabase.co/storage/v1/object/public/memorial-media/u/hero.jpg",
   )
   assert.equal(
     resolveSafePortraitUrl("https://peter.ourechoes.org/portrait.jpg"),

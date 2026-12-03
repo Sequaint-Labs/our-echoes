@@ -571,3 +571,42 @@ test("saveMemorialBasics: no candidates → no-op success", async () => {
   assert.deepEqual(r.changedKeys, [])
   assert.equal(admin.__log.upserts.length, 0)
 })
+
+test("saveMemorialBasics: Peter parity fields round-trip cleanly", async () => {
+  const admin = makeAdminClient()
+  const r = await saveMemorialBasicsWithDeps(
+    {
+      authClient: makeAuthClient({
+        userId: "u1",
+        siteRolesBySite: { "site-1": ["memorial_admin"] },
+      }),
+      adminClientFactory: () => admin,
+    },
+    {
+      siteId: "site-1",
+      aboutImageUrl: "https://example.com/about.png",
+      aboutPoemTitle: "Build Me a Son",
+      aboutPoemBody: "Stanza one.\n\nStanza two.",
+      aboutPoemAttribution: "General Douglas MacArthur",
+      aboutFamilyNote: "Survived by family.",
+      footerTributeLine: "Made with love.",
+    },
+  )
+  assert.equal(r.ok, true)
+  assert.deepEqual(
+    r.changedKeys.sort(),
+    [
+      "about_family_note",
+      "about_image_url",
+      "about_poem_attribution",
+      "about_poem_body",
+      "about_poem_title",
+      "footer_tribute_line",
+    ].sort(),
+  )
+  assert.equal(admin.__store["site-1"].about_image_url, "https://example.com/about.png")
+  assert.equal(admin.__store["site-1"].about_poem_title, "Build Me a Son")
+  assert.equal(admin.__store["site-1"].about_poem_attribution, "General Douglas MacArthur")
+  assert.equal(admin.__store["site-1"].about_family_note, "Survived by family.")
+  assert.equal(admin.__store["site-1"].footer_tribute_line, "Made with love.")
+})
