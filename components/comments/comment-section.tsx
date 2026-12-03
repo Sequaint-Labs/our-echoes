@@ -19,6 +19,7 @@ import {
 import type { User } from "@supabase/supabase-js"
 import { getAuthorDisplayName, isDeletedAuthor } from "@/lib/users/display-name"
 import { ensureContributorMembership } from "@/app/actions/ensure-contributor"
+import { screenSubmittedContributionAction } from "@/app/actions/reports"
 
 interface Comment {
   id: string
@@ -130,6 +131,15 @@ export function CommentSection({ contentType, contentId, variant = "light" }: Co
 
     setSubmitting(true)
 
+    if (resolvedSiteId) {
+      const membershipResult = await ensureContributorMembership(user.id, resolvedSiteId)
+      if (!membershipResult.ok) {
+        toast.error(membershipResult.error)
+        setSubmitting(false)
+        return
+      }
+    }
+
     const status = await moderationStatusForUser(supabase, user.id, resolvedSiteId)
 
     const insertPayload: Record<string, unknown> = {
@@ -165,7 +175,25 @@ export function CommentSection({ contentType, contentId, variant = "light" }: Co
       ensureContributorMembership(user.id, resolvedSiteId).catch(() => {})
     }
 
-    if (status === "approved" && row) {
+    let shieldQuarantined = false
+    if (row?.id) {
+      try {
+        const screenRes = await screenSubmittedContributionAction({
+          siteId: resolvedSiteId,
+          contentType: "comment",
+          contentId: row.id,
+          text: newComment.trim(),
+          pageUrl: typeof window !== "undefined" ? window.location.href : null,
+        })
+        shieldQuarantined = Boolean(screenRes?.quarantined)
+      } catch {
+        // Non-fatal fallback
+      }
+    }
+
+    if (shieldQuarantined) {
+      toast.success("Comment submitted for approval")
+    } else if (status === "approved" && row) {
       const comment = normalizeComment(row as RawComment)
       setComments((prev) => [...prev, comment])
       toast.success("Comment posted")
@@ -404,7 +432,7 @@ export function CommentSection({ contentType, contentId, variant = "light" }: Co
                               variant="ghost"
                               size="sm"
                               className={cn(
-                                "h-5 px-1 text-[10px]",
+                                "min-h-5 px-1 text-10",
                                 isDark ? "text-white/50 hover:text-white/80 hover:bg-white/10" : "text-muted-foreground hover:text-foreground"
                               )}
                             >

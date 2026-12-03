@@ -551,3 +551,97 @@ test("remove: still blocks the last Memorial Admin", async () => {
   assert.equal(r.ok, false)
   assert.match(r.error, /last remaining Memorial Admin/i)
 })
+
+test("resetPassword: rejects Memorial Admin (restricted to Platform Owner/Admin)", async () => {
+  const w = world({
+    members: [
+      { site_id: "s1", user_id: "ma-1", role: "memorial_admin" },
+      { site_id: "s1", user_id: "u9", role: "contributor" },
+    ],
+  })
+  const r = await resetSiteMemberPasswordWithDeps(
+    {
+      authClient: makeAuthClient({ userId: "ma-1", platformRoles: [] }),
+      adminClientFactory: () => makeAdmin(w),
+    },
+    { siteId: "s1", targetUserId: "u9" },
+  )
+  assert.equal(r.ok, false)
+  assert.match(r.error, /Only a Platform Admin can reset user passwords/i)
+})
+
+test("addOrUpdate: hides createdTempPassword from Memorial Admin for new user", async () => {
+  const w = world({
+    members: [{ site_id: "s1", user_id: "ma-1", role: "memorial_admin" }],
+  })
+  w.nextUserId = "u-new-mem"
+  const r = await addOrUpdateSiteMemberWithDeps(
+    {
+      authClient: makeAuthClient({ userId: "ma-1", platformRoles: [] }),
+      adminClientFactory: () => makeAdmin(w),
+      generateTempPassword: () => "SecretTemp123456",
+    },
+    { siteId: "s1", email: "family@example.com", role: "contributor" },
+  )
+  assert.equal(r.ok, true)
+  assert.equal(r.createdNewAccount, true)
+  assert.equal(r.createdTempPassword, null)
+})
+
+test("updateName: Memorial Admin blocked from renaming user who belongs to another site", async () => {
+  const w = world({
+    members: [
+      { site_id: "s1", user_id: "ma-1", role: "memorial_admin" },
+      { site_id: "s1", user_id: "u9", role: "contributor" },
+      { site_id: "s2", user_id: "u9", role: "memorial_admin" },
+    ],
+    profiles: [{ id: "u9", email: "u9@example.com", full_name: "Original Name" }],
+  })
+  const r = await updateSiteMemberNameWithDeps(
+    {
+      authClient: makeAuthClient({ userId: "ma-1", platformRoles: [] }),
+      adminClientFactory: () => makeAdmin(w),
+    },
+    { siteId: "s1", targetUserId: "u9", fullName: "Hijacked Name" },
+  )
+  assert.equal(r.ok, false)
+  assert.match(r.error, /belongs to multiple memorials/i)
+  assert.equal(w.profiles[0].full_name, "Original Name")
+
+  const platformRes = await updateSiteMemberNameWithDeps(
+    {
+      authClient: makeAuthClient(platformOwner()),
+      adminClientFactory: () => makeAdmin(w),
+    },
+    { siteId: "s1", targetUserId: "u9", fullName: "Platform Updated" },
+  )
+  assert.equal(platformRes.ok, true)
+  assert.equal(w.profiles[0].full_name, "Platform Updated")
+})
+
+test("addOrUpdate: paginated lookup finds existing user on page 2 (>200 users)", async () => {
+  const w = world({
+    members: [{ site_id: "s1", user_id: "ma-1", role: "memorial_admin" }],
+  })
+  const admin = makeAdmin(w)
+  const page1 = Array.from({ length: 200 }, (_, i) => ({
+    id: `u-p1-${i}`,
+    email: `user${i}@example.com`,
+  }))
+  const page2 = [{ id: "u-page2", email: "page2@example.com" }]
+  admin.auth.admin.listUsers = async ({ page }) => ({
+    data: { users: page === 1 ? page1 : page === 2 ? page2 : [] },
+    error: null,
+  })
+  const r = await addOrUpdateSiteMemberWithDeps(
+    {
+      authClient: makeAuthClient({ userId: "ma-1", platformRoles: [] }),
+      adminClientFactory: () => admin,
+    },
+    { siteId: "s1", email: "page2@example.com", role: "contributor" },
+  )
+  assert.equal(r.ok, true)
+  assert.equal(r.targetUserId, "u-page2")
+  assert.equal(r.createdNewAccount, false)
+  assert.equal(w.calls.filter((c) => c.op === "createUser").length, 0)
+})

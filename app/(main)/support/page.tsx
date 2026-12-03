@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { ExternalLink } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { getOriginStorySettings } from "@/lib/platform-settings/origin-story"
 import { shouldRenderOriginSurface } from "@/lib/origin-story/visibility.mjs"
@@ -23,17 +24,17 @@ export default async function SupportPage({ searchParams }: SupportPageProps) {
           <CardHeader>
             <CardTitle className="text-3xl text-primary">Support OurEchoes.org</CardTitle>
             <CardDescription>
-              Voluntary donations keep memorials free and ad-free. Every contribution supports OurEchoes.org as a whole.
+              Voluntary contributions cover hosting and storage so families never face banner ads or annual renewal bills.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <DonateForm />
             <div className="space-y-3 text-sm text-muted-foreground">
               <p>
-                Donations are processed by Stripe. You&apos;ll receive a Stripe receipt by email shortly after a successful payment.
+                Donations are processed by Stripe. You&apos;ll receive a Stripe receipt by email shortly after a payment succeeds.
               </p>
               <p>
-                In the meantime, thank you for being here. Every memorial you help build, every memory you share, is its own kind of support.
+                Whether or not you choose to donate, every memorial on OurEchoes stays online and free of advertising.
               </p>
             </div>
             {originStory.supportPromptMode === "off" ? null : shouldRenderOriginSurface(
@@ -52,6 +53,42 @@ export default async function SupportPage({ searchParams }: SupportPageProps) {
                 </Link>
               </div>
             ) : null}
+          </CardContent>
+        </Card>
+
+        <Card className="border-border bg-card shadow-xs">
+          <CardHeader className="pb-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              Open source &middot; GNU AGPL v3.0
+            </p>
+            <CardTitle className="font-serif text-2xl font-medium text-primary">
+              Why OurEchoes is open source
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4 text-sm leading-relaxed text-foreground/85 sm:text-15">
+            <p>
+              OurEchoes.org is hosted for free and sustained by voluntary contributions &mdash; no ads, no upsells, and no annual renewal bills. Because we aren&apos;t locking families into a commercial subscription, there is no reason to keep the software behind closed doors.
+            </p>
+            <p>
+              The entire platform is published under the GNU Affero General Public License (AGPL-3.0). Anyone can inspect how photographs, family-only permissions, and backups work, report an issue, or self-host their own instance. Paired with one-click full-resolution ZIP exports on every memorial, a family&apos;s memories are never locked into a proprietary service.
+            </p>
+            <div className="flex flex-wrap items-center gap-5 pt-1 text-sm">
+              <a
+                href="https://github.com/Sequaint-Labs/our-echoes"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:text-primary/80"
+              >
+                <span>Source on GitHub</span>
+                <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+              </a>
+              <Link
+                href={`/our-story${siteQuery}`}
+                className="text-muted-foreground underline underline-offset-4 hover:text-primary"
+              >
+                Read Our Story
+              </Link>
+            </div>
           </CardContent>
         </Card>
       </div>

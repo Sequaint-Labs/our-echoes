@@ -2,7 +2,7 @@
 
 This file is the single architecture source of truth for this repository.
 Agents and contributors should treat it as the current map of how the system is organized.
-Updated by: Codex 5.3 (agent) on 2026-04-28.
+Updated by: Antigravity Gemini (agent) on 2026-11-28.
 
 ## Scope
 
@@ -39,8 +39,8 @@ land with `status = 'pending'`. Computation lives in `lib/contribution-status.ts
 
 The repository currently contains:
 
-- Baseline memorial web app cloned from `reference/peter-nelson-memorial` into the repository root (`app/`, `components/`, `lib/`, `proxy.ts` (Next.js 16 proxy file convention; renamed from `middleware.ts`), and supporting config).
-- `reference/` retained as source comparison material for clone-and-adapt migration work.
+- Next.js App Router web application in the repository root (`app/`, `components/`, `lib/`, `proxy.ts` (Next.js 16 proxy file convention; renamed from `middleware.ts`), `supabase/migrations/`, and supporting config).
+- Root open-source governance files: [`LICENSE`](../../LICENSE) (`GNU AGPL v3.0`), [`README.md`](../../README.md), [`CONTRIBUTING.md`](../../CONTRIBUTING.md), [`SECURITY.md`](../../SECURITY.md), and [`CODE_OF_CONDUCT.md`](../../CODE_OF_CONDUCT.md).
 - `docs/architecture/` for architecture source of truth.
 - `docs/adr/` for decision records and index.
 - `docs/memory/` for notable decision and event memory.
@@ -97,8 +97,14 @@ Related decisions: [ADR-0002](../adr/0002-canonical-host-routing-foundation.md),
 - Authorization checks do not depend on mutable `user_metadata`; role checks flow through membership tables and controlled helper functions.
 - App-side authorization utilities now provide canonical role mapping and scope-aware checks to support later phases.
 - Narrow `SECURITY DEFINER` helpers are used only for policy role predicates; if public-facing views are added later they should prefer `security_invoker`.
+- **P0 RLS, privacy, and auth hardening ([ADR-0025](../adr/0025-p0-rls-family-privacy-and-auth-hardening.md))**:
+  - Migration `20261124193000_echo39_p0_security_and_rls_fixes.sql` restricts `visibility = 'family_only'` reads to authors, active `Platform Owner`/`Platform Admin`, active `Memorial Admin`, or active `is_family = true` members (`can_view_family_content`), lets non-suspended authenticated visitors insert on available sites before `ensureContributorMembership` completes while preventing browser spoofing of `status = 'approved'` (`can_auto_approve_content`), revokes `SELECT (email)` on `public.profiles` from `anon`/`authenticated`, and creates the private `memorial-family-media` storage bucket (`public = false`).
+  - `family_only` uploads target `memorial-family-media` and are served via short-lived server-signed URLs (`lib/authz/family-media-urls.*`); failed DB inserts remove newly uploaded storage objects.
+  - `Memorial Admin` password resets and cross-site member renames are blocked; member email lookups paginate via `lib/users/find-user-by-email.mjs`.
+  - `/api/notifications/send` requires an authenticated, authorized caller, escapes HTML in `lib/email-templates.mjs`, and builds links via `lib/notifications/tenant-view-url.mjs` (preferring primary custom domain, then `<slug>.ourechoes.org`).
+  - Instant signup and `/create` apply sliding-window rate limits (`lib/security/rate-limit.mjs`) and Cloudflare Turnstile (`lib/security/turnstile.*`); instant-signup accounts must verify via email link before publishing a memorial (`setPublishStateWithDeps`).
 
-Related decision: [ADR-0003](../adr/0003-tenant-role-model-and-rls-foundation.md)
+Related decisions: [ADR-0003](../adr/0003-tenant-role-model-and-rls-foundation.md), [ADR-0025](../adr/0025-p0-rls-family-privacy-and-auth-hardening.md)
 
 ### Template-On-Create and Site-Scoped Admin Starter (Phase 4)
 
@@ -378,6 +384,51 @@ Related decision: [ADR-0024](../adr/0024-visitor-behavior-only-and-profile-name-
   `memorial_member_unmoderated_set` (ADR-0019). Transfer ownership was retired together with the
   Memorial Owner role (ADR-0019). The All-memorials kebab now exposes "Manage members" alongside the
   Phase 12 lifecycle items.
+
+## Memorial SEO, Privacy Modes & Trust & Safety (ECHO-42 & ECHO-45)
+
+- **Dynamic OG Cards, Metadata, Sitemap & Robots (`ECHO-42`)**:
+  - `lib/seo/memorial-metadata-core.mjs` + `lib/seo/memorial-metadata.ts` power `generateMetadata()` on `/`, `/about`, `/gallery`, `/messages`, and `/timeline`.
+  - Published `public` and `unlisted` memorials render *"Celebrating the Life of [Name]"*, life dates, and a dynamic OpenGraph card (`app/api/og/route.tsx`). Draft, suspended, deleted, inactive, `passcode`, and `members_only` memorials fall back to privacy-safe generic `OurEchoes.org` metadata with `noindex, nofollow`.
+  - New memorials default to non-indexed (`noindex`). Force-dynamic `app/sitemap.ts` includes marketing pages plus only available `public` memorials whose `Memorial Admin` opted in via `site_settings.search_indexing_enabled = 'true'`. `app/robots.ts` disallows `/admin/`, `/platform-admin/`, `/api/`, `/auth/`, and `/my-contributions`.
+- **Memorial Privacy & Archive Modes (`ECHO-45`)**:
+  - `public.sites` adds `access_mode` (`public`, `unlisted`, `passcode`, `members_only`), `access_passcode_hash`, `contributions_closed` (archive mode blocking new public contributions from non-members while allowing `Memorial Admin`, `is_family` members, `Platform Owner`, and `Platform Admin`), `backup_steward_email`, and `dispute_hold_*` (`20261124194000_echo45_46_privacy_reports_digests_quotas.sql`).
+  - `lib/privacy/site-access-core.mjs` & `lib/privacy/site-access.ts` gate tenant layouts with an HttpOnly HMAC cookie for `passcode` sites (`PasscodeGateCard`) and deny non-members on `members_only` sites (backed by `site_is_publicly_available` excluding `members_only` and `can_view_site_public_content` allowing active non-suspended `contributor`s on published `members_only` sites). Admins manage settings from `PrivacyAccessCard` on `/admin/site-setup` / `/admin/site-settings`.
+- **First-Party Intake, Moderation Shield, Primary Steward & Dispute Hold (`ECHO-45`)**:
+  - `public.platform_reports` stores consent-independent abuse reports (`ReportConcernDialog` in `components/footer.tsx`), product feedback (`FeedbackDialog`), and `[Moderation Shield]` quarantines (`lib/moderation/content-shield.mjs`), reviewed by `Platform Owner` / `Platform Admin` at `/platform-admin/reports`.
+  - `living_person_or_fake` reports and newly published sites (`<= 7 days`) reaching `>= 3` distinct reporters (de-duplicated by authenticated user ID or anonymous reporter fingerprint) auto-escalate as urgent and apply a Dispute Hold.
+  - Primary Steward (`sites.created_by`) cannot be removed, demoted, or suspended by invited `Memorial Admin` co-admins (`app/admin/members/site-member-lifecycle.mjs`).
+  - Platform Admins can place or release **Dispute Hold (Freeze Edits)** (`placeSiteDisputeHoldWithDeps` / `releaseSiteDisputeHoldWithDeps` in `app/platform-admin/sites/site-lifecycle.mjs`), keeping approved memories online while blocking `Memorial Admin` membership mutations, unpublishing, self-deletion, and privacy changes.
+  - Legal pages (`/privacy-policy`, `/terms-of-service`, `/acceptable-use`) document Sequaint Labs as data controller/operator and provide `hello@ourechoes.org`.
+
+Related decision: [ADR-0027](../adr/0027-memorial-seo-privacy-modes-and-trust-safety.md)
+
+## Editorial UI, Pre-Auth Onboarding & Share Kit (ECHO-40, ECHO-41 & ECHO-43)
+
+- **Marketing & Conversion (`ECHO-40`)**: `components/marketing/platform-landing-page.tsx`, `components/marketing/interactive-memorial-preview.tsx`, `/for-services`, `/our-story` cleanup, and `?from=<slug>` `<MemorialReturnBanner />` on `www.ourechoes.org`.
+- **Onboarding, First-Run Setup & Share Kit (`ECHO-41`)**:
+  - `/create` serves `<PreAuthCreateIntake />` before sign-in with auto-suggested slugs (`lib/create-flow/slug-suggestions.mjs`) and optional cropped portrait handoff; `createMemorialSiteAction` no longer inserts fake approved starter messages.
+  - `/admin` and `/admin/site-setup` render `<GettingReadyChecklist />` (`computeSiteCompleteness`); `MemorialBasicsEditor` uses progressive `<details>` sections; **Preview as Visitor** uses the `oe_preview_visitor` cookie (`app/admin/actions/preview-visitor.ts`) to inspect public view without admin chrome.
+  - Publishing opens `<ShareServiceKitModal />` with pre-written WhatsApp/Email copy, self-contained QR SVG/PNG exports (`lib/qr/qr-svg.mjs`), and a reusable HMAC-signed Family Invite link (`/join-family?token=...`, `lib/invites/family-invite-core.mjs`) granting `is_family = true` with version-based rotation.
+- **Visual System & Contribution UX (`ECHO-43`)**: `Cormorant_Garamond` + `Plus_Jakarta_Sans` fonts, palette-aware `currentColor` botanical motifs with `show_botanical_motifs` toggle, crisp `data-surface="platform"` / stone admin chrome, cross-dissolve `AnimatedMemoryGrid` (`prefers-reduced-motion` safe), natural-aspect `GalleryGrid`, inline desktop nav + *My Memorials* switcher, and compose-first `/contribute` with 50MB video alignment, `.heic` conversion (`app/api/media/convert-heic/route.ts`), and client-side EXIF/GPS stripping (`lib/media/client-image-prep.ts`).
+- **Accessible Typography Scale**: `app/globals.css` defines `@theme` font tokens scaled cleanly at `112.5%` (`18px` base on both desktop and mobile) with a `0.75rem` (`12px`) minimum label floor and `100%` heading scaling, converted off fixed `px` classes site-wide so layout spacing stays proportional while `app/layout.tsx` opts into OS text scaling via `<meta name="text-scale" content="scale" />`.
+
+Related decision: [ADR-0028](../adr/0028-editorial-ui-refresh-onboarding-and-share-kit.md)
+
+## Release and Deployment Governance
+
+- **Promotion pipeline (`staging` → `main`)**: Feature and migration PRs target `staging`; Vercel Production (`www.ourechoes.org`) deploys only from `main`, which receives versioned Release PRs (`staging` → `main`) prepared with `scripts/ops/prepare-release.mjs` (`pnpm release:prepare <patch|minor|major|X.Y.Z> [--open-pr]`).
+- **Automated CI & GitHub Releases**: `.github/workflows/ci.yml` runs unit tests (`pnpm test`) on PRs and pushes to `staging`/`main`, and blocks Release PRs into `main` if `package.json`'s SemVer `version` already has a `vX.Y.Z` tag. `.github/workflows/release-on-main.yml` tags new commits on `main` (`vX.Y.Z`) and creates the GitHub Release.
+- **Internal Version Visibility**: `next.config.mjs` injects `NEXT_PUBLIC_APP_VERSION`, `NEXT_PUBLIC_GIT_COMMIT_SHA`, and `NEXT_PUBLIC_DEPLOY_ENV`; `lib/version/build-info.mjs` formats the badge shown exclusively inside `PlatformAdminSidebar` (`/platform-admin/*`) for `Platform Owner` and `Platform Admin` verification.
+
+Related decision: [ADR-0029](../adr/0029-staging-to-main-release-versioning.md)
+
+## Open-Source and Community Governance
+
+- **License**: Published under GNU Affero General Public License v3.0 (`AGPL-3.0-only`, [`LICENSE`](../../LICENSE)), Copyright © 2026 Sequaint Labs B.V., surfaced on-site across `Why OurEchoes exists` (`lib/platform-settings/origin-story-core.mjs`, `OriginStoryModule`), `/our-story`, `/support`, `Plain terms`, `DignitySupportPrompt`, and `components/footer.tsx`.
+- **Vulnerability Disclosure**: Private reporting for RLS, `family_only` media, auth, and upload-validation issues is documented in [`SECURITY.md`](../../SECURITY.md); contribution workflow targeting `staging` lives in [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
+
+Related decision: [ADR-0030](../adr/0030-open-source-licensing-and-repo-governance.md)
 
 ## Update Protocol
 

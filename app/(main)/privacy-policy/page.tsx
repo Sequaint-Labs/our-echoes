@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
 export const metadata = {
   title: "Privacy Policy | OurEchoes.org",
-  description: "EU-first privacy baseline for how OurEchoes.org collects, uses, and protects personal data.",
+  description: "EU-first privacy baseline for how Sequaint Labs collects, uses, and protects personal data on OurEchoes.org.",
 }
 
 export default function PrivacyPolicyPage() {
@@ -16,10 +16,13 @@ export default function PrivacyPolicyPage() {
           </CardHeader>
           <CardContent className="space-y-6 text-sm leading-relaxed text-muted-foreground md:text-base">
             <section className="space-y-2">
-              <h2 className="text-lg font-semibold text-foreground">EU-first baseline</h2>
+              <h2 className="text-lg font-semibold text-foreground">Data controller and EU-first baseline</h2>
               <p>
-                OurEchoes.org applies a GDPR-aligned baseline by default. We process personal data only where there is a
-                lawful basis, and we limit collection to what is needed to operate memorial services and moderation.
+                OurEchoes.org is operated by <strong>Sequaint Labs</strong>, which acts as the data controller for
+                personal data processed through this platform. We apply an EU/GDPR-aligned privacy baseline by default,
+                process personal data only where there is a valid lawful basis (such as contract performance, legitimate
+                interests in platform safety, legal obligations, or explicit consent), and limit collection to what is
+                needed to operate memorial sites responsibly.
               </p>
             </section>
 
@@ -27,18 +30,32 @@ export default function PrivacyPolicyPage() {
               <h2 className="text-lg font-semibold text-foreground">Data we collect</h2>
               <ul className="list-disc space-y-1 pl-5">
                 <li>account data such as name, email, and authentication identifiers;</li>
-                <li>member contributions such as tribute messages, media uploads, and comments;</li>
-                <li>operational and security logs, including moderation reason codes and timestamps;</li>
+                <li>member contributions such as tribute messages, photo/video uploads, and comments;</li>
+                <li>trust, safety, and feedback reports submitted through first-party forms;</li>
+                <li>operational and security logs, including moderation reason codes, dispute holds, and timestamps;</li>
                 <li>limited technical diagnostics required for reliability and abuse prevention.</li>
               </ul>
             </section>
 
             <section className="space-y-2">
-              <h2 className="text-lg font-semibold text-foreground">How we use data</h2>
+              <h2 className="text-lg font-semibold text-foreground">Memorial privacy modes &amp; search indexing</h2>
               <p>
-                We use data to provide memorial pages, enable contribution workflows, maintain platform safety, and
-                enforce policy obligations. Abuse is not tolerated, and account suspension may occur immediately where
-                policy or safety violations are detected.
+                Every newly created memorial defaults to non-indexed (<code>noindex</code>) so search engines do not
+                automatically catalog private family spaces. Memorial Admins may choose between <strong>Public</strong>,{" "}
+                <strong>Unlisted (link-only)</strong>, <strong>Passcode-Protected</strong>{" "}(shared PIN checked with an
+                HttpOnly session cookie), and <strong>Invited Members Only</strong>{" "}visibility modes, and may close new
+                public contributions at any time.
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="text-lg font-semibold text-foreground">How we use data &amp; service providers</h2>
+              <p>
+                We use personal data to host memorial pages, enforce family-only visibility, run automated safety and
+                moderation screening, and respond to stewardship or legal requests. Trusted infrastructure processors
+                include Supabase (database and storage), Vercel (application hosting), Resend (transactional email), and
+                Cloudflare (bot and Turnstile verification). Where processing involves cross-border transfers outside the
+                EEA, transfers rely on approved safeguards such as Standard Contractual Clauses or adequacy decisions.
               </p>
             </section>
 
@@ -49,8 +66,8 @@ export default function PrivacyPolicyPage() {
               </p>
               <ul className="list-disc space-y-1 pl-5">
                 <li>
-                  <strong>Essential</strong> — required for authentication, security, and core memorial site
-                  functionality. These are always on and do not require consent.
+                  <strong>Essential</strong> — required for authentication, security, passcode unlocks, and core
+                  memorial site functionality. These are always on and do not require consent.
                 </li>
                 <li>
                   <strong>Analytics</strong> — provided by{" "}
@@ -82,13 +99,13 @@ export default function PrivacyPolicyPage() {
                 legitimate interest in platform reliability and abuse prevention.
               </p>
               <p>
-                After you grant analytics consent, Google Analytics may set its standard cookies (`_ga`, `_ga_*`),
-                PostHog may set its `ph_*` cookies and localStorage entries, and — when you are signed in — we may
-                associate events with your Supabase user id so we can debug issues and analyze feature usage. The
-                legal basis for this identified analytics is your consent.
+                After you grant analytics consent, Google Analytics may set its standard cookies (<code>_ga</code>,{" "}
+                <code>_ga_*</code>), PostHog may set its <code>ph_*</code>{" "}cookies and localStorage entries, and — when
+                you are signed in — we may associate events with your Supabase user id so we can debug issues and
+                analyze feature usage. The legal basis for this identified analytics is your consent.
               </p>
               <p>
-                We do <strong>not</strong> show advertising on OurEchoes.org. The Marketing category exists only as a
+                We do <strong>not</strong>{" "}show advertising on OurEchoes.org. The Marketing category exists only as a
                 future-proof toggle and is off by default.
               </p>
             </section>
@@ -102,31 +119,47 @@ export default function PrivacyPolicyPage() {
                 </CookiePreferencesLink>{" "}
                 control in the site footer. Withdrawing consent stops further identified collection, opts you out of
                 PostHog capture, and clears stored PostHog identifiers from this browser. Your choice is stored in a
-                first-party cookie (`oe_consent`) for 180 days; we will re-prompt after that window or if our consent
-                model changes.
+                first-party cookie (<code>oe_consent</code>) for 180 days; we will re-prompt after that window or if our
+                consent model changes.
               </p>
             </section>
 
             <section className="space-y-2">
               <h2 className="text-lg font-semibold text-foreground">Retention and access</h2>
               <p>
-                We retain personal data only for as long as necessary for service delivery, legal compliance, dispute
+                We retain personal data only for as long as necessary for memorial hosting, legal compliance, dispute
                 handling, and safeguarding obligations. Access is restricted by role and least-privilege principles.
-                Analytics retention follows the providers&apos; defaults (see Google&apos;s and PostHog&apos;s policies
-                linked above); we do not extend retention beyond what each provider requires for the service.
+                Memorial Admins may export memorial data or schedule a soft deletion (with a 7-day grace window) from
+                site settings. Analytics retention follows the providers&apos; defaults (see Google&apos;s and
+                PostHog&apos;s policies linked above).
               </p>
             </section>
 
             <section className="space-y-2">
-              <h2 className="text-lg font-semibold text-foreground">Your rights</h2>
+              <h2 className="text-lg font-semibold text-foreground">Your GDPR rights &amp; contact details</h2>
               <p>
-                Depending on location, you may request access, correction, deletion, objection, restriction, and
-                portability of your personal data. You may also request a review of moderation outcomes, and you may
-                withdraw analytics consent at any time via the Cookie preferences control above.
+                Under the GDPR and applicable data protection laws, you may request access, rectification, erasure,
+                restriction, objection, or portability of your personal data, or lodge a complaint with your local EU
+                supervisory authority. To exercise privacy rights or contact Sequaint Labs:
               </p>
+              <ul className="list-disc space-y-1 pl-5">
+                <li>
+                  <strong>Privacy, GDPR &amp; Trust &amp; Safety contact:</strong>{" "}
+                  <a href="mailto:hello@ourechoes.org" className="underline">
+                    hello@ourechoes.org
+                  </a>
+                </li>
+                <li>
+                  <strong>Urgent safety or living-person reports:</strong>{" "}Use the <em>Report a concern</em>{" "}link in any page footer (or email{" "}
+                  <a href="mailto:hello@ourechoes.org" className="underline">
+                    hello@ourechoes.org
+                  </a>
+                  ).
+                </li>
+              </ul>
             </section>
 
-            <p className="text-xs">Last updated: 26 April 2026</p>
+            <p className="text-xs">Last updated: 24 November 2026</p>
           </CardContent>
         </Card>
       </div>

@@ -17,7 +17,7 @@
 // Activity log actions emitted: site_suspended, site_reinstated,
 // site_soft_deleted, site_reinstated_from_delete, site_hard_purged.
 
-import { SITE_DELETION_GRACE_MS } from "../../../lib/site-lifecycle/cascade.mjs"
+import { SITE_DELETION_GRACE_MS, SITE_STORAGE_BUCKETS } from "../../../lib/site-lifecycle/cascade.mjs"
 
 const ERROR_MESSAGES = {
   not_authenticated: "You must be signed in.",
@@ -29,6 +29,9 @@ const ERROR_MESSAGES = {
   not_suspended: "Site is not currently suspended.",
   already_deleted: "Site is already marked for deletion.",
   not_deleted: "Site is not in soft-deleted state.",
+  dispute_hold_reason_required: "A reason is required to place a Dispute Hold.",
+  already_on_dispute_hold: "Site is already under a Dispute Hold.",
+  not_on_dispute_hold: "Site is not currently under a Dispute Hold.",
   service_unavailable: "Server is missing Supabase service role credentials.",
   supabase_error: "Failed to update site lifecycle.",
 }
@@ -85,7 +88,7 @@ async function getSite(adminClient, siteId) {
   const { data, error } = await adminClient
     .from("sites")
     .select(
-      "id, slug, name, is_active, suspended_at, suspension_reason, suspended_by, deleted_at, scheduled_purge_at, deletion_requested_by",
+      "id, slug, name, is_active, suspended_at, suspension_reason, suspended_by, deleted_at, scheduled_purge_at, deletion_requested_by, dispute_hold_at, dispute_hold_reason",
     )
     .eq("id", siteId)
     .maybeSingle()
@@ -366,9 +369,9 @@ export async function hardPurgeSiteWithDeps(deps, input) {
     return { ok: false, error: lifecycleErrorMessage("invalid_slug_confirm") }
   }
 
-  // 1. Collect storage paths from media rows.
-  const bucket = "memorial-media"
-  const storagePaths = []
+  // 1. Collect storage paths from media rows grouped by bucket.
+  const pathsByBucket = new Map(SITE_STORAGE_BUCKETS.map((b) => [b, []]))
+  let totalStorageObjects = 0
   try {
     const { data: mediaRows, error: mediaErr } = await admin
       .from("media")
@@ -376,10 +379,16 @@ export async function hardPurgeSiteWithDeps(deps, input) {
       .eq("site_id", siteId)
     if (mediaErr) throw mediaErr
     for (const row of mediaRows ?? []) {
-      const file = parseStorageObjectPath(row.file_url, bucket)
-      const thumb = parseStorageObjectPath(row.thumbnail_url, bucket)
-      if (file) storagePaths.push(file)
-      if (thumb) storagePaths.push(thumb)
+      for (const candidateUrl of [row.file_url, row.thumbnail_url]) {
+        for (const bucketName of SITE_STORAGE_BUCKETS) {
+          const parsed = parseStorageObjectPath(candidateUrl, bucketName)
+          if (parsed) {
+            pathsByBucket.get(bucketName).push(parsed)
+            totalStorageObjects += 1
+            break
+          }
+        }
+      }
     }
   } catch (err) {
     if (!relationMissing(err, "media")) {
@@ -399,26 +408,28 @@ export async function hardPurgeSiteWithDeps(deps, input) {
       actorUserId: auth.callerId,
       slug: site.slug,
       name: site.name,
-      storageObjectsRemoved: storagePaths.length,
+      storageObjectsRemoved: totalStorageObjects,
       tablesPurged: "cascade",
     },
   })
 
-  // 3. Remove storage objects in batches.
+  // 3. Remove storage objects in batches per bucket.
   let removedStorageCount = 0
-  if (storagePaths.length > 0 && admin.storage?.from) {
+  if (totalStorageObjects > 0 && admin.storage?.from) {
     const batchSize = 100
-    for (let i = 0; i < storagePaths.length; i += batchSize) {
-      const batch = storagePaths.slice(i, i + batchSize)
-      try {
-        const { data, error } = await admin.storage.from(bucket).remove(batch)
-        if (error) {
-          console.error("[site-lifecycle] storage remove error:", error)
-        } else {
-          removedStorageCount += (data ?? []).length
+    for (const [bucketName, storagePaths] of pathsByBucket.entries()) {
+      for (let i = 0; i < storagePaths.length; i += batchSize) {
+        const batch = storagePaths.slice(i, i + batchSize)
+        try {
+          const { data, error } = await admin.storage.from(bucketName).remove(batch)
+          if (error) {
+            console.error("[site-lifecycle] storage remove error:", error)
+          } else {
+            removedStorageCount += (data ?? []).length
+          }
+        } catch (err) {
+          console.error("[site-lifecycle] storage remove threw:", err)
         }
-      } catch (err) {
-        console.error("[site-lifecycle] storage remove threw:", err)
       }
     }
   }
@@ -430,6 +441,140 @@ export async function hardPurgeSiteWithDeps(deps, input) {
   }
 
   return { ok: true, siteId, slug: site.slug, storageObjectsRemoved: removedStorageCount }
+}
+
+/**
+ * Place a Dispute Hold ("Freeze Edits") on a memorial while next-of-kin
+ * stewardship or abuse claims are verified. Keeps approved memories online
+ * (does not unpublish or suspend) while blocking Memorial Admin destructive
+ * edits, member removals/demotions, deletion, and privacy changes.
+ */
+export async function placeSiteDisputeHoldWithDeps(deps, input) {
+  const { authClient, adminClientFactory } = deps
+  const siteId = typeof input?.siteId === "string" ? input.siteId.trim() : ""
+  if (!siteId) return { ok: false, error: lifecycleErrorMessage("invalid_target") }
+
+  const auth = await authorizePlatformCaller(authClient)
+  if (!auth.ok) return auth
+
+  const reason = typeof input?.reason === "string" ? input.reason.trim().slice(0, 1000) : ""
+  if (!reason) {
+    return { ok: false, error: lifecycleErrorMessage("dispute_hold_reason_required") }
+  }
+
+  let admin
+  try {
+    admin = adminClientFactory()
+  } catch {
+    return { ok: false, error: lifecycleErrorMessage("service_unavailable") }
+  }
+
+  const site = await getSite(admin, siteId)
+  if (!site) return { ok: false, error: lifecycleErrorMessage("site_not_found") }
+  if (site.deleted_at) {
+    return { ok: false, error: lifecycleErrorMessage("already_deleted") }
+  }
+
+  const nowIso = new Date().toISOString()
+  const { error } = await admin
+    .from("sites")
+    .update({
+      dispute_hold_at: nowIso,
+      dispute_hold_reason: reason,
+      dispute_hold_by: auth.callerId,
+      updated_at: nowIso,
+    })
+    .eq("id", siteId)
+  if (error) return { ok: false, error: lifecycleErrorMessage("supabase_error", error.message) }
+
+  await tryLog(deps, {
+    userId: auth.callerId,
+    action: "admin_action",
+    targetType: "site",
+    targetId: siteId,
+    siteId,
+    details: {
+      event: "site_dispute_hold_placed",
+      actorUserId: auth.callerId,
+      slug: site.slug,
+      reason,
+    },
+  })
+
+  try {
+    await admin.from("site_activity_log").insert({
+      site_id: siteId,
+      actor_id: auth.callerId,
+      action_type: "dispute_hold_placed",
+      metadata: { reason },
+    })
+  } catch {
+    // Non-fatal if site_activity_log is absent in legacy mocks.
+  }
+
+  return { ok: true, siteId, disputeHoldAt: nowIso, reason }
+}
+
+export async function releaseSiteDisputeHoldWithDeps(deps, input) {
+  const { authClient, adminClientFactory } = deps
+  const siteId = typeof input?.siteId === "string" ? input.siteId.trim() : ""
+  if (!siteId) return { ok: false, error: lifecycleErrorMessage("invalid_target") }
+
+  const auth = await authorizePlatformCaller(authClient)
+  if (!auth.ok) return auth
+
+  let admin
+  try {
+    admin = adminClientFactory()
+  } catch {
+    return { ok: false, error: lifecycleErrorMessage("service_unavailable") }
+  }
+
+  const site = await getSite(admin, siteId)
+  if (!site) return { ok: false, error: lifecycleErrorMessage("site_not_found") }
+
+  const note =
+    typeof input?.note === "string" && input.note.trim()
+      ? input.note.trim().slice(0, 1000)
+      : null
+  const nowIso = new Date().toISOString()
+  const { error } = await admin
+    .from("sites")
+    .update({
+      dispute_hold_at: null,
+      dispute_hold_reason: null,
+      dispute_hold_by: null,
+      updated_at: nowIso,
+    })
+    .eq("id", siteId)
+  if (error) return { ok: false, error: lifecycleErrorMessage("supabase_error", error.message) }
+
+  await tryLog(deps, {
+    userId: auth.callerId,
+    action: "admin_action",
+    targetType: "site",
+    targetId: siteId,
+    siteId,
+    details: {
+      event: "site_dispute_hold_released",
+      actorUserId: auth.callerId,
+      slug: site.slug,
+      note,
+    },
+  })
+
+  try {
+    await admin.from("site_activity_log").insert({
+      site_id: siteId,
+      actor_id: auth.callerId,
+      action_type: "dispute_hold_released",
+      metadata: { note },
+    })
+  } catch {
+    // Non-fatal if site_activity_log is absent in legacy mocks.
+  }
+
+  return { ok: true, siteId }
 }
 
 // Test helpers -- exported to support unit tests.

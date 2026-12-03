@@ -4,11 +4,11 @@ Memorial Admins can connect a custom hostname (such as `peter.tudhopenelson.com`
 
 ## Environment Variables (Vercel / Server)
 
-Configure these on the `our-echoes` Vercel project (`prj_EzlYfd8UwsFsFvafrpSPZ6PCPxq8`):
+Configure these on the `our-echoes` Vercel project:
 
-- `VERCEL_AUTH_TOKEN`: Vercel API token scoped to the `sequaint` team (`team_AOEM7vuMFtJzszNLjJ7UtgIR`).
-- `VERCEL_PROJECT_ID`: `prj_EzlYfd8UwsFsFvafrpSPZ6PCPxq8`
-- `VERCEL_TEAM_ID`: `team_AOEM7vuMFtJzszNLjJ7UtgIR`
+- `VERCEL_AUTH_TOKEN`: Vercel API token scoped to your Vercel team.
+- `VERCEL_PROJECT_ID`: `<your-vercel-project-id>`
+- `VERCEL_TEAM_ID`: `<your-vercel-team-id>`
 - `AUTH_HANDOFF_SECRET` *(optional)*: Dedicated 32+ char secret for AES-256-GCM custom-domain auth handoff tokens (falls back to `SUPABASE_SERVICE_ROLE_KEY`).
 
 When `VERCEL_AUTH_TOKEN` / `VERCEL_PROJECT_ID` are absent in local dev, `createVercelDomainsAdapter` enters `local_fallback` mode and displays preview DNS records without calling the Vercel API.

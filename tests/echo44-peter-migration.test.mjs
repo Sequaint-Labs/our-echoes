@@ -3,12 +3,17 @@ import assert from "node:assert/strict"
 
 import {
   PETER_CANONICAL_GALLERY_LINK,
+  PETER_FAMILY_BUCKET,
   PETER_LOCALHOST_GALLERY_LINK,
+  PETER_PUBLIC_BUCKET,
+  buildPeterMembershipRow,
   buildPeterSiteSettingsRows,
   buildPeterTargetStoragePath,
+  buildTargetProfileRow,
   buildUserIdRemap,
   extractSourceStoragePath,
   remapRowForTargetSite,
+  resolveTargetMediaBucket,
   rewritePeterMessageContent,
 } from "../lib/migration/peter-migration-core.mjs"
 
@@ -24,7 +29,7 @@ test("peter-migration: normalizes storage paths idempotently under peter/", () =
   assert.equal(buildPeterTargetStoragePath("peter/user-1/photo.jpg"), "peter/user-1/photo.jpg")
   assert.equal(
     extractSourceStoragePath(
-      "https://ezubarddysizekmvlrzz.supabase.co/storage/v1/object/public/memorial-media/u1/pic.jpg",
+      "https://source-project.supabase.co/storage/v1/object/public/memorial-media/u1/pic.jpg",
     ),
     "u1/pic.jpg",
   )
@@ -69,6 +74,81 @@ test("peter-migration: remapRowForTargetSite updates site_id, user_id, urls, and
   assert.equal(row.user_id, "tgt-bryan")
   assert.equal(row.file_url, "https://tgt/storage/v1/object/public/memorial-media/peter/u1/a.jpg")
   assert.equal(row.content, `See ${PETER_CANONICAL_GALLERY_LINK}`)
+
+  const remappedEvent = remapRowForTargetSite(
+    {
+      id: "evt-1",
+      site_id: "old-site",
+      image_url: "https://src/storage/v1/object/public/memorial-media/u1/evt.jpg",
+    },
+    {
+      siteId: "tgt-peter-site",
+      urlMap: new Map([
+        [
+          "https://src/storage/v1/object/public/memorial-media/u1/evt.jpg",
+          "https://tgt/storage/v1/object/public/memorial-media/peter/u1/evt.jpg",
+        ],
+      ]),
+    },
+  )
+  assert.equal(remappedEvent.site_id, "tgt-peter-site")
+  assert.equal(
+    remappedEvent.image_url,
+    "https://tgt/storage/v1/object/public/memorial-media/peter/u1/evt.jpg",
+  )
+})
+
+test("peter-migration: maps source is_admin/is_family safely without elevating profiles.is_admin", () => {
+  const adminSource = {
+    id: "src-admin",
+    email: "admin@example.com",
+    full_name: "Elaine Nelson",
+    is_admin: true,
+    is_family: true,
+  }
+  const contributorSource = {
+    id: "src-guest",
+    email: "guest@example.com",
+    full_name: "Arthur Vance",
+    is_admin: false,
+    is_family: false,
+  }
+
+  const targetProfile = buildTargetProfileRow(adminSource, "mapped-admin")
+  assert.equal(targetProfile.id, "mapped-admin")
+  assert.equal(targetProfile.first_name, "Elaine")
+  assert.equal(targetProfile.last_name, "Nelson")
+  assert.equal(targetProfile.is_admin, false)
+  assert.equal(targetProfile.is_family, false)
+
+  const adminMembership = buildPeterMembershipRow(adminSource, {
+    siteId: "site-peter",
+    mappedUserId: "mapped-admin",
+  })
+  assert.deepEqual(adminMembership, {
+    site_id: "site-peter",
+    user_id: "mapped-admin",
+    role: "memorial_admin",
+    is_family: true,
+    is_unmoderated: true,
+  })
+
+  const guestMembership = buildPeterMembershipRow(contributorSource, {
+    siteId: "site-peter",
+    mappedUserId: "src-guest",
+  })
+  assert.deepEqual(guestMembership, {
+    site_id: "site-peter",
+    user_id: "src-guest",
+    role: "contributor",
+    is_family: false,
+    is_unmoderated: false,
+  })
+})
+
+test("peter-migration: routes family_only media to private memorial-family-media bucket", () => {
+  assert.equal(resolveTargetMediaBucket("family_only"), PETER_FAMILY_BUCKET)
+  assert.equal(resolveTargetMediaBucket("public"), PETER_PUBLIC_BUCKET)
 })
 
 test("peter-migration: buildPeterSiteSettingsRows includes all required Peter parity fields", () => {

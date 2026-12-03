@@ -74,7 +74,7 @@ export function TimelineView({ events }: TimelineViewProps) {
           const mediaBlock = displayUrl ? (
             <div className="mb-4">
               {linked ? (
-                <Link href={`/gallery?item=${linked.id}`} className="block overflow-hidden rounded-lg bg-muted transition-transform hover:scale-[1.02]">
+                <Link href={`/gallery?item=${linked.id}`} className="block overflow-hidden rounded-lg bg-muted transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:scale-[1.015]">
                   {showVideo
                     ? <video src={displayUrl} className="w-full max-h-80 object-contain" preload="metadata" />
                     : <img src={displayUrl} alt={mediaAlt} className="w-full max-h-80 object-contain" />}
@@ -106,7 +106,7 @@ export function TimelineView({ events }: TimelineViewProps) {
                 <div className="flex-1 py-2 relative">
                   {/* Horizontal connector: top-[28px] = dot center (pt-4=16px + h-6/2=12px), spans from col right to card left edge */}
                   <div className="absolute left-0 top-[28px] h-0.5 w-6 bg-gold/30 -translate-x-full" />
-                  <Card className="border-gold/20 transition-shadow hover:shadow-lg">
+                  <Card className="border-gold/20 transition-[border-color,box-shadow] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-gold/40 hover:shadow-[var(--oe-shadow-lift)]">
                     <CardContent className="p-4">
                       <div className="mb-3 flex items-start justify-between gap-3">
                         <span className={cn(
@@ -156,7 +156,7 @@ export function TimelineView({ events }: TimelineViewProps) {
                 <div className="w-[calc(50%+4rem)]" />
 
                 {/* Card */}
-                <Card className="relative border-gold/20 transition-shadow hover:shadow-lg w-[calc(50%-5rem)]">
+                <Card className="relative border-gold/20 transition-[border-color,box-shadow] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-gold/40 hover:shadow-[var(--oe-shadow-lift)] w-[calc(50%-5rem)]">
                   <CardContent className="p-6">
                     <div className="mb-3 flex items-start justify-between gap-3">
                       <span className={cn(

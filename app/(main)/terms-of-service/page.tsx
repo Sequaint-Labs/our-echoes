@@ -2,7 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
 export const metadata = {
   title: "Terms of Service | OurEchoes.org",
-  description: "Terms governing access to and use of the OurEchoes.org memorial platform.",
+  description: "Terms governing access to and use of the OurEchoes.org memorial platform operated by Sequaint Labs.",
 }
 
 export default function TermsOfServicePage() {
@@ -15,50 +15,84 @@ export default function TermsOfServicePage() {
           </CardHeader>
           <CardContent className="space-y-6 text-sm leading-relaxed text-muted-foreground md:text-base">
             <section className="space-y-2">
-              <h2 className="text-lg font-semibold text-foreground">Acceptance of terms</h2>
+              <h2 className="text-lg font-semibold text-foreground">Operator and acceptance of terms</h2>
               <p>
-                By creating an account, posting content, or using OurEchoes.org, you agree to these terms and related
-                policy documents, including the Acceptable Use &amp; Community Policy and Privacy Policy.
+                OurEchoes.org is operated by <strong>Sequaint Labs</strong>. By creating an account, creating or
+                administering a memorial site, posting content, or visiting OurEchoes.org, you agree to these Terms of
+                Service, the Acceptable Use &amp; Community Policy, and our Privacy Policy.
               </p>
             </section>
 
             <section className="space-y-2">
-              <h2 className="text-lg font-semibold text-foreground">Account responsibilities</h2>
+              <h2 className="text-lg font-semibold text-foreground">Account responsibilities &amp; authority</h2>
               <p>
-                You are responsible for the content and activity under your account. You must provide accurate account
-                information, keep credentials secure, and refrain from violating platform or legal requirements.
+                You are responsible for content and activity under your account. When creating a memorial site, you
+                represent that the memorial is for a deceased person and that you are acting respectfully and with good-faith
+                family or community standing. Creating fake memorials or memorials for living individuals is strictly
+                prohibited and subject to immediate removal.
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="text-lg font-semibold text-foreground">Memorial stewardship &amp; Dispute Hold</h2>
+              <p>
+                The account that creates a memorial serves as its <strong>Primary Steward</strong>{" "}and is protected from
+                removal or demotion by invited co-admins. Primary Stewards may designate a <strong>Backup Steward</strong>{" "}
+                email for continuity and succession.
+              </p>
+              <p>
+                If a good-faith stewardship disagreement or next-of-kin claim arises, Sequaint Labs Trust &amp; Safety
+                may place a memorial under a <strong>Dispute Hold (Freeze Edits)</strong>{" "}while ownership or family
+                authorization is verified. During a Dispute Hold, previously approved memories remain preserved online
+                while destructive edits, member removals, unpublishing, deletion, and privacy setting changes are frozen.
               </p>
             </section>
 
             <section className="space-y-2">
               <h2 className="text-lg font-semibold text-foreground">Content and moderation</h2>
               <p>
-                You retain rights to your content, but grant OurEchoes.org the rights required to host, display, and
-                process it for service operations, moderation, and safety enforcement.
+                You retain ownership of the memories, photos, videos, and messages you submit, while granting Sequaint
+                Labs a worldwide, non-exclusive license to host, process, optimize thumbnails, and display that content in
+                accordance with the memorial&apos;s visibility settings (Public, Unlisted, Passcode-Protected, or Invited
+                Members Only) and family-only access rules.
               </p>
               <p>
-                Abuse is not tolerated. We may remove content, restrict access, or suspend accounts immediately for
-                abuse, harassment, illegal content, or material policy violations.
+                Abuse is not tolerated. Automated safety screening (Moderation Shield) and platform moderators may
+                quarantine, remove, or restrict content and suspend accounts immediately for harassment, scams, spam,
+                illegal content, or policy violations.
               </p>
             </section>
 
             <section className="space-y-2">
-              <h2 className="text-lg font-semibold text-foreground">Service changes</h2>
+              <h2 className="text-lg font-semibold text-foreground">Governing law &amp; jurisdiction</h2>
               <p>
-                We may update features, moderation controls, and policies as the platform evolves. Material policy
-                changes are published on these pages with an updated date.
+                These terms are governed by EU-aligned principles and the applicable laws of the jurisdiction in which
+                Sequaint Labs operates, without prejudice to any mandatory consumer protection rights available to users
+                in their country of residence in the European Economic Area or elsewhere.
               </p>
             </section>
 
             <section className="space-y-2">
-              <h2 className="text-lg font-semibold text-foreground">Limitation of liability</h2>
+              <h2 className="text-lg font-semibold text-foreground">Service changes &amp; limitation of liability</h2>
               <p>
-                To the extent permitted by law, the service is provided on an &quot;as available&quot; basis. We do not
-                guarantee uninterrupted access and are not liable for indirect or consequential damages.
+                We may update platform features, storage quotas, moderation safeguards, and these policies as
+                OurEchoes.org evolves. To the extent permitted by law, the service is provided on an &quot;as
+                available&quot; basis and Sequaint Labs is not liable for indirect or consequential damages.
               </p>
             </section>
 
-            <p className="text-xs">Last updated: 26 April 2026</p>
+            <section className="space-y-2">
+              <h2 className="text-lg font-semibold text-foreground">Legal, copyright &amp; trust contact</h2>
+              <p>
+                For legal, DMCA/copyright notices, stewardship disputes, or Trust &amp; Safety inquiries, email{" "}
+                <a href="mailto:hello@ourechoes.org" className="underline">
+                  hello@ourechoes.org
+                </a>
+                .
+              </p>
+            </section>
+
+            <p className="text-xs">Last updated: 24 November 2026</p>
           </CardContent>
         </Card>
       </div>

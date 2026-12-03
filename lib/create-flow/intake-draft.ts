@@ -4,6 +4,7 @@ export type CreateMemorialIntakeDraft = {
   pronouns: string
   birthDate: string
   deathDate: string
+  siteSlug?: string
 }
 
 export const EMPTY_CREATE_MEMORIAL_DRAFT: CreateMemorialIntakeDraft = {
@@ -12,6 +13,7 @@ export const EMPTY_CREATE_MEMORIAL_DRAFT: CreateMemorialIntakeDraft = {
   pronouns: "",
   birthDate: "",
   deathDate: "",
+  siteSlug: "",
 }
 
 function cleanValue(value: string | undefined): string {
@@ -26,13 +28,18 @@ function getFirstValue(value: string | string[] | undefined): string {
 export function parseCreateMemorialDraftFromSearchParams(
   searchParams: Record<string, string | string[] | undefined>,
 ): CreateMemorialIntakeDraft {
-  return {
+  const siteSlug = getFirstValue(searchParams.siteSlug)
+  const result: CreateMemorialIntakeDraft = {
     personName: getFirstValue(searchParams.personName),
     knownAs: getFirstValue(searchParams.knownAs),
     pronouns: getFirstValue(searchParams.pronouns),
     birthDate: getFirstValue(searchParams.birthDate),
     deathDate: getFirstValue(searchParams.deathDate),
   }
+  if (siteSlug) {
+    result.siteSlug = siteSlug
+  }
+  return result
 }
 
 export function buildCreateMemorialDraftPath(draft: CreateMemorialIntakeDraft): string {
@@ -43,6 +50,7 @@ export function buildCreateMemorialDraftPath(draft: CreateMemorialIntakeDraft): 
   if (draft.pronouns.trim()) params.set("pronouns", draft.pronouns.trim())
   if (draft.birthDate.trim()) params.set("birthDate", draft.birthDate.trim())
   if (draft.deathDate.trim()) params.set("deathDate", draft.deathDate.trim())
+  if (draft.siteSlug?.trim()) params.set("siteSlug", draft.siteSlug.trim())
 
   const query = params.toString()
   return query ? `/create?${query}` : "/create"

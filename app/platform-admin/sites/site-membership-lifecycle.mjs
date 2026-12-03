@@ -12,6 +12,8 @@
 // who already has a different role on the same site is treated as a role
 // change (handled explicitly so we can audit it).
 
+import { findExistingUserIdByEmail } from "../../../lib/users/find-user-by-email.mjs"
+
 const VALID_MEMORIAL_ROLES = new Set(["memorial_admin", "contributor"])
 
 const ERROR_MESSAGES = {
@@ -170,15 +172,12 @@ export async function addSiteMemberWithDeps(deps, input) {
     if (!email) return { ok: false, error: membershipErrorMessage("invalid_email") }
     resolvedEmail = email
 
-    const existing = await admin.auth.admin.listUsers({ page: 1, perPage: 200 })
-    if (existing.error) {
-      return { ok: false, error: membershipErrorMessage("supabase_error", existing.error.message) }
+    const found = await findExistingUserIdByEmail(admin, email)
+    if (!found.ok) {
+      return { ok: false, error: membershipErrorMessage("supabase_error", found.error) }
     }
-    const match = (existing.data?.users ?? []).find(
-      (u) => (u.email ?? "").toLowerCase() === email,
-    )
-    if (match) {
-      targetUserId = match.id
+    if (found.userId) {
+      targetUserId = found.userId
     } else {
       const tempPassword =
         typeof generateTempPassword === "function"

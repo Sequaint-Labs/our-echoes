@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
-import { MEMORIAL_MEDIA_BUCKET } from "@/lib/supabase/storage"
+import { FAMILY_MEDIA_BUCKET, MEMORIAL_MEDIA_BUCKET } from "@/lib/supabase/storage"
 import { moderationStatusForUser } from "@/lib/contribution-status"
 import { formatClientError } from "@/lib/format-client-error"
 import { Button } from "@/components/ui/button"
@@ -19,10 +19,12 @@ import { Spinner } from "@/components/ui/spinner"
 import { toast } from "sonner"
 import { Camera, FileText, Upload, X, Eye, Lock } from "lucide-react"
 import { ensureContributorMembership } from "@/app/actions/ensure-contributor"
-
+import { screenSubmittedContributionAction } from "@/app/actions/reports"
+import { validateMediaFile } from "@/lib/media/client-image-prep-core.mjs"
+import { prepareImageForUpload } from "@/lib/media/client-image-prep"
 
 interface ContributeFormProps {
-  userId: string
+  userId: string | null
   siteId: string | null
   siteSlug?: string
 }
@@ -114,8 +116,11 @@ function visibilityForDb(ui: "public" | "family"): "public" | "family_only" {
 export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps) {
   const [activeTab, setActiveTab] = useState("media")
   const [loading, setLoading] = useState(false)
+  const [showSignInPrompt, setShowSignInPrompt] = useState(false)
+  const [promptTab, setPromptTab] = useState<"media" | "message">("message")
   const router = useRouter()
   const supabase = createClient()
+  const draftStorageKey = `oe_pending_contribute_draft_${siteSlug || "default"}`
 
   // Media form state
   const [files, setFiles] = useState<File[]>([])
@@ -137,12 +142,63 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
   const [messageContent, setMessageContent] = useState("")
   const [messageVisibility, setMessageVisibility] = useState<"public" | "family">("public")
 
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    try {
+      const raw = window.sessionStorage.getItem(draftStorageKey)
+      if (!raw) return
+      const parsed = JSON.parse(raw) as {
+        tab?: string
+        messageTitle?: string
+        messageContent?: string
+        messageVisibility?: "public" | "family"
+        mediaVisibility?: "public" | "family"
+      }
+      if (parsed.tab === "message" || parsed.tab === "media") setActiveTab(parsed.tab)
+      if (typeof parsed.messageTitle === "string") setMessageTitle(parsed.messageTitle)
+      if (typeof parsed.messageContent === "string") setMessageContent(parsed.messageContent)
+      if (parsed.messageVisibility === "public" || parsed.messageVisibility === "family") {
+        setMessageVisibility(parsed.messageVisibility)
+      }
+      if (parsed.mediaVisibility === "public" || parsed.mediaVisibility === "family") {
+        setMediaVisibility(parsed.mediaVisibility)
+      }
+      if (userId) {
+        window.sessionStorage.removeItem(draftStorageKey)
+      }
+    } catch {
+      // ignore storage read errors
+    }
+  }, [draftStorageKey, userId])
+
+  const saveDraftAndPromptSignIn = (tab: "media" | "message") => {
+    if (typeof window !== "undefined") {
+      try {
+        window.sessionStorage.setItem(
+          draftStorageKey,
+          JSON.stringify({
+            tab,
+            messageTitle,
+            messageContent,
+            messageVisibility,
+            mediaVisibility,
+          }),
+        )
+      } catch {
+        // ignore quota errors
+      }
+    }
+    setPromptTab(tab)
+    setShowSignInPrompt(true)
+  }
+
   const logContributionActivity = async (params: {
     action: "media_upload" | "media_upload_failed" | "message_submit" | "message_submit_failed"
     targetType?: "media" | "message" | "system"
     targetId?: string | null
     details?: Record<string, unknown>
   }) => {
+    if (!userId) return
     try {
       await supabase.from("activity_logs").insert({
         site_id: siteId,
@@ -159,26 +215,19 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFiles = Array.from(e.target.files || [])
-    const validFiles = selectedFiles.filter(file => {
-      const isImage = file.type.startsWith("image/")
-      const isVideo = file.type.startsWith("video/")
-      const maxSize = isVideo ? 100 * 1024 * 1024 : 10 * 1024 * 1024 // 100MB for video, 10MB for image
-      
-      if (!isImage && !isVideo) {
-        toast.error(`${file.name} is not a valid image or video`)
-        return false
-      }
-      if (file.size > maxSize) {
-        toast.error(`${file.name} is too large (max ${isVideo ? "100MB" : "10MB"})`)
+    const validFiles = selectedFiles.filter((file) => {
+      const check = validateMediaFile(file)
+      if (!check.ok) {
+        toast.error(check.error)
         return false
       }
       return true
     })
-    
+
     // Create object URLs once when files are added
     const newUrls = validFiles.map((file) => URL.createObjectURL(file))
-    setFiles(prev => [...prev, ...validFiles])
-    setFileUrls(prev => [...prev, ...newUrls])
+    setFiles((prev) => [...prev, ...validFiles])
+    setFileUrls((prev) => [...prev, ...newUrls])
   }
 
   const removeFile = (index: number) => {
@@ -212,88 +261,140 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
       toast.error("Please select at least one file")
       return
     }
+    if (!userId) {
+      saveDraftAndPromptSignIn("media")
+      return
+    }
     if (!siteId) {
-      toast.error("Unable to resolve site context. Please retry from a site-scoped route.")
+      toast.error("Please open a specific family memorial link (e.g. name.OurEchoes.org) to share a photo or video.")
       return
     }
 
     setLoading(true)
 
     try {
+      const membershipResult = await ensureContributorMembership(userId, siteId)
+      if (!membershipResult.ok) {
+        throw new Error(membershipResult.error)
+      }
+
       const status = await moderationStatusForUser(supabase, userId, siteId)
+      const dbVisibility = visibilityForDb(mediaVisibility)
+      const uploadBucket =
+        dbVisibility === "family_only" ? FAMILY_MEDIA_BUCKET : MEMORIAL_MEDIA_BUCKET
+      let anyMediaQuarantined = false
 
       for (let i = 0; i < files.length; i++) {
-        const file = files[i]
-        const fileExt = file.name.split(".").pop()
+        const rawFile = files[i]
+        const isVideo = rawFile.type.startsWith("video/")
+        const file = isVideo ? rawFile : await prepareImageForUpload(rawFile)
+        const fileExt = file.name.split(".").pop() || (isVideo ? "mp4" : "jpg")
         const fileName = `${userId}/${Date.now()}-${i}.${fileExt}`
-        
-        // Upload to Supabase Storage
-        const { error: uploadError } = await supabase.storage
-          .from(MEMORIAL_MEDIA_BUCKET)
-          .upload(fileName, file)
+        const uploadedPaths: string[] = []
+        let insertedMedia: { id: string } | null = null
+        let captionText = ""
+        let title = ""
+        let mediaType: "photo" | "video" = "photo"
+        let thumbnailUrl: string | null = null
 
-        if (uploadError) {
-          throw uploadError
+        try {
+          // Upload to Supabase Storage
+          const { error: uploadError } = await supabase.storage
+            .from(uploadBucket)
+            .upload(fileName, file)
+
+          if (uploadError) {
+            throw uploadError
+          }
+          uploadedPaths.push(fileName)
+
+          // Get storage URL (family_only items live in the private bucket and are
+          // re-signed server-side for authorized viewers).
+          const { data: { publicUrl } } = supabase.storage
+            .from(uploadBucket)
+            .getPublicUrl(fileName)
+
+          // Generate and upload thumbnail for videos
+          if (file.type.startsWith("video/")) {
+            const thumbnailBlob = await generateVideoThumbnail(file)
+            if (thumbnailBlob) {
+              const thumbnailFileName = `${userId}/${Date.now()}-${i}-thumb.jpg`
+              const { error: thumbUploadError } = await supabase.storage
+                .from(uploadBucket)
+                .upload(thumbnailFileName, thumbnailBlob, {
+                  contentType: "image/jpeg",
+                })
+
+              if (!thumbUploadError) {
+                uploadedPaths.push(thumbnailFileName)
+                const { data: { publicUrl: thumbUrl } } = supabase.storage
+                  .from(uploadBucket)
+                  .getPublicUrl(thumbnailFileName)
+                thumbnailUrl = thumbUrl
+              }
+            }
+          }
+
+          captionText = (mediaCaptions[i] || "").trim()
+          const locationText = (mediaLocations[i] || "").trim()
+          const dateText = (mediaDates[i] || "").trim()
+          const stem = file.name.replace(/\.[^.]+$/, "").trim()
+          title =
+            stem || (file.type.startsWith("video/") ? "Video" : "Photo")
+
+          // Create media record (see scripts/001_create_schema.sql)
+          mediaType = file.type.startsWith("video/") ? "video" : "photo"
+          const { data: mediaRow, error: insertError } = await supabase
+            .from("media")
+            .insert({
+              site_id: siteId,
+              user_id: userId,
+              file_url: publicUrl,
+              thumbnail_url: thumbnailUrl,
+              media_type: mediaType,
+              title,
+              description: captionText || null,
+              location: locationText || null,
+              photo_date: dateText || null,
+              is_date_approximate: dateText ? true : false,
+              visibility: dbVisibility,
+              status,
+            })
+            .select("id")
+            .single()
+
+          if (insertError) {
+            throw insertError
+          }
+          insertedMedia = mediaRow
+        } catch (fileErr) {
+          if (uploadedPaths.length > 0) {
+            await supabase.storage.from(uploadBucket).remove(uploadedPaths).catch(() => {})
+          }
+          throw fileErr
         }
 
-        // Get public URL
-        const { data: { publicUrl } } = supabase.storage
-          .from(MEMORIAL_MEDIA_BUCKET)
-          .getPublicUrl(fileName)
-
-        // Generate and upload thumbnail for videos
-        let thumbnailUrl: string | null = null
-        if (file.type.startsWith("video/")) {
-          const thumbnailBlob = await generateVideoThumbnail(file)
-          if (thumbnailBlob) {
-            const thumbnailFileName = `${userId}/${Date.now()}-${i}-thumb.jpg`
-            const { error: thumbUploadError } = await supabase.storage
-              .from(MEMORIAL_MEDIA_BUCKET)
-              .upload(thumbnailFileName, thumbnailBlob, {
-                contentType: "image/jpeg",
-              })
-            
-            if (!thumbUploadError) {
-              const { data: { publicUrl: thumbUrl } } = supabase.storage
-                .from(MEMORIAL_MEDIA_BUCKET)
-                .getPublicUrl(thumbnailFileName)
-              thumbnailUrl = thumbUrl
+        let itemQuarantined = false
+        if (insertedMedia?.id) {
+          try {
+            const screenRes = await screenSubmittedContributionAction({
+              siteId,
+              contentType: "media",
+              contentId: insertedMedia.id,
+              title,
+              text: captionText || null,
+              pageUrl: typeof window !== "undefined" ? window.location.href : null,
+            })
+            itemQuarantined = Boolean(screenRes?.quarantined)
+            if (itemQuarantined) {
+              anyMediaQuarantined = true
             }
+          } catch {
+            // Screening failure must never block or leak internal signals.
           }
         }
 
-        const captionText = (mediaCaptions[i] || "").trim()
-        const locationText = (mediaLocations[i] || "").trim()
-        const dateText = (mediaDates[i] || "").trim()
-        const stem = file.name.replace(/\.[^.]+$/, "").trim()
-        const title =
-          stem || (file.type.startsWith("video/") ? "Video" : "Photo")
-
-        // Create media record (see scripts/001_create_schema.sql)
-        const mediaType = file.type.startsWith("video/") ? "video" : "photo"
-        const { data: insertedMedia, error: insertError } = await supabase
-          .from("media")
-          .insert({
-            site_id: siteId,
-            user_id: userId,
-            file_url: publicUrl,
-            thumbnail_url: thumbnailUrl,
-            media_type: mediaType,
-            title,
-            description: captionText || null,
-            location: locationText || null,
-            photo_date: dateText || null,
-            is_date_approximate: dateText ? true : false,
-            visibility: visibilityForDb(mediaVisibility),
-            status,
-          })
-          .select("id")
-          .single()
-
-        if (insertError) {
-          throw insertError
-        }
-
+        const effectiveStatus = itemQuarantined ? "pending" : status
         await logContributionActivity({
           action: "media_upload",
           targetType: "media",
@@ -301,8 +402,8 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
           details: {
             mediaType,
             title,
-            status,
-            visibility: visibilityForDb(mediaVisibility),
+            status: effectiveStatus,
+            visibility: dbVisibility,
             hasThumbnail: Boolean(thumbnailUrl),
             relatedContentType: "media",
             relatedContentId: insertedMedia?.id || null,
@@ -310,12 +411,12 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
         })
       }
 
+      const finalDisplayStatus = anyMediaQuarantined ? "pending" : status
       toast.success(
-        status === "approved"
+        finalDisplayStatus === "approved"
           ? "Media uploaded and published."
           : "Media uploaded successfully! It will be visible after approval.",
       )
-      ensureContributorMembership(userId, siteId).catch(() => {})
       // Cleanup URLs before clearing
       fileUrls.forEach((url) => URL.revokeObjectURL(url))
       setFiles([])
@@ -353,14 +454,23 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
       toast.error("Please enter your message")
       return
     }
+    if (!userId) {
+      saveDraftAndPromptSignIn("message")
+      return
+    }
     if (!siteId) {
-      toast.error("Unable to resolve site context. Please retry from a site-scoped route.")
+      toast.error("Please open a specific family memorial link (e.g. name.OurEchoes.org) to share your tribute.")
       return
     }
 
     setLoading(true)
 
     try {
+      const membershipResult = await ensureContributorMembership(userId, siteId)
+      if (!membershipResult.ok) {
+        throw new Error(membershipResult.error)
+      }
+
       const status = await moderationStatusForUser(supabase, userId, siteId)
 
       const { data: insertedMessage, error } = await supabase
@@ -378,13 +488,31 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
 
       if (error) throw error
 
+      let messageQuarantined = false
+      if (insertedMessage?.id) {
+        try {
+          const screenRes = await screenSubmittedContributionAction({
+            siteId,
+            contentType: "message",
+            contentId: insertedMessage.id,
+            title: messageTitle.trim(),
+            text: messageContent.trim(),
+            pageUrl: typeof window !== "undefined" ? window.location.href : null,
+          })
+          messageQuarantined = Boolean(screenRes?.quarantined)
+        } catch {
+          // Screening failure must never block or leak internal signals.
+        }
+      }
+
+      const effectiveStatus = messageQuarantined ? "pending" : status
       await logContributionActivity({
         action: "message_submit",
         targetType: "message",
         targetId: insertedMessage?.id || null,
         details: {
           title: messageTitle.trim(),
-          status,
+          status: effectiveStatus,
           visibility: visibilityForDb(messageVisibility),
           relatedContentType: "message",
           relatedContentId: insertedMessage?.id || null,
@@ -392,11 +520,10 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
       })
 
       toast.success(
-        status === "approved"
+        effectiveStatus === "approved"
           ? "Message published."
           : "Message submitted successfully! It will be visible after approval.",
       )
-      ensureContributorMembership(userId, siteId).catch(() => {})
       setMessageTitle("")
       setMessageContent("")
       router.push(siteSlug ? `/my-contributions?site=${siteSlug}` : "/my-contributions")
@@ -435,7 +562,42 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
         </CardHeader>
         
         <GoldFlourish />
-        
+
+        {!userId && showSignInPrompt ? (
+          <div className="mx-6 mt-5 rounded-xl border border-gold/30 bg-secondary/45 p-4 text-sm">
+            <p className="font-medium text-primary">
+              One quick step to publish your {promptTab === "media" ? "photos & videos" : "tribute"}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              {promptTab === "media"
+                ? "Sign in or create a free account so the family knows who shared these memories. Because browsers can\u2019t carry local files across sign-in, you\u2019ll re-select your photos or videos once we bring you right back here."
+                : "Your message draft is saved right here in this browser. Sign in or create a free account so the family knows who shared it \u2014 then we\u2019ll bring you straight back to submit."}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  const dest = siteSlug
+                    ? `/contribute?site=${encodeURIComponent(siteSlug)}`
+                    : "/contribute"
+                  router.push(`/auth/login?redirect=${encodeURIComponent(dest)}`)
+                }}
+              >
+                Continue to Sign In
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setShowSignInPrompt(false)}
+              >
+                Keep editing first
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
         <CardContent className="pt-6">
           {/* Media Upload Tab */}
           <TabsContent value="media">
@@ -444,7 +606,8 @@ export function ContributeForm({ userId, siteId, siteSlug }: ContributeFormProps
                 <Field>
                   <FieldLabel>Upload Files</FieldLabel>
                   <FieldDescription>
-                    Share photos or videos. Images up to 10MB, videos up to 100MB.
+                    Share photos or videos. Images up to 10MB, videos up to 50MB. Camera location metadata (EXIF GPS) is
+                    removed automatically for privacy.
                   </FieldDescription>
                   <div className="mt-2">
                     <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-border rounded-lg cursor-pointer hover:border-gold transition-colors">

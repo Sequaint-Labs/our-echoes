@@ -1,7 +1,13 @@
 {
-  "name": "my-project",
-  "version": "0.1.0",
+  "name": "our-echoes",
+  "version": "0.5.0",
   "private": true,
+  "license": "AGPL-3.0-only",
+  "homepage": "https://www.ourechoes.org",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sequaint-Labs/our-echoes.git"
+  },
   "scripts": {
     "dev": "bash scripts/dev/dev.sh",
     "dev:next-only": "next dev --webpack",
@@ -10,7 +16,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "node ./scripts/test-placeholder.mjs",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "release:prepare": "node scripts/ops/prepare-release.mjs",
+    "db:backup": "node scripts/ops/backup-supabase.mjs",
     "test:origin-story": "node --test tests/origin-story-visibility.test.mjs",
     "test:create-intake": "node --experimental-strip-types --test tests/create-intake-draft.test.mjs",
     "test:layout-version": "node --test tests/layout-version-migration-state.test.mjs",

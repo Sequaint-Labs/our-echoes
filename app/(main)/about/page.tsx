@@ -1,3 +1,4 @@
+import type { Metadata } from "next"
 import Image from "next/image"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -6,15 +7,17 @@ import { GoldFlourish } from "@/components/gold-flourish"
 import { HydrangeaCorner } from "@/components/hydrangea-decoration"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
 import { formatMemorialDateRange, getMemorialBasics } from "@/lib/site-settings/memorial-basics"
+import { resolveMemorialPageMetadata } from "@/lib/seo/memorial-metadata"
 import { Heart, Camera, Clock, ExternalLink, UserRound } from "lucide-react"
 
-export const metadata = {
-  title: "About | OurEchoes.org",
-  description: "Learn about OurEchoes.org and how the platform helps families celebrate memorial stories.",
+type AboutPageProps = {
+  searchParams?:
+    | Promise<Record<string, string | string[] | undefined>>
+    | Record<string, string | string[] | undefined>
 }
 
-type AboutPageProps = {
-  searchParams?: Record<string, string | string[] | undefined>
+export async function generateMetadata({ searchParams }: AboutPageProps): Promise<Metadata> {
+  return resolveMemorialPageMetadata("/about", searchParams)
 }
 
 function splitParagraphs(text: string): string[] {
@@ -103,7 +106,7 @@ export default async function AboutPage({ searchParams }: AboutPageProps) {
     : null
   const aboutFamilyNote = basics.aboutFamilyNote
   const aboutServiceDetails = basics.aboutServiceDetails
-  const subtitle = basics.aboutSummary?.trim() || "A life of love, laughter, and lasting impact"
+  const subtitle = basics.aboutSummary?.trim() || "Stories, dates, and family details"
   const bodyParagraphs = aboutBody ? splitParagraphs(aboutBody) : []
   const poemStanzas = aboutPoemBody ? splitParagraphs(aboutPoemBody) : []
   const familyParagraphs = aboutFamilyNote ? splitParagraphs(aboutFamilyNote) : []

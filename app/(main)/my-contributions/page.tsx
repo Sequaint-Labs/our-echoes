@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { Plus } from "lucide-react"
 import { resolveCurrentSite } from "@/lib/tenancy/site-resolver"
+import { signFamilyOnlyMediaItems } from "@/lib/authz/family-media-urls"
 
 export const metadata = {
   title: "My Contributions",
@@ -36,8 +37,10 @@ async function getUserContributions(userId: string, siteId: string | null) {
     messageQuery,
   ])
 
+  const signedMedia = await signFamilyOnlyMediaItems(mediaResult.data || [], true)
+
   return {
-    media: mediaResult.data || [],
+    media: signedMedia,
     messages: messagesResult.data || [],
   }
 }
@@ -69,11 +72,6 @@ export default async function MyContributionsPage({ searchParams }: MyContributi
             <p className="text-muted-foreground">
               View and manage your photos, videos, and messages
             </p>
-            {siteContext.site ? (
-              <p className="mt-1 text-xs text-muted-foreground">
-                Site scope: <span className="font-medium">{siteContext.site.name}</span>
-              </p>
-            ) : null}
           </div>
           <Button asChild className="bg-primary hover:bg-primary/90">
             <Link href={siteContext.site ? `/contribute?site=${siteContext.site.slug}` : "/contribute"}>

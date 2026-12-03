@@ -13,6 +13,8 @@ const SITE_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 type SearchParamsInput = Record<string, string | string[] | undefined>
 type SearchParamsSource = SearchParamsInput | Promise<SearchParamsInput> | undefined
 
+export type SiteAccessMode = "public" | "unlisted" | "passcode" | "members_only"
+
 export type SiteRecord = {
   id: string
   slug: string
@@ -23,6 +25,15 @@ export type SiteRecord = {
   deleted_at: string | null
   scheduled_purge_at: string | null
   published_at: string | null
+  created_by?: string | null
+  access_mode?: SiteAccessMode | null
+  access_passcode_hash?: string | null
+  contributions_closed?: boolean | null
+  dispute_hold_at?: string | null
+  dispute_hold_reason?: string | null
+  dispute_hold_by?: string | null
+  backup_steward_email?: string | null
+  storage_quota_bytes?: number | null
 }
 
 // Lifecycle precedence (highest first): deleted > suspended > unpublished > active.
@@ -145,12 +156,42 @@ export async function getSiteBySlug(slug: string | null): Promise<SiteRecord | n
     return null
   }
   const fullColumns =
-    "id, slug, name, is_active, suspended_at, suspension_reason, deleted_at, scheduled_purge_at, published_at"
+    "id, slug, name, is_active, suspended_at, suspension_reason, deleted_at, scheduled_purge_at, published_at, created_by, access_mode, access_passcode_hash, contributions_closed, dispute_hold_at, dispute_hold_reason, dispute_hold_by, backup_steward_email, storage_quota_bytes"
   let { data, error } = await admin
     .from("sites")
     .select(fullColumns)
     .eq("slug", slug)
     .maybeSingle()
+
+  if (
+    error
+    && isMissingRelationError(error)
+    && /(access_mode|dispute_hold_at|storage_quota_bytes|contributions_closed|backup_steward_email)/.test(
+      String(error.message ?? ""),
+    )
+  ) {
+    const phase15Retry = await admin
+      .from("sites")
+      .select(
+        "id, slug, name, is_active, suspended_at, suspension_reason, deleted_at, scheduled_purge_at, published_at, created_by",
+      )
+      .eq("slug", slug)
+      .maybeSingle()
+    data = phase15Retry.data
+      ? ({
+          ...phase15Retry.data,
+          access_mode: "public",
+          access_passcode_hash: null,
+          contributions_closed: false,
+          dispute_hold_at: null,
+          dispute_hold_reason: null,
+          dispute_hold_by: null,
+          backup_steward_email: null,
+          storage_quota_bytes: 5368709120,
+        } as typeof data)
+      : null
+    error = phase15Retry.error
+  }
 
   // Backwards-compatible fallback: pre-Phase-15 databases don't yet have
   // `published_at`. Retry without that column and treat the row as
@@ -171,6 +212,14 @@ export async function getSiteBySlug(slug: string | null): Promise<SiteRecord | n
           published_at:
             (typeof retryRow.created_at === "string" ? retryRow.created_at : null)
             ?? new Date(0).toISOString(),
+          access_mode: "public",
+          access_passcode_hash: null,
+          contributions_closed: false,
+          dispute_hold_at: null,
+          dispute_hold_reason: null,
+          dispute_hold_by: null,
+          backup_steward_email: null,
+          storage_quota_bytes: 5368709120,
         } as typeof data)
       : null
     error = retry.error

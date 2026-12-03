@@ -69,6 +69,20 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
   const aboutFileInputRef = useRef<HTMLInputElement | null>(null)
 
   const [isPending, startTransition] = useTransition()
+  const hasLifeStoryContent = Boolean(
+    initial.aboutImageUrl?.trim()
+    || initial.aboutSummary?.trim()
+    || initial.heroQuote?.trim()
+    || initial.aboutIntro?.trim()
+    || initial.aboutBody?.trim()
+    || initial.aboutPoemTitle?.trim()
+    || initial.aboutPoemBody?.trim()
+    || initial.aboutFamilyNote?.trim()
+    || initial.footerTributeLine?.trim(),
+  )
+  const hasServiceDetails = Boolean(initial.aboutServiceDetails?.trim())
+  const [lifeStoryOpen, setLifeStoryOpen] = useState(hasLifeStoryContent)
+  const [serviceDetailsOpen, setServiceDetailsOpen] = useState(hasServiceDetails)
 
   const heroFilePreview = useMemo(
     () => (heroFile ? URL.createObjectURL(heroFile) : null),
@@ -437,7 +451,7 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
                       </div>
                     )}
                   </div>
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-11 text-muted-foreground">
                     Front page
                   </span>
                 </div>
@@ -462,7 +476,7 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
                       </div>
                     )}
                   </div>
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-11 text-muted-foreground">
                     {customAboutPreviewUrl ? "About (custom)" : "About page"}
                   </span>
                 </div>
@@ -617,243 +631,254 @@ export function MemorialBasicsEditor({ siteId, siteSlug, initial }: MemorialBasi
             </div>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="aboutSummary">About summary</Label>
-            <Textarea
-              id="aboutSummary"
-              value={aboutSummary}
-              onChange={(e) => setAboutSummary(e.target.value)}
-              rows={3}
-              disabled={isPending}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="heroQuote">Hero quote</Label>
-            <Textarea
-              id="heroQuote"
-              value={heroQuote}
-              onChange={(e) => setHeroQuote(e.target.value)}
-              rows={4}
-              maxLength={2000}
-              placeholder="Optional quote shown beneath the portrait on the homepage."
-              disabled={isPending}
-            />
-          </div>
-
-          <div className="space-y-4 border-t pt-6">
-            <div>
-              <h3 className="text-base font-semibold text-primary">About page</h3>
-              <p className="text-sm text-muted-foreground">
-                Content shown on the public About page. All fields are optional.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <Label>About page square portrait (optional)</Label>
-              <p className="text-xs text-muted-foreground">
-                Leave blank to reuse the front-page memorial photo, or upload a dedicated square portrait for the About page.
-              </p>
-              <div className="flex flex-col gap-3 md:flex-row md:items-start">
-                <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-lg border-2 border-gold/40 bg-secondary/40 shadow">
-                  {customAboutPreviewUrl ? (
-                    <Image
-                      src={customAboutPreviewUrl}
-                      alt="Dedicated About page portrait preview"
-                      fill
-                      sizes="112px"
-                      unoptimized
-                      className="object-cover object-center"
-                      onError={() => setAboutPreviewBroken(true)}
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center px-2 text-center text-[11px] text-muted-foreground">
-                      Using front-page photo
-                    </div>
-                  )}
-                </div>
-                <div className="flex-1 space-y-2">
-                  <Input
-                    ref={aboutFileInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handleAboutFile}
-                    disabled={isPending}
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleRemoveAboutImage}
-                      disabled={isPending || (!customAboutPreviewUrl && !aboutFile && !aboutImageUrl)}
-                    >
-                      Remove About portrait
-                    </Button>
-                    {originalAboutFile ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleAboutRecrop}
-                        disabled={isPending}
-                      >
-                        Re-crop
-                      </Button>
-                    ) : aboutImageUrl.trim() ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleCropExistingAboutUrl}
-                        disabled={isPending}
-                      >
-                        Crop image
-                      </Button>
-                    ) : null}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowAboutExternalUrl((v) => !v)}
-                      disabled={isPending}
-                    >
-                      {showAboutExternalUrl ? "Hide URL field" : "Use external URL"}
-                    </Button>
-                  </div>
-                  {showAboutExternalUrl ? (
-                    <Input
-                      type="url"
-                      placeholder="https://example.com/about-portrait.jpg"
-                      value={aboutImageUrl}
-                      onChange={(e) => {
-                        setAboutImageUrl(e.target.value)
-                        setAboutFile(null)
-                        setOriginalAboutFile(null)
-                        setPendingAboutCropFile(null)
-                        setAboutCropDialogOpen(false)
-                        setAboutPreviewBroken(false)
-                        if (aboutFileInputRef.current) aboutFileInputRef.current.value = ""
-                      }}
-                      disabled={isPending}
-                    />
-                  ) : null}
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="aboutIntro">About intro</Label>
-              <Textarea
-                id="aboutIntro"
-                value={aboutIntro}
-                onChange={(e) => setAboutIntro(e.target.value)}
-                rows={3}
-                maxLength={10000}
-                placeholder="Short paragraph shown next to the portrait."
-                disabled={isPending}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="aboutBody">About body</Label>
-              <Textarea
-                id="aboutBody"
-                value={aboutBody}
-                onChange={(e) => setAboutBody(e.target.value)}
-                rows={10}
-                maxLength={10000}
-                placeholder="Long-form story. Use blank lines to separate paragraphs."
-                disabled={isPending}
-              />
-            </div>
-
-            <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-4">
-              <div>
-                <h4 className="text-sm font-semibold text-primary">Reading or poem card</h4>
+          <details
+            open={lifeStoryOpen}
+            onToggle={(e) => setLifeStoryOpen(e.currentTarget.open)}
+            className="rounded-lg border border-border/70 p-4"
+          >
+            <summary className="cursor-pointer select-none text-base font-medium text-primary">
+              2. Life Story, Portrait &amp; Readings (optional)
+            </summary>
+            <div className="mt-4 space-y-4">
+              <div className="space-y-2">
+                <Label>About page square portrait (optional)</Label>
                 <p className="text-xs text-muted-foreground">
-                  Optional framed serif reading, prayer, or poem displayed on the About page when the body is filled in.
+                  Leave blank to reuse the front-page memorial photo, or upload a dedicated square portrait for the About page.
                 </p>
-              </div>
-              <div className="grid gap-3 md:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="aboutPoemTitle">Reading / poem title</Label>
-                  <Input
-                    id="aboutPoemTitle"
-                    value={aboutPoemTitle}
-                    onChange={(e) => setAboutPoemTitle(e.target.value)}
-                    maxLength={300}
-                    placeholder="e.g. Build Me a Son"
-                    disabled={isPending}
-                  />
+                <div className="flex flex-col gap-3 md:flex-row md:items-start">
+                  <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-lg border-2 border-gold/40 bg-secondary/40 shadow">
+                    {customAboutPreviewUrl ? (
+                      <Image
+                        src={customAboutPreviewUrl}
+                        alt="Dedicated About page portrait preview"
+                        fill
+                        sizes="112px"
+                        unoptimized
+                        className="object-cover object-center"
+                        onError={() => setAboutPreviewBroken(true)}
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center px-2 text-center text-11 text-muted-foreground">
+                        Using front-page photo
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1 space-y-2">
+                    <Input
+                      ref={aboutFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleAboutFile}
+                      disabled={isPending}
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleRemoveAboutImage}
+                        disabled={isPending || (!customAboutPreviewUrl && !aboutFile && !aboutImageUrl)}
+                      >
+                        Remove About portrait
+                      </Button>
+                      {originalAboutFile ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={handleAboutRecrop}
+                          disabled={isPending}
+                        >
+                          Re-crop
+                        </Button>
+                      ) : aboutImageUrl.trim() ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={handleCropExistingAboutUrl}
+                          disabled={isPending}
+                        >
+                          Crop image
+                        </Button>
+                      ) : null}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setShowAboutExternalUrl((v) => !v)}
+                        disabled={isPending}
+                      >
+                        {showAboutExternalUrl ? "Hide URL field" : "Use external URL"}
+                      </Button>
+                    </div>
+                    {showAboutExternalUrl ? (
+                      <Input
+                        type="url"
+                        placeholder="https://example.com/about-portrait.jpg"
+                        value={aboutImageUrl}
+                        onChange={(e) => {
+                          setAboutImageUrl(e.target.value)
+                          setAboutFile(null)
+                          setOriginalAboutFile(null)
+                          setPendingAboutCropFile(null)
+                          setAboutCropDialogOpen(false)
+                          setAboutPreviewBroken(false)
+                          if (aboutFileInputRef.current) aboutFileInputRef.current.value = ""
+                        }}
+                        disabled={isPending}
+                      />
+                    ) : null}
+                  </div>
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="aboutPoemAttribution">Author / attribution</Label>
-                  <Input
-                    id="aboutPoemAttribution"
-                    value={aboutPoemAttribution}
-                    onChange={(e) => setAboutPoemAttribution(e.target.value)}
-                    maxLength={300}
-                    placeholder="e.g. General Douglas MacArthur"
-                    disabled={isPending}
-                  />
-                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="aboutPoemBody">Reading / poem body</Label>
+
+              <div className="space-y-2">
+                <Label htmlFor="aboutSummary">About summary</Label>
                 <Textarea
-                  id="aboutPoemBody"
-                  value={aboutPoemBody}
-                  onChange={(e) => setAboutPoemBody(e.target.value)}
-                  rows={7}
-                  maxLength={10000}
-                  placeholder="Separate stanzas with a blank line."
+                  id="aboutSummary"
+                  value={aboutSummary}
+                  onChange={(e) => setAboutSummary(e.target.value)}
+                  rows={3}
                   disabled={isPending}
                 />
               </div>
-            </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="aboutFamilyNote">Beloved Family note</Label>
-              <Textarea
-                id="aboutFamilyNote"
-                value={aboutFamilyNote}
-                onChange={(e) => setAboutFamilyNote(e.target.value)}
-                rows={4}
-                maxLength={5000}
-                placeholder="Optional Beloved Family section shown above Celebration of Life."
-                disabled={isPending}
-              />
-            </div>
+              <div className="space-y-2">
+                <Label htmlFor="heroQuote">Hero quote</Label>
+                <Textarea
+                  id="heroQuote"
+                  value={heroQuote}
+                  onChange={(e) => setHeroQuote(e.target.value)}
+                  rows={3}
+                  maxLength={2000}
+                  placeholder="Optional quote shown beneath the portrait on the homepage."
+                  disabled={isPending}
+                />
+              </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="aboutServiceDetails">Service details</Label>
+              <div className="space-y-2">
+                <Label htmlFor="aboutIntro">About intro</Label>
+                <Textarea
+                  id="aboutIntro"
+                  value={aboutIntro}
+                  onChange={(e) => setAboutIntro(e.target.value)}
+                  rows={3}
+                  maxLength={10000}
+                  placeholder="Short paragraph shown next to the portrait on the About page."
+                  disabled={isPending}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="aboutBody">Life story</Label>
+                <Textarea
+                  id="aboutBody"
+                  value={aboutBody}
+                  onChange={(e) => setAboutBody(e.target.value)}
+                  rows={8}
+                  maxLength={10000}
+                  placeholder="Long-form story. Use blank lines to separate paragraphs."
+                  disabled={isPending}
+                />
+              </div>
+
+              <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-4">
+                <div>
+                  <h4 className="text-sm font-semibold text-primary">Reading or poem card</h4>
+                  <p className="text-xs text-muted-foreground">
+                    Optional framed serif reading, prayer, or poem displayed on the About page when the body is filled in.
+                  </p>
+                </div>
+                <div className="grid gap-3 md:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="aboutPoemTitle">Reading / poem title</Label>
+                    <Input
+                      id="aboutPoemTitle"
+                      value={aboutPoemTitle}
+                      onChange={(e) => setAboutPoemTitle(e.target.value)}
+                      maxLength={300}
+                      placeholder="e.g. Build Me a Son"
+                      disabled={isPending}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="aboutPoemAttribution">Author / attribution</Label>
+                    <Input
+                      id="aboutPoemAttribution"
+                      value={aboutPoemAttribution}
+                      onChange={(e) => setAboutPoemAttribution(e.target.value)}
+                      maxLength={300}
+                      placeholder="e.g. General Douglas MacArthur"
+                      disabled={isPending}
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="aboutPoemBody">Reading / poem body</Label>
+                  <Textarea
+                    id="aboutPoemBody"
+                    value={aboutPoemBody}
+                    onChange={(e) => setAboutPoemBody(e.target.value)}
+                    rows={7}
+                    maxLength={10000}
+                    placeholder="Separate stanzas with a blank line."
+                    disabled={isPending}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="aboutFamilyNote">Beloved Family note</Label>
+                <Textarea
+                  id="aboutFamilyNote"
+                  value={aboutFamilyNote}
+                  onChange={(e) => setAboutFamilyNote(e.target.value)}
+                  rows={4}
+                  maxLength={5000}
+                  placeholder="Optional Beloved Family section shown above Celebration of Life."
+                  disabled={isPending}
+                />
+              </div>
+
+              <div className="space-y-2 border-t pt-4">
+                <Label htmlFor="footerTributeLine">Footer family tribute line</Label>
+                <Input
+                  id="footerTributeLine"
+                  value={footerTributeLine}
+                  onChange={(e) => setFooterTributeLine(e.target.value)}
+                  maxLength={500}
+                  placeholder="e.g. A tribute by Elaine, Bryan, Nadine, and John. Made with love."
+                  disabled={isPending}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Optional personal dedication shown at the top of this memorial&apos;s footer.
+                </p>
+              </div>
+            </div>
+          </details>
+
+          <details
+            open={serviceDetailsOpen}
+            onToggle={(e) => setServiceDetailsOpen(e.currentTarget.open)}
+            className="rounded-lg border border-border/70 p-4"
+          >
+            <summary className="cursor-pointer select-none text-base font-medium text-primary">
+              3. Celebration of Life &amp; Service Details (optional)
+            </summary>
+            <div className="mt-4 space-y-2">
+              <Label htmlFor="aboutServiceDetails">Service &amp; reception details</Label>
               <Textarea
                 id="aboutServiceDetails"
                 value={aboutServiceDetails}
                 onChange={(e) => setAboutServiceDetails(e.target.value)}
-                rows={6}
+                rows={5}
                 maxLength={10000}
-                placeholder="Optional celebration-of-life or service information."
+                placeholder="Date, venue, dress note, or reception details for attending family and friends."
                 disabled={isPending}
               />
             </div>
-
-            <div className="space-y-2 border-t pt-4">
-              <Label htmlFor="footerTributeLine">Footer family tribute line</Label>
-              <Input
-                id="footerTributeLine"
-                value={footerTributeLine}
-                onChange={(e) => setFooterTributeLine(e.target.value)}
-                maxLength={500}
-                placeholder="e.g. A tribute by Elaine, Bryan, Nadine, and John. Made with love."
-                disabled={isPending}
-              />
-              <p className="text-xs text-muted-foreground">
-                Optional personal dedication shown at the top of this memorial&apos;s footer.
-              </p>
-            </div>
-          </div>
+          </details>
 
           <Button type="submit" disabled={isPending || slugIsBlockingSave}>
             {isPending ? "Saving memorial basics..." : "Save memorial basics"}
